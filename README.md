@@ -1,0 +1,167 @@
+<div align="center">
+
+<img src="docs/icon.png" width="96" alt="Browline's icon: browline glasses on a dark tile">
+
+# Browline
+
+**A light island for Windows 11, styled like a pair of browline glasses. Your music, search, tools and quick settings, one glance up.**
+
+[![Latest release](https://img.shields.io/github/v/release/sharvan-m/Browline?color=F6A93B)](https://github.com/sharvan-m/Browline/releases/latest)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![Windows 11 x64](https://img.shields.io/badge/Windows%2011-x64-0078D4)
+![Written in Rust](https://img.shields.io/badge/written%20in-Rust-B7410E)
+
+[**Download Browline-Setup.exe**](https://github.com/sharvan-m/Browline/releases/latest/download/Browline-Setup.exe)
+· [Portable zip](https://github.com/sharvan-m/Browline/releases/latest/download/Browline-portable-x64.zip)
+· [All releases](https://github.com/sharvan-m/Browline/releases)
+
+![Browline open on the Music tab](docs/pictures/hero.png)
+
+</div>
+
+Browline sits at the top of your screen as a small bar with the time under an
+amber brow. Point at it and it opens, with your tabs named down the left side.
+Move away and it gets out of your way.
+
+- **Light.** One file of about 3 MB, with no web view.
+- **Private.** No account, no tracking and no updater. Your data stays in one
+  folder on your PC.
+- **Quiet.** It hides in fullscreen, shrinks to a thin line over maximised
+  windows, and starts with Windows only if you ask it to.
+
+## Contents
+
+[Install](#install) · [Features](#features) · [Keys](#keys) ·
+[Claude usage](#claude-usage-on-the-bar) · [Privacy](#privacy) ·
+[Build](#build-from-source) · [Known limits](#known-limits) · [Licence](#licence)
+
+## Install
+
+**With the setup**
+
+1. Download [Browline-Setup.exe](https://github.com/sharvan-m/Browline/releases/latest/download/Browline-Setup.exe) and open it.
+2. Windows may say "Windows protected your PC", because the file isn't signed
+   with a paid certificate. If you trust this project, click **More info**, then
+   **Run anyway**.
+3. Click **Install**. It needs no administrator.
+
+**Portable:** unzip
+[Browline-portable-x64.zip](https://github.com/sharvan-m/Browline/releases/latest/download/Browline-portable-x64.zip)
+anywhere and open `browline.exe`.
+
+**Check your download** against `SHA256SUMS.txt` in the release:
+
+```powershell
+Get-FileHash .\Browline-Setup.exe -Algorithm SHA256
+```
+
+**Update:** download the newer setup and run it; your settings stay.
+**Uninstall:** Windows Settings, Apps, Installed apps, Browline.
+
+## Features
+
+These seven tabs are on at first:
+
+| | |
+|---|---|
+| **Music**: what plays on your PC, with a seek bar, volume and optional synced lyrics.<br>![Music tab](docs/pictures/music.png) | **Search**: apps, Windows settings and files, by name.<br>![Search tab](docs/pictures/search.png) |
+| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI tab](docs/pictures/ai.png) | **Tools**: area and full screenshots, and a converter for pictures, sound, video and documents.<br>![Tools tab](docs/pictures/tools.png) |
+| **Task Manager**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Task Manager tab](docs/pictures/taskmgr.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard tab](docs/pictures/clipboard.png) |
+| **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Quick Controls tab](docs/pictures/controls.png) | **Widgets**: weather, free space on your drives and a timer. Off at first.<br>![Widgets tab](docs/pictures/widgets.png) |
+| **Calendar**: the month, your day and reminders. Off at first.<br>![Calendar tab](docs/pictures/calendar.png) | **Todo**: tasks with days, typed as you say them. Off at first.<br>![Todo tab](docs/pictures/todo.png) |
+
+Notes, Wallpapers, File shelf and Screen time are in **Settings, Tabs** as well.
+
+There is also a **dock** that can take the place of the Windows taskbar (off at
+first), a **file preview** with the space bar in Explorer, several **themes**,
+and 13 **languages**.
+
+<details>
+<summary><b>See the Settings window</b></summary>
+
+![Browline's settings](docs/pictures/settings.png)
+
+</details>
+
+*The pictures are drawn by the app itself, with made-up content.*
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| Alt+Space | Search |
+| Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc cancels |
+| Space on a file in Explorer | Preview |
+
+You can change or switch off the search and screenshot keys in Settings.
+
+## Claude usage on the bar
+
+![The closed bar with Claude usage](docs/pictures/closed.png)
+
+Browline can show how much of your Claude 5-hour and weekly limits is used. It
+is off at first. The numbers come from
+[Claude Code's status line](https://code.claude.com/docs/en/statusline); Browline
+never reads your sign-in. You need Claude Code and [Node.js](https://nodejs.org).
+
+1. Turn on **Settings, General, Claude usage on the closed island**.
+2. Take [`claude-usage.js`](scripts/claude-usage.js) (it is in the portable zip
+   too) and add it to `~/.claude/settings.json`, with your own paths:
+
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "node \"C:/path/to/claude-usage.js\" \"C:/path/to/Browline/data\""
+     }
+   }
+   ```
+
+   Do you have a Node status line already? Add its path as a third argument, and
+   its line still shows.
+
+The numbers update while you use Claude Code in a terminal, and hide an hour
+after the last update or while music plays.
+
+## Privacy
+
+Browline sends nothing about you. A few features go online only when you use
+them, such as weather, wallpapers, lyrics and calendar links. The
+[privacy page](PRIVACY.md) lists every service and what it gets.
+
+Settings, clipboard history and notes are in the `data` folder beside
+`browline.exe`. The setup puts it in `%LOCALAPPDATA%\Programs\Browline\data`.
+
+## Build from source
+
+You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools.
+
+```powershell
+git clone https://github.com/sharvan-m/Browline
+cd Browline
+cargo test
+cargo build --release
+```
+
+The app is `target\release\browline.exe`. A copy named `Browline-Setup.exe` is
+the setup. [CLAUDE.md](CLAUDE.md) explains how the code works.
+
+## Known limits
+
+- **Early version.** It has been tested on one Windows 11 PC (x64), not on
+  Windows 10 or ARM64.
+- **Notifications** can't be shown in the island yet, because Windows allows
+  that only for apps with a signed package.
+- **No automatic updates.** Look at the
+  [releases](https://github.com/sharvan-m/Browline/releases) for new versions.
+
+Found a problem? [Open an issue](https://github.com/sharvan-m/Browline/issues)
+and say what you did, what happened, and your Windows version.
+
+## Licence
+
+Browline is free under the [MIT licence](LICENSE). It is built on code from
+PixelPerch, Copyright (c) 2026 Rover1218, under the same licence. The AI logos are from
+[Lobe Icons](https://github.com/lobehub/lobe-icons) and others; see
+[res/brands/LICENSE.txt](res/brands/LICENSE.txt). All names and logos belong to
+their owners, who have no part in this project.
