@@ -99,7 +99,7 @@ Closing…	닫는 중…
 Cloudy	흐림
 Color filters	색 필터
 Colors	색
-Colours of the island	아일랜드 색상
+Each has its own colours, layout, lettering and controls	저마다 색, 배치, 글꼴, 조절기가 다릅니다
 Connect	연결
 Connected	연결됨
 Connected, secured	연결됨, 보안

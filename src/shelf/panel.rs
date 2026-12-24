@@ -186,7 +186,7 @@ impl ShelfPanel {
             p.card(r);
             if on {
                 p.round_rect(r, RADIUS, faint(theme.accent, 0x26));
-                p.block(RectF { h: 4.0, ..r }, theme.accent);
+                p.top_mark(r, 12.0, 4.0, theme.accent);
             }
             sign(p, r, glyph, if on { theme.accent } else { theme.subtext }, title, detail);
         };
@@ -442,7 +442,7 @@ mod tests {
                 for h in &hits {
                     let (x, y) = (h.rect.x + h.rect.w / 2.0, h.rect.y + h.rect.h / 2.0);
                     let light = crate::ui::hover::target(&hits, &shapes, area, x, y);
-                    assert!(light.is_some_and(|l| l.1 <= 5.0));
+                    assert!(light.is_some_and(|l| l.1 > 5.0));
                     assert_eq!(light, Some((h.rect.inset(2.0), light.map_or(0.0, |l| l.1))), "{:?}", h.action);
                 }
             }

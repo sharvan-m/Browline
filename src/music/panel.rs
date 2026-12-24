@@ -12,6 +12,7 @@ use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
 use super::{MediaSnapshot, MusicAction, empty};
+use crate::config::look::Slide;
 use crate::config::{Rgba, Theme};
 use crate::controls::audio::{AppVolume, Audio};
 use crate::events::{AppEvent, EventSender};
@@ -23,7 +24,7 @@ use crate::ui::brand::Brands;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-const ART: f32 = 148.0;
+const ART: f32 = 122.0;
 const ART_RADIUS: f32 = 10.0;
 /// The brow over the picture reaches out a little at both sides.
 const ART_BROW: f32 = 6.0;
@@ -42,9 +43,9 @@ const PRESS_MS: u64 = 260;
 /// Time for the ripple in the seek line to come round.
 const WAVE_PERIOD_MS: u64 = 1400;
 
-const SEEK_GAP: f32 = 24.0;
+const SEEK_GAP: f32 = 20.0;
 /// The buttons under the titles: how high, how wide, and between them.
-const BUTTON_H: f32 = 38.0;
+const BUTTON_H: f32 = 36.0;
 const BUTTON_W: f32 = 44.0;
 const PLAY_W: f32 = 64.0;
 const BUTTON_GAP: f32 = 6.0;
@@ -261,12 +262,12 @@ fn draw_controls(
     for (at, a) in button_places(r).into_iter().zip(all) {
         let (cx, cy) = (at.x + at.w / 2.0, at.y + at.h / 2.0);
         if a == MusicAction::PlayPause {
-            p.round_rect(at, 8.0, accent);
+            p.round_rect(at, at.h / 2.0, accent);
         } else {
-            p.card(at);
+            p.round_rect(at, at.h / 2.0, Rgba(c.0, c.1, c.2, 0x18));
         }
         if let Some((_, k)) = glow.filter(|(g, _)| *g == a) {
-            p.round_rect(at, 8.0, Rgba(c.0, c.1, c.2, (k * 90.0) as u8));
+            p.round_rect(at, at.h / 2.0, Rgba(c.0, c.1, c.2, (k * 90.0) as u8));
         }
         match a {
             MusicAction::Prev => skip_glyph(p, cx, cy, 14.0, -1.0, c),
@@ -291,9 +292,12 @@ fn bar_height(i: usize, phase: Option<f32>) -> f32 {
     (still + ripple).clamp(0.12, 1.0)
 }
 
-/// The seek line: a strip of bars like a recording's, the played ones in the
+/// The seek line, as the theme has its sliders. The ruler: a strip of bars like a recording's, the played ones in the
 /// accent, and a mark where it is now. `r.y` is the line's centre.
 fn draw_seek(p: &mut Painter, r: RectF, frac: f32, phase: Option<f32>, accent: Rgba) {
+    if p.look().slide != Slide::Ruler {
+        return p.slider(RectF { y: r.y - 7.0, h: 14.0, ..r }, frac, accent);
+    }
     const TALL: f32 = 22.0;
     let theme = p.theme.clone();
     let rest = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x30);
@@ -574,17 +578,29 @@ impl MusicPanel {
     /// it; darker while paused.
     fn draw_art(&self, p: &mut Painter, art: RectF, accent: Rgba, playing: bool) {
         let theme = p.theme.clone();
+        let look = p.look();
+        // A record is round whatever the corners are.
+        let radius = if look.disc { ART / 2.0 } else { ART_RADIUS };
+        let ink = |a: u8| Rgba(theme.text.0, theme.text.1, theme.text.2, a);
         match &self.art {
-            Some(bmp) => p.image(bmp, art, ART_RADIUS),
+            Some(bmp) => p.image(bmp, art, radius),
             _ => {
-                p.round_rect(art, ART_RADIUS, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
-                p.icon(GLYPH_MUSIC, art, 40.0, theme.subtext);
+                p.round_rect(art, radius, ink(0x14));
+                p.icon(GLYPH_MUSIC, art, 36.0, theme.subtext);
             }
         }
         if !playing {
-            p.round_rect(art, ART_RADIUS, Rgba(0, 0, 0, PAUSED_SHADE));
+            p.round_rect(art, radius, Rgba(0, 0, 0, PAUSED_SHADE));
         }
-        p.round_rect(RectF { x: art.x - ART_BROW, y: art.y - 2.0, w: art.w + 2.0 * ART_BROW, h: 8.0 }, 4.0, accent);
+        if look.disc {
+            // Its label and hole, and a ring in the song's colour.
+            let (cx, cy) = (art.x + ART / 2.0, art.y + ART / 2.0);
+            p.round_rect_stroke(art, radius, 3.0, accent);
+            p.circle(cx, cy, 15.0, accent);
+            p.circle(cx, cy, 4.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+        } else if look.brow {
+            p.round_rect(RectF { x: art.x - ART_BROW, y: art.y - 2.0, w: art.w + 2.0 * ART_BROW, h: 8.0 }, 4.0, accent);
+        }
     }
 }
 

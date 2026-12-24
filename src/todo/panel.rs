@@ -31,8 +31,6 @@ const DANGER: Rgba = Rgba(0xFF, 0x6B, 0x62, 0xFF);
 
 const GLYPH_ADD: char = '\u{E710}';
 const GLYPH_TICK: char = '\u{E73E}';
-/// On the accent's block.
-const INK: Rgba = Rgba(0x1E, 0x13, 0x0C, 0xFF);
 const GLYPH_REMOVE: char = '\u{E711}';
 const GLYPH_FOLDED: char = '\u{E76C}';
 const GLYPH_UNFOLDED: char = '\u{E70D}';
@@ -154,7 +152,8 @@ impl TodoPanel {
         let when = parse(&self.field.text, now).and_then(|(_, due)| due).filter(|_| self.field.active()).map(|at| format!("{}  ·  Enter", when_text(at, now)));
         let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
         let when_w = when.as_ref().map_or(0.0, |w| p.text_width(w, &st).ceil() + 12.0);
-        self.field.draw(p, RectF { x: r.x + 4.0, w: r.w - 36.0 - when_w, ..r }, tr("Add a task, e.g. Pay rent friday"), 14.0);
+        let pad = p.field_pad();
+        self.field.draw(p, RectF { x: r.x + pad, w: r.w - 32.0 - pad - when_w, ..r }, tr("Add a task, e.g. Pay rent friday"), 14.0);
         if let Some(w) = &when {
             p.text(w, RectF { x: r.x + r.w - 32.0 - when_w, w: when_w, ..r }, &st);
         }
@@ -170,7 +169,7 @@ impl TodoPanel {
         let late = overdue(t, now);
         p.round_rect(tick, 8.0, if t.done { theme.accent } else { faint(theme.text, 0x12) });
         if t.done {
-            p.icon(GLYPH_TICK, tick, 14.0, INK);
+            p.icon(GLYPH_TICK, tick, 14.0, p.ink_on(p.theme.accent));
         }
         let remove = RectF { x: row.x + row.w - REMOVE_W, w: REMOVE_W, ..row };
         p.icon(GLYPH_REMOVE, remove, 9.0, theme.subtext);

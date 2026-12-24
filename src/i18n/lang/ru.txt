@@ -99,7 +99,7 @@ Closing…	Закрытие…
 Cloudy	Облачно
 Color filters	Цветовые фильтры
 Colors	Цвета
-Colours of the island	Цвета острова
+Each has its own colours, layout, lettering and controls	У каждой свои цвета, расположение, шрифт и элементы управления
 Connect	Подключиться
 Connected	Подключено
 Connected, secured	Подключено, защищено

@@ -101,7 +101,7 @@ Closing…	Kapatılıyor…
 Cloudy	Bulutlu
 Color filters	Renk filtreleri
 Colors	Renkler
-Colours of the island	Adanın renkleri
+Each has its own colours, layout, lettering and controls	Her birinin kendi renkleri, düzeni, yazısı ve denetimleri var
 Connect	Bağlan
 Connected	Bağlı
 Connected, secured	Bağlı, güvenli

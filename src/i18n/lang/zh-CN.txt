@@ -99,7 +99,7 @@ Closing…	正在关闭…
 Cloudy	阴
 Color filters	颜色滤镜
 Colors	颜色
-Colours of the island	灵动岛的颜色
+Each has its own colours, layout, lettering and controls	每个主题都有自己的颜色、布局、字体和控件
 Connect	连接
 Connected	已连接
 Connected, secured	已连接，安全

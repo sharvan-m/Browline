@@ -241,7 +241,8 @@ impl WidgetsPanel {
         let f = RectF { y: r.y + r.h - 32.0, h: 32.0, ..r };
         p.field_line(f, self.field.active());
         let hint = if self.place.is_empty() { tr("Town or city") } else { self.place.as_str() };
-        self.field.draw(p, RectF { x: f.x + 2.0, w: f.w - 4.0, ..f }, hint, 15.0);
+        let pad = p.field_pad();
+        self.field.draw(p, RectF { x: f.x + pad, w: f.w - 2.0 * pad, ..f }, hint, 15.0);
         hits.push(HitRegion { rect: f, action: Action::Widget(WidgetAction::EditPlace), drag: false });
     }
 
@@ -269,8 +270,7 @@ impl WidgetsPanel {
             let fw = p.text_width(&free, &right).ceil() + 1.0;
             p.text(&free, RectF { x: card.x + card.w - fw, w: fw, ..card }, &right);
             let bar = RectF { x: card.x + 24.0, y: card.y + card.h / 2.0 - 4.0, w: (card.w - fw - 34.0).max(0.0), h: 8.0 };
-            p.block(bar, faint(theme.text, 0x18));
-            p.block(RectF { w: bar.w * d.value.clamp(0.0, 1.0), ..bar }, theme.accent);
+            p.progress(bar, d.value, theme.accent);
         }
     }
 

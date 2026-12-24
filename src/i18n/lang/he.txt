@@ -97,7 +97,7 @@ Closing…	סוגר…
 Cloudy	מעונן
 Color filters	מסנני צבע
 Colors	צבעים
-Colours of the island	צבעי האי
+Each has its own colours, layout, lettering and controls	לכל אחת צבעים, פריסה, אותיות ופקדים משלה
 Connect	התחבר
 Connected	מחובר
 Connected, secured	מחובר, מאובטח

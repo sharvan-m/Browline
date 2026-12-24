@@ -5,6 +5,10 @@
 //! reported instead of silently ignored.
 
 pub mod accent;
+pub mod look;
+
+pub use look::{Look, Nav};
+
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -212,6 +216,12 @@ pub struct IslandCfg {
     pub claude_usage: bool,
     /// The lenses show memory in use and the battery.
     pub gauges: bool,
+    /// Where the theme has the tabs, and whether they are too many for one
+    /// column: what the open island needs beside its content.
+    #[serde(skip)]
+    pub nav: Nav,
+    #[serde(skip)]
+    pub many_tabs: bool,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -231,10 +241,10 @@ impl Default for IslandCfg {
             shape: Shape::Hanging,
             collapsed_w: 216.0,
             collapsed_h: 36.0,
-            expanded_w: 680.0,
-            expanded_h: 300.0,
-            radius_collapsed: 9.0,
-            radius_expanded: 10.0,
+            expanded_w: 500.0,
+            expanded_h: 244.0,
+            radius_collapsed: Look::Browline.parts().radius.0,
+            radius_expanded: Look::Browline.parts().radius.1,
             top_offset: 6.0,
             collapse_delay_ms: 350,
             open_on: OpenOn::Hover,
@@ -255,6 +265,8 @@ impl Default for IslandCfg {
             clock_size: CLOCK_SIZE_MIN,
             claude_usage: false,
             gauges: false,
+            nav: Look::Browline.parts().nav,
+            many_tabs: false,
         }
     }
 }
@@ -267,6 +279,8 @@ pub struct Theme {
     pub text: Rgba,
     pub subtext: Rgba,
     pub accent: Rgba,
+    /// Everything but the colours.
+    pub look: Look,
     /// The user chose how solid it is: used as it is, even without a blur.
     #[serde(skip)]
     pub chosen: bool,
@@ -287,6 +301,7 @@ impl Default for Theme {
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
+            look: Look::Browline,
             chosen: false,
         }
     }
@@ -353,44 +368,37 @@ fn wallpaper_theme() -> Theme {
 
 /// In the order Settings shows them.
 fn builtin_themes() -> [(&'static str, Theme); 12] {
-    let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
-    let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
+    let solid = |tint, accent, look| Theme { backdrop: Backdrop::Solid, tint, accent, look, ..Theme::default() };
+    let glass = |(r, g, b), accent, look| Theme { tint: Rgba(r, g, b, 0xD8), accent, look, ..Theme::default() };
     [
-        // Tortoiseshell: the frame the app is named after.
         (
             "browline",
             Theme {
                 // Light enough to be told from a dark window; the amber edge
                 // (`IslandVisual::set_edge`) does the rest.
-                tint: Rgba(0x4A, 0x2F, 0x1A, 0xF5),
-                text: Rgba(0xFB, 0xF0, 0xE2, 0xFF),
-                subtext: Rgba(0xE9, 0xD3, 0xBA, 0xB0),
-                accent: Rgba(0xF6, 0xA9, 0x3B, 0xFF),
+                tint: Rgba(0x36, 0x30, 0x2C, 0xF5),
+                text: Rgba(0xFF, 0xF7, 0xEC, 0xFF),
+                subtext: Rgba(0xF0, 0xE4, 0xD6, 0xA8),
+                accent: Rgba(0xFF, 0xB0, 0x3A, 0xFF),
                 ..Theme::default()
             },
         ),
-        (WALLPAPER_THEME, wallpaper_theme()),
-        ("glass", Theme::default()),
-        // Glass in greys only: no colour at all.
-        ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
-        ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
-        ("graphite", solid(Rgba(0x2B, 0x2B, 0x2E, 0xFF))),
+        (WALLPAPER_THEME, Theme { look: Look::Wallpaper, ..wallpaper_theme() }),
+        ("glass", Theme { look: Look::Glass, ..Theme::default() }),
+        // Greys only, as an old terminal: no colour at all.
+        ("mono", solid(Rgba(0x10, 0x10, 0x11, 0xFF), Rgba(0xE5, 0xE5, 0xEA, 0xFF), Look::Mono)),
+        ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF), Rgba(0xC6, 0xF1, 0x35, 0xFF), Look::Black)),
+        ("graphite", solid(Rgba(0x2B, 0x2B, 0x2E, 0xFF), ACCENT, Look::Graphite)),
+        // A page of a book.
         (
             "light",
-            Theme {
-                backdrop: Backdrop::Glass,
-                tint: Rgba(0xF2, 0xF2, 0xF7, 0xB3),
-                text: INK,
-                subtext: INK_DIM,
-                accent: ACCENT,
-                chosen: false,
-            },
+            Theme { backdrop: Backdrop::Solid, tint: Rgba(0xF7, 0xF1, 0xE6, 0xFF), text: INK, subtext: INK_DIM, accent: Rgba(0xB2, 0x3A, 0x1C, 0xFF), look: Look::Light, chosen: false },
         ),
-        ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
-        ("forest", glass((0x0F, 0x29, 0x1C), Rgba(0x83, 0xE3, 0xA2, 0xFF))),
-        ("sunset", glass((0x35, 0x18, 0x14), Rgba(0xFF, 0xA5, 0x6E, 0xFF))),
-        ("rose", glass((0x34, 0x13, 0x28), Rgba(0xFF, 0x98, 0xC8, 0xFF))),
-        ("violet", glass((0x22, 0x18, 0x3A), Rgba(0xBE, 0xA6, 0xFF, 0xFF))),
+        ("ocean", glass((0x0E, 0x44, 0x6B), Rgba(0x74, 0xD4, 0xFF, 0xFF), Look::Ocean)),
+        ("forest", glass((0x1B, 0x48, 0x30), Rgba(0x8F, 0xEB, 0xAD, 0xFF), Look::Forest)),
+        ("sunset", glass((0x70, 0x2A, 0x1C), Rgba(0xFF, 0xB0, 0x78, 0xFF), Look::Sunset)),
+        ("rose", glass((0x64, 0x20, 0x43), Rgba(0xFF, 0xA3, 0xCE, 0xFF), Look::Rose)),
+        ("violet", glass((0x3D, 0x2B, 0x7A), Rgba(0xC6, 0xB2, 0xFF, 0xFF), Look::Violet)),
     ]
 }
 
@@ -1005,6 +1013,22 @@ impl Config {
         }
     }
 
+    /// The island as the chosen theme has it: where the tabs are, and its
+    /// corners, unless the file says how round they are.
+    fn follow_look(&mut self, text: &str) {
+        let table: toml::Table = toml::from_str(text).unwrap_or_default();
+        let says = |key: &str| table.get("island").and_then(|t| t.get(key)).is_some();
+        let look = self.active_theme().look.parts();
+        self.island.nav = look.nav;
+        self.island.many_tabs = crate::ui::tabs::many(self.panels.len());
+        if !says("radius_collapsed") {
+            self.island.radius_collapsed = look.radius.0;
+        }
+        if !says("radius_expanded") {
+            self.island.radius_expanded = look.radius.1;
+        }
+    }
+
     /// Every theme's name: the built-in ones, then the user's own.
     pub fn theme_names(&self) -> Vec<&str> {
         let built_in = builtin_themes().map(|(n, _)| n);
@@ -1058,10 +1082,11 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     })?;
     cfg.add_builtin_themes();
     accent::apply(&mut cfg, text);
-    if let Some(percent) = cfg.island.opacity {
+        if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
     cfg.add_later_panels();
+    cfg.follow_look(text);
     Ok(cfg)
 }
 
@@ -1350,7 +1375,7 @@ speed = \"quick\"
         let names = c.theme_names();
         assert_eq!((names[0], names[1], *names.last().unwrap()), ("browline", "wallpaper", "aqua"));
         assert_eq!(names.len(), c.themes.len());
-        assert_eq!(parse("theme = \"ocean\"").unwrap().active_theme().accent, Rgba(0x66, 0xCC, 0xFF, 0xFF));
+        assert_eq!(parse("theme = \"ocean\"").unwrap().active_theme().accent, Rgba(0x74, 0xD4, 0xFF, 0xFF));
     }
 
     #[test]

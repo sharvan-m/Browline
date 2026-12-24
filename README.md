@@ -20,8 +20,8 @@
 </div>
 
 Browline is a small notch at the top of your screen with a pair of browline
-glasses on it. Point at it and it opens, with your tabs named down the left
-side. Move away and it gets out of your way.
+glasses on it. Point at it and it opens, with your tabs in a dock along the
+bottom. Move away and it gets out of your way.
 
 ![The closed notch](docs/pictures/closed.png)
 
@@ -110,6 +110,14 @@ and 13 **languages**.
 </details>
 
 *The pictures are drawn by the app itself, with made-up content.*
+
+### Twelve themes, twelve designs
+
+A theme is more than its colours. Each one puts the tabs somewhere else and has
+its own lettering, corners, sliders and graphs, and the Settings window wears it
+too. Choose one in **Settings, Appearance**.
+
+![Six of the themes](docs/pictures/themes.png)
 
 ## Keys
 

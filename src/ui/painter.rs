@@ -28,6 +28,7 @@ use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceIntero
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
 
+use crate::config::look::{Corners, Graph, Lettering, Mark, Parts, Slide};
 use crate::config::{Rgba, Theme};
 use crate::i18n::Lang;
 use crate::layout::RectF;
@@ -64,7 +65,7 @@ impl Default for TextStyle {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 enum Family {
-    Text,
+    Text(Lettering),
     Icon,
     Mono,
 }
@@ -149,8 +150,27 @@ struct NewFont {
 // SAFETY: the name is a static string.
 unsafe impl Sync for NewFont {}
 
-/// Browline's own lettering, which every Windows 10 and 11 has.
-static TEXT_FONT: NewFont = NewFont { name: w!("Bahnschrift"), here: OnceLock::new() };
+/// Windows 11's own; the others every Windows 10 and 11 has, though one may
+/// have been taken off.
+static PLAIN_FONT: NewFont = NewFont { name: w!("Segoe UI Variable Text"), here: OnceLock::new() };
+static SIGN_FONT: NewFont = NewFont { name: w!("Bahnschrift"), here: OnceLock::new() };
+static BOOK_FONT: NewFont = NewFont { name: w!("Georgia"), here: OnceLock::new() };
+static TYPED_FONT: NewFont = NewFont { name: w!("Consolas"), here: OnceLock::new() };
+static SOFT_FONT: NewFont = NewFont { name: w!("Trebuchet MS"), here: OnceLock::new() };
+static PEN_FONT: NewFont = NewFont { name: w!("Candara"), here: OnceLock::new() };
+
+/// A lettering's font, and how large it is set so all look alike in size.
+fn font_of(l: Lettering) -> (&'static NewFont, f32) {
+    match l {
+        Lettering::Plain => (&PLAIN_FONT, 0.97),
+        Lettering::Sign => (&SIGN_FONT, 1.0),
+        Lettering::Book => (&BOOK_FONT, 0.94),
+        Lettering::Typed => (&TYPED_FONT, 0.92),
+        Lettering::Soft => (&SOFT_FONT, 0.95),
+        Lettering::Pen => (&PEN_FONT, 1.03),
+    }
+}
+
 static ICON_FONT: NewFont = NewFont { name: w!("Segoe Fluent Icons"), here: OnceLock::new() };
 
 fn has_font(dwrite: &IDWriteFactory, name: PCWSTR) -> bool {
@@ -173,6 +193,34 @@ fn old_glyph(glyph: char) -> char {
 }
 
 impl Painter<'_> {
+    /// Draws `f` as `theme` has it, on the same ground.
+    pub fn in_theme(&mut self, theme: &Theme, f: impl FnOnce(&mut Painter)) {
+        f(&mut Painter { ctx: self.ctx.clone(), theme, dwrite: self.dwrite, cache: self.cache, brush: self.brush.clone(), shapes: None });
+    }
+
+    /// How the theme draws things.
+    pub fn look(&self) -> Parts {
+        self.theme.look.parts()
+    }
+
+    fn letters(&self) -> Family {
+        Family::Text(self.look().letters)
+    }
+
+    /// How round a corner asked to be `radius` gets.
+    fn corner(&self, r: RectF, radius: f32) -> f32 {
+        match self.look().corners {
+            Corners::Sharp => 0.0,
+            Corners::Cut => cut(r, radius),
+            Corners::Round => radius.min(r.w.min(r.h) / 2.0).max(0.0),
+        }
+    }
+
+    /// What reads on `c`: dark or white, whichever stands out more.
+    pub fn ink_on(&self, c: Rgba) -> Rgba {
+        ink_on(c)
+    }
+
     /// From here on, keeps the shapes that are drawn (see `take_shapes`).
     pub fn keep_shapes(&mut self) {
         self.shapes = Some(Vec::new());
@@ -186,7 +234,7 @@ impl Painter<'_> {
     /// Says where the light under the pointer goes for something that is not
     /// drawn as a filled shape of its own. Draws nothing.
     pub fn light_as(&mut self, rect: RectF, radius: f32) {
-        let radius = cut(rect, radius);
+        let radius = self.corner(rect, radius);
         self.note(Shape { rect, radius, meant: true });
     }
 
@@ -216,12 +264,14 @@ impl Painter<'_> {
         if let Some(f) = self.cache.formats.borrow().get(&key) {
             return Some(f.clone());
         }
-        let family = match fam {
-            Family::Text if self.has(&TEXT_FONT) => TEXT_FONT.name,
-            Family::Text => w!("Segoe UI"),
-            Family::Icon if self.new_icons() => ICON_FONT.name,
-            Family::Icon => w!("Segoe MDL2 Assets"),
-            Family::Mono => w!("Consolas"),
+        let (family, size) = match fam {
+            Family::Text(l) => {
+                let (font, k) = font_of(l);
+                (if self.has(font) { font.name } else { w!("Segoe UI") }, size * k)
+            }
+            Family::Icon if self.new_icons() => (ICON_FONT.name, size),
+            Family::Icon => (w!("Segoe MDL2 Assets"), size),
+            Family::Mono => (w!("Consolas"), size),
         };
         unsafe {
             let f = self
@@ -261,7 +311,7 @@ impl Painter<'_> {
     }
 
     pub fn round_rect(&mut self, r: RectF, radius: f32, c: Rgba) {
-        let radius = cut(r, radius);
+        let radius = self.corner(r, radius);
         self.note(Shape { rect: r, radius, meant: false });
         self.set(c);
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
@@ -270,7 +320,7 @@ impl Painter<'_> {
 
     /// The outline of a rounded rectangle, `width` thick, just inside `r`.
     pub fn round_rect_stroke(&mut self, r: RectF, radius: f32, width: f32, c: Rgba) {
-        let radius = cut(r, radius);
+        let radius = self.corner(r, radius);
         self.set(c);
         let half = width / 2.0;
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r.inset(half)), radiusX: (radius - half).max(0.0), radiusY: (radius - half).max(0.0) };
@@ -280,7 +330,7 @@ impl Painter<'_> {
     /// A rounded rectangle lit from above: `c` at `alpha` at the top fading
     /// to clear at the bottom, as light on glass.
     pub fn sheen(&mut self, r: RectF, radius: f32, c: Rgba, alpha: u8) {
-        let radius = cut(r, radius);
+        let radius = self.corner(r, radius);
         let Some(brush) = self.gradient(c, alpha, Vector2 { x: r.x, y: r.y }, Vector2 { x: r.x, y: r.y + r.h }) else { return };
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
         unsafe { self.ctx.FillRoundedRectangle(&rr, &brush) }
@@ -303,7 +353,7 @@ impl Painter<'_> {
     }
 
     pub fn text(&mut self, s: &str, r: RectF, st: &TextStyle) {
-        let fam = if st.mono { Family::Mono } else { Family::Text };
+        let fam = if st.mono { Family::Mono } else { self.letters() };
         self.draw_string(s, r, st.size, st.weight, fam, st.align, st.ellipsis, st.color);
     }
 
@@ -312,7 +362,7 @@ impl Painter<'_> {
         if s.is_empty() {
             return 0.0;
         }
-        let fam = if st.mono { Family::Mono } else { Family::Text };
+        let fam = if st.mono { Family::Mono } else { self.letters() };
         let Some(f) = self.format(st.size, st.weight, fam, Align::Left, true, false) else { return 0.0 };
         let wide: Vec<u16> = s.encode_utf16().collect();
         unsafe {
@@ -327,7 +377,7 @@ impl Painter<'_> {
 
     /// Text of several lines, `w` wide, from the top down.
     pub fn lines(&self, s: &str, w: f32, st: &TextStyle) -> Option<IDWriteTextLayout> {
-        let f = self.format(st.size, st.weight, Family::Text, Align::Left, false, right_to_left(s))?;
+        let f = self.format(st.size, st.weight, self.letters(), Align::Left, false, right_to_left(s))?;
         let wide: Vec<u16> = s.encode_utf16().collect();
         unsafe {
             let layout = self.dwrite.CreateTextLayout(&wide, &f, w, 0.0).ok()?;
@@ -350,7 +400,7 @@ impl Painter<'_> {
 
     #[allow(clippy::too_many_arguments)]
     fn draw_string(&mut self, s: &str, r: RectF, size: f32, weight: u16, fam: Family, align: Align, single: bool, c: Rgba) {
-        let rtl = fam == Family::Text && right_to_left(s);
+        let rtl = matches!(fam, Family::Text(_)) && right_to_left(s);
         let Some(f) = self.format(size, weight, fam, align, single, rtl) else { return };
         self.set(c);
         let wide = HSTRING::from(s);
@@ -381,7 +431,7 @@ impl Painter<'_> {
 
     /// Draws a bitmap scaled to fill `r`, with rounded corners.
     pub fn image(&mut self, bmp: &ID2D1Bitmap1, r: RectF, radius: f32) {
-        let radius = cut(r, radius);
+        let radius = self.corner(r, radius);
         unsafe {
             let size = bmp.GetSize();
             if size.width <= 0.0 || size.height <= 0.0 {
@@ -556,9 +606,50 @@ impl Painter<'_> {
         }
     }
 
-    /// A slider: an optician's ruler. Its ticks are lit up to the value, where
-    /// a taller one stands.
+    /// A slider as the theme has it, in the accent (`c`) up to the value.
     pub fn slider(&mut self, r: RectF, value: f32, c: Rgba) {
+        let value = value.clamp(0.0, 1.0);
+        let mid = r.y + r.h / 2.0;
+        let off = Rgba(self.theme.text.0, self.theme.text.1, self.theme.text.2, 0x30);
+        match self.look().slide {
+            Slide::Ruler => self.ruler(r, value, c),
+            Slide::Bar => {
+                let h = r.h.clamp(6.0, 10.0);
+                let t = RectF { y: mid - h / 2.0, h, ..r };
+                self.round_rect(t, h / 2.0, off);
+                self.round_rect(RectF { w: (r.w * value).max(h), ..t }, h / 2.0, c);
+            }
+            Slide::Knob => {
+                let x = r.x + KNOB + (r.w - 2.0 * KNOB) * value;
+                self.round_rect(RectF { y: mid - 1.5, h: 3.0, ..r }, 1.5, off);
+                self.round_rect(RectF { y: mid - 1.5, h: 3.0, w: x - r.x, ..r }, 1.5, c);
+                self.circle(x, mid, KNOB, c);
+                let hole = self.ink_on(c);
+                self.circle(x, mid, 2.0, hole);
+            }
+            Slide::Dots => {
+                let n = (r.w / 8.0).floor().max(2.0) as usize;
+                let step = (r.w - 5.0) / (n - 1) as f32;
+                let at = (value * (n - 1) as f32).round() as usize;
+                for i in 0..n {
+                    let (radius, colour) = if i == at { (5.0, c) } else if i < at { (2.4, c) } else { (1.6, off) };
+                    self.circle(r.x + 2.5 + i as f32 * step, mid, radius, colour);
+                }
+            }
+            Slide::Blocks => {
+                let n = (r.w / 9.0).floor().max(1.0) as usize;
+                let (step, h) = (r.w / n as f32, r.h.clamp(6.0, 12.0));
+                for i in 0..n {
+                    let lit = (i as f32 + 0.5) / n as f32 <= value;
+                    self.block(RectF { x: r.x + i as f32 * step, y: mid - h / 2.0, w: step - 2.0, h }, if lit { c } else { off });
+                }
+            }
+        }
+    }
+
+    /// An optician's ruler: its ticks are lit up to the value, where a taller
+    /// one stands.
+    fn ruler(&mut self, r: RectF, value: f32, c: Rgba) {
         let mid = r.y + r.h / 2.0;
         let tall = r.h.clamp(6.0, 12.0);
         let n = (r.w / TICK).floor().max(1.0) as usize;
@@ -583,37 +674,129 @@ impl Painter<'_> {
         unsafe { self.ctx.FillRectangle(&d2d_rect(r), &self.brush) }
     }
 
-    /// A frame for things that belong together: a fine line around a barely
-    /// lighter ground.
+    /// The ground of things that belong together: filled where corners are
+    /// round, a fine line round it elsewhere.
     pub fn card(&mut self, r: RectF) {
         let t = self.theme.text;
-        self.round_rect(r, CARD_R, Rgba(t.0, t.1, t.2, 0x0B));
-        self.round_rect_stroke(r, CARD_R, 1.0, Rgba(t.0, t.1, t.2, 0x24));
+        match self.look().corners {
+            Corners::Round => self.round_rect(r, CARD_ROUND, Rgba(t.0, t.1, t.2, 0x14)),
+            Corners::Cut => {
+                self.round_rect(r, CARD_R, Rgba(t.0, t.1, t.2, 0x0B));
+                self.round_rect_stroke(r, CARD_R, 1.0, Rgba(t.0, t.1, t.2, 0x24));
+            }
+            Corners::Sharp => self.round_rect_stroke(r, 0.0, 1.0, Rgba(t.0, t.1, t.2, 0x38)),
+        }
     }
 
-    /// A small heading with a short brow over it, at the top left of `r`.
+    /// A small heading at the top left of `r`.
     pub fn heading(&mut self, r: RectF, words: &str) {
         let (text, accent) = (self.theme.text, self.theme.accent);
-        self.block(RectF { x: r.x, y: r.y, w: 16.0, h: 2.0 }, accent);
+        let look = self.look();
         let st = TextStyle { size: 11.5, weight: 600, color: text, ..TextStyle::default() };
-        self.text(words, RectF { y: r.y + 4.0, h: 16.0, ..r }, &st);
-    }
-
-    /// One of several to choose from: a word, with a brow under the chosen one.
-    pub fn choice(&mut self, r: RectF, word: &str, size: f32, on: bool) {
-        let t = self.theme;
-        let st = TextStyle { size, weight: if on { 700 } else { 400 }, color: if on { t.text } else { t.subtext }, align: Align::Center, ..TextStyle::default() };
-        self.text(word, r, &st);
-        if on {
-            self.block(RectF { x: r.x + 4.0, y: r.y + r.h - 2.0, w: r.w - 8.0, h: 2.0 }, t.accent);
+        let line = RectF { y: r.y + 1.0, h: 18.0, ..r };
+        match look.corners {
+            Corners::Round => self.text(words, line, &TextStyle { color: self.theme.subtext, ..st }),
+            Corners::Sharp => {
+                self.block(RectF { x: r.x, y: r.y + 5.0, w: 3.0, h: 10.0 }, accent);
+                self.text(words, RectF { x: r.x + 9.0, w: r.w - 9.0, ..line }, &st);
+            }
+            Corners::Cut => {
+                self.block(RectF { x: r.x, y: r.y, w: 16.0, h: 2.0 }, accent);
+                self.text(words, RectF { y: r.y + 4.0, h: 16.0, ..r }, &st);
+            }
         }
-        self.light_as(r, 8.0);
     }
 
-    /// Where something is typed: a line under it, lit while it has the keys.
+    /// The mark of the chosen one at `r`, under its words; gives back the
+    /// colour for those. `line`: where a line goes.
+    pub fn mark(&mut self, r: RectF, radius: f32, line: RectF) -> Rgba {
+        let t = self.theme;
+        let Rgba(red, green, blue, _) = t.accent;
+        match self.look().mark {
+            Mark::Block => {
+                self.round_rect(r, radius, t.accent);
+                self.ink_on(t.accent)
+            }
+            Mark::Tint => {
+                self.round_rect(r, radius, Rgba(red, green, blue, 0x30));
+                t.accent
+            }
+            Mark::Line => {
+                self.block(line, t.accent);
+                t.text
+            }
+            Mark::Frame => {
+                self.round_rect_stroke(r, radius, 1.5, t.accent);
+                t.text
+            }
+        }
+    }
+
+    /// One of several to choose from: a word, marked as the theme does.
+    pub fn choice(&mut self, r: RectF, word: &str, size: f32, on: bool) {
+        let color = if on {
+            let line = RectF { x: r.x + 4.0, y: r.y + r.h - 2.0, w: r.w - 8.0, h: 2.0 };
+            self.mark(r, r.h / 2.0, line)
+        } else {
+            self.theme.subtext
+        };
+        let st = TextStyle { size, weight: if on { 700 } else { 400 }, color, align: Align::Center, ..TextStyle::default() };
+        self.text(word, r, &st);
+        self.light_as(r, r.h / 2.0);
+    }
+
+    /// Marks `r` as the chosen one at its left edge; round things get a round
+    /// mark that stands free of their corners.
+    pub fn side_mark(&mut self, r: RectF, c: Rgba) {
+        if self.look().corners == Corners::Round {
+            let h = (r.h * 0.5).max(8.0).min(r.h);
+            self.fill_round(RectF { x: r.x + 3.0, y: r.y + (r.h - h) / 2.0, w: 3.0, h }, 1.5, c);
+        } else {
+            self.block(RectF { w: 3.0, ..r }, c);
+        }
+    }
+
+    /// Marks `r` as the chosen one along its top, `h` thick; round things get
+    /// a frame instead.
+    pub fn top_mark(&mut self, r: RectF, radius: f32, h: f32, c: Rgba) {
+        if self.look().corners == Corners::Round {
+            self.round_rect_stroke(r, radius, 1.5, c);
+        } else {
+            self.block(RectF { h, ..r }, c);
+        }
+    }
+
+    /// A round shape in any theme, which takes no light.
+    fn fill_round(&mut self, r: RectF, radius: f32, c: Rgba) {
+        self.set(c);
+        let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
+        unsafe { self.ctx.FillRoundedRectangle(&rr, &self.brush) }
+    }
+
+    /// Between a field's sides and what is typed in it.
+    pub fn field_pad(&self) -> f32 {
+        match self.look().corners {
+            Corners::Round => 12.0,
+            Corners::Sharp => 7.0,
+            Corners::Cut => 3.0,
+        }
+    }
+
+    /// Where something is typed: a field or a line, lit while it has the keys.
     pub fn field_line(&mut self, r: RectF, active: bool) {
         let t = self.theme;
         let c = if active { t.accent } else { Rgba(t.text.0, t.text.1, t.text.2, 0x50) };
+        match self.look().corners {
+            Corners::Round => {
+                self.round_rect(r, r.h / 2.0, Rgba(t.text.0, t.text.1, t.text.2, 0x14));
+                if active {
+                    self.round_rect_stroke(r, r.h / 2.0, 1.5, t.accent);
+                }
+                return;
+            }
+            Corners::Sharp => return self.round_rect_stroke(r, 0.0, 1.0, c),
+            Corners::Cut => {}
+        }
         self.block(RectF { y: r.y + r.h - 2.0, h: 2.0, ..r }, c);
         self.light_as(RectF { h: r.h - 2.0, ..r }, 8.0);
     }
@@ -637,13 +820,18 @@ impl Painter<'_> {
         (x, y + 52.0)
     }
 
-    /// Readings from 0 to 1, oldest first, as thin bars from the right edge.
+    /// Readings from 0 to 1, oldest first, ending at the right edge.
     pub fn bars(&mut self, values: &[f32], capacity: usize, r: RectF, c: Rgba) {
+        let part = match self.look().graph {
+            Graph::Area => return self.area_chart(values, capacity, r, c),
+            Graph::Bars => 0.6,
+            Graph::Steps => 1.0,
+        };
         let step = r.w / capacity.max(1) as f32;
         let first = r.x + r.w - values.len() as f32 * step;
         for (i, v) in values.iter().enumerate() {
             let h = (r.h * v.clamp(0.0, 1.0)).max(1.0);
-            self.block(RectF { x: first + i as f32 * step, y: r.y + r.h - h, w: step * 0.6, h }, c);
+            self.block(RectF { x: first + i as f32 * step, y: r.y + r.h - h, w: step * part, h }, c);
         }
     }
 
@@ -688,12 +876,21 @@ impl Painter<'_> {
 /// From one tick of a slider to the next, and how wide one is.
 const TICK: f32 = 5.0;
 const TICK_W: f32 = 1.5;
-/// A card's corners.
+/// Half a slider's round handle.
+const KNOB: f32 = 6.0;
+/// A card's corners, cut and round.
+const CARD_ROUND: f32 = 12.0;
 const CARD_R: f32 = 6.0;
 /// The roundest a corner gets.
 const CORNER_MAX: f32 = 5.0;
 
-/// Browline's corners are cut close, however round something is asked to be:
+fn ink_on(c: Rgba) -> Rgba {
+    let l = crate::config::accent::luminance(c);
+    // Against near-black and against white: which contrast is larger.
+    if (l + 0.05) / 0.058 >= 1.05 / (l + 0.05) { Rgba(0x1A, 0x14, 0x10, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
+}
+
+/// Corners cut close, however round something is asked to be:
 /// a pill becomes a tag. Tiny things lose theirs.
 fn cut(r: RectF, radius: f32) -> f32 {
     (radius * 0.5).min(CORNER_MAX).min(r.w.min(r.h) * 0.22).max(0.0)
@@ -730,6 +927,16 @@ pub mod shot {
     use crate::panels::PanelId;
     use crate::ui::hit::HitRegion;
 
+    /// The theme pictures are drawn in (NP_THEME: another than usual).
+    pub fn config() -> crate::config::Config {
+        let name = std::env::var("NP_THEME").unwrap_or("browline".into());
+        crate::config::parse(&format!("theme = \"{name}\"")).unwrap()
+    }
+
+    fn theme() -> Theme {
+        config().active_theme().clone()
+    }
+
     pub fn device() -> ID2D1Device {
         unsafe {
             let mut d3d = None;
@@ -757,7 +964,7 @@ pub mod shot {
             place(&ctx, scale, POINT { x: offset.0, y: offset.1 });
             ctx.Clear(Some(&d2d_color(back)));
             let dwrite: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).unwrap();
-            let (theme, cache) = (crate::config::Config::default().active_theme().clone(), TextCache::default());
+            let (theme, cache) = (theme(), TextCache::default());
             let brush = ctx.CreateSolidColorBrush(&d2d_color(theme.text), None).unwrap();
             f(&mut Painter { ctx: ctx.clone(), theme: &theme, dwrite: &dwrite, cache: &cache, brush, shapes: None });
             ctx.EndDraw(None, None).unwrap();
@@ -790,11 +997,10 @@ pub mod shot {
 
     /// One of several of the same tab, for scripts/film.py.
     pub fn tab_as(name: &str, id: PanelId, f: impl FnOnce(&mut Painter, RectF, &mut Vec<HitRegion>)) {
-        let order = crate::panels::panel_order(&crate::config::Config::default().panels);
-        let island = crate::config::IslandCfg::default();
-        let shoulders = 2.0 * crate::layout::shoulder_dip(&island, crate::layout::SizeClass::Expanded);
-        let w = std::env::var("NP_WIDTH").ok().and_then(|w| w.parse().ok()).unwrap_or(island.expanded_w) - shoulders;
-        let h = island.expanded_h;
+        let cfg = config();
+        let order = crate::panels::panel_order(&cfg.panels);
+        let (w, h) = crate::layout::island_size_dip(&cfg.island, crate::layout::SizeClass::Expanded);
+        let w = std::env::var("NP_WIDTH").ok().and_then(|w| w.parse().ok()).unwrap_or(w);
         clear(name, w as u32, h as u32, |p| {
             let mut hits = Vec::new();
             let full = RectF { x: 0.0, y: 0.0, w, h };

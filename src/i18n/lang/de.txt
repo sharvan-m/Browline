@@ -99,7 +99,7 @@ Closing…	Wird geschlossen…
 Cloudy	Bewölkt
 Color filters	Farbfilter
 Colors	Farben
-Colours of the island	Farben der Insel
+Each has its own colours, layout, lettering and controls	Jedes hat eigene Farben, Anordnung, Schrift und Regler
 Connect	Verbinden
 Connected	Verbunden
 Connected, secured	Verbunden, gesichert

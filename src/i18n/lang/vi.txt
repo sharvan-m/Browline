@@ -100,7 +100,7 @@ Closing…	Đang đóng…
 Cloudy	Nhiều mây
 Color filters	Bộ lọc màu
 Colors	Màu sắc
-Colours of the island	Màu sắc của island
+Each has its own colours, layout, lettering and controls	Mỗi chủ đề có màu sắc, bố cục, kiểu chữ và nút riêng
 Connect	Kết nối
 Connected	Đã kết nối
 Connected, secured	Đã kết nối, có bảo mật

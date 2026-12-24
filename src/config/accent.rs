@@ -59,8 +59,9 @@ pub fn apply(cfg: &mut Config, text: &str) {
     let (own, own_accent) = named_in(text);
     for (name, theme) in cfg.themes.iter_mut() {
         // The wallpaper's accent comes from the picture. A built-in theme that
-        // has its own accent isn't the default cyan, so it is left alone too.
-        let chooses = own_accent.contains(name) || name == WALLPAPER_THEME || (!own.contains(name) && theme.accent != ACCENT);
+        // has its own accent isn't the default cyan, so it is left alone too,
+        // but for light and black, which only bring one for when this is off.
+        let chooses = own_accent.contains(name) || name == WALLPAPER_THEME || (!own.contains(name) && theme.accent != ACCENT && !matches!(name.as_str(), "light" | "black"));
         if !chooses {
             theme.accent = readable_on(windows, theme.tint);
         }
@@ -262,5 +263,13 @@ mod tests {
     fn this_pc_has_an_accent() {
         let c = read().expect("Windows says its accent");
         assert_eq!(c.3, 0xFF);
+    }
+
+    #[test]
+    fn every_built_in_themes_words_read_on_it() {
+        for (name, t) in crate::config::Config::default().themes {
+            assert!(contrast(t.text, t.tint) >= 7.0, "{name}: words");
+            assert!(contrast(t.accent, t.tint) >= 4.5, "{name}: accent {}", contrast(t.accent, t.tint));
+        }
     }
 }

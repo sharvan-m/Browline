@@ -99,7 +99,7 @@ Closing…	बंद हो रहा है…
 Cloudy	बादल
 Color filters	रंग फ़िल्टर
 Colors	रंग
-Colours of the island	आइलैंड के रंग
+Each has its own colours, layout, lettering and controls	हर एक के अपने रंग, लेआउट, अक्षर और कंट्रोल हैं
 Connect	कनेक्ट करें
 Connected	कनेक्ट है
 Connected, secured	कनेक्ट है, सुरक्षित

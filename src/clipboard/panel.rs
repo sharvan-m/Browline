@@ -363,7 +363,7 @@ impl ClipPanel {
         p.card(r);
         hits.push(HitRegion { rect: r, action: Action::Clip(ClipAction::Copy(it.id)), drag: false });
         if it.pinned {
-            p.block(RectF { y: r.y + 8.0, w: 3.0, h: r.h - 16.0, ..r }, theme.accent);
+            p.side_mark(r, theme.accent);
         }
         let glyph = match it.kind {
             _ if it.private => GLYPH_LOCK,

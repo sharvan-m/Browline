@@ -2,17 +2,41 @@
 //! switches, choices with a block of the accent, rulers for sliders. Each one
 //! lights up under the pointer and dims a little while pressed.
 
-use crate::config::Rgba;
+use crate::config::accent::luminance;
+use crate::config::{Rgba, Theme};
 use crate::layout::RectF;
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-/// The windows' ground, a dark tortoiseshell, and what is written on it.
-pub const GROUND: Rgba = Rgba(0x1C, 0x13, 0x0D, 0xFF);
-pub const WHITE: Rgba = Rgba(0xFB, 0xF0, 0xE2, 0xFF);
+thread_local! {
+    /// The windows' ground and what is written on it: the chosen theme's
+    /// (the setup's until there is one).
+    static COLOURS: std::cell::Cell<(Rgba, Rgba)> = const { std::cell::Cell::new((Rgba(0x24, 0x20, 0x1D, 0xFF), Rgba(0xFF, 0xF7, 0xEC, 0xFF))) };
+}
 
-/// The light colour at `a`: the higher the brighter.
+/// The window takes `theme`'s colours and look; what to draw it with.
+pub fn wear(theme: &Theme) -> Theme {
+    let t = theme.tint;
+    // A little deeper than the island, so its picture stands out on it.
+    let k = |v: u8| (f32::from(v) * if luminance(t) < 0.4 { 0.62 } else { 0.96 }) as u8;
+    let solid = |c: Rgba| Rgba(c.0, c.1, c.2, 0xFF);
+    COLOURS.set((Rgba(k(t.0), k(t.1), k(t.2), 0xFF), solid(theme.text)));
+    Theme { text: white(), subtext: faint(0x9E), accent: solid(theme.accent), look: theme.look, ..Theme::default() }
+}
+
+/// The windows' ground.
+pub fn ground() -> Rgba {
+    COLOURS.get().0
+}
+
+/// What is written on it: light, but in a light theme.
+pub fn white() -> Rgba {
+    COLOURS.get().1
+}
+
+/// The colour of the words at `a`: the higher the stronger.
 pub fn faint(a: u8) -> Rgba {
-    Rgba(WHITE.0, WHITE.1, WHITE.2, a)
+    let c = white();
+    Rgba(c.0, c.1, c.2, a)
 }
 
 /// How a control looks: as it is, under the pointer, or pressed.
@@ -46,12 +70,10 @@ impl Pointer {
 /// Corners: cards, the controls in them, and the parts of those controls.
 pub const R_CARD: f32 = 5.0;
 pub const R_CONTROL: f32 = 4.0;
+const R_CHIP: f32 = 10.0;
 pub const R_INNER: f32 = 3.0;
 /// From a card's edge to what is in it.
 pub const INSET: f32 = 18.0;
-
-/// On the accent colour.
-pub const INK: Rgba = Rgba(0x1E, 0x13, 0x0C, 0xFF);
 
 /// White at `a`, brighter under the pointer and a little less so while pressed.
 pub fn lit(a: u8, look: Look) -> Rgba {
@@ -122,13 +144,13 @@ pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> R
     let t = RectF { x: right - SWITCH_W, y: cy - SWITCH_H / 2.0, w: SWITCH_W, h: SWITCH_H };
     let accent = p.theme.accent;
     let track = blend(faint(if look == Look::Idle { 0x18 } else { 0x28 }), Rgba(accent.0, accent.1, accent.2, 0x50), on);
-    p.round_rect(t, R_CONTROL, track);
+    p.round_rect(t, SWITCH_H / 2.0, track);
     let block = match look {
         Look::Idle => accent,
-        Look::Hover => blend(accent, WHITE, 0.15),
+        Look::Hover => blend(accent, white(), 0.15),
         Look::Pressed => blend(accent, Rgba(0, 0, 0, 0xFF), 0.2),
     };
-    p.round_rect(knob(t, on, look), R_CONTROL, blend(faint(0x90), block, on));
+    p.round_rect(knob(t, on, look), SWITCH_H / 2.0, blend(faint(0x90), block, on));
     t
 }
 
@@ -145,13 +167,13 @@ const SEG_PAD: f32 = 3.0;
 /// Room on each side of a segment's words.
 const SEG_ROOM: f32 = 14.0;
 
-fn seg_style(on: bool) -> TextStyle {
-    TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: if on { INK } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
+fn seg_style(on: bool, ink: Rgba) -> TextStyle {
+    TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: if on { ink } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
 }
 
 fn segment_widths(p: &Painter, labels: &[&str]) -> Vec<f32> {
     // Measured in bold, so a segment doesn't change size when chosen.
-    labels.iter().map(|l| p.text_width(l, &seg_style(true)).ceil() + 2.0 * SEG_ROOM).collect()
+    labels.iter().map(|l| p.text_width(l, &seg_style(true, white())).ceil() + 2.0 * SEG_ROOM).collect()
 }
 
 /// How wide `segments` draws these.
@@ -173,11 +195,12 @@ pub fn segments(p: &mut Painter, ptr: &Pointer, x: f32, cy: f32, labels: &[&str]
         let look = ptr.look(s);
         if on {
             let accent = p.theme.accent;
-            p.round_rect(s, R_INNER, if look == Look::Pressed { blend(accent, Rgba(0, 0, 0, 0xFF), 0.2) } else { accent });
+            p.round_rect(s, s.h / 2.0, if look == Look::Pressed { blend(accent, Rgba(0, 0, 0, 0xFF), 0.2) } else { accent });
         } else if look != Look::Idle {
-            p.round_rect(s, R_INNER, lit(0x00, look));
+            p.round_rect(s, s.h / 2.0, lit(0x00, look));
         }
-        p.text(label, s, &seg_style(on));
+        let ink = p.ink_on(p.theme.accent);
+        p.text(label, s, &seg_style(on, ink));
         out.push(s);
         sx += w;
     }
@@ -187,7 +210,7 @@ pub fn segments(p: &mut Painter, ptr: &Pointer, x: f32, cy: f32, labels: &[&str]
 /// A slider along `track` at `frac` (0..=1): a ruler.
 pub fn slider(p: &mut Painter, track: RectF, frac: f32, look: Look) {
     let accent = p.theme.accent;
-    p.slider(track, frac, if look == Look::Idle { accent } else { blend(accent, WHITE, 0.2) });
+    p.slider(track, frac, if look == Look::Idle { accent } else { blend(accent, white(), 0.2) });
 }
 
 const BUTTON_H: f32 = 30.0;
@@ -196,7 +219,7 @@ const BUTTON_ROOM: f32 = 16.0;
 
 /// A button at (`x`, `y`); returns where it is.
 pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
-    let st = TextStyle { size: 13.0, color: WHITE, align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 13.0, color: white(), align: Align::Center, ..TextStyle::default() };
     let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
     let look = ptr.look(b);
     let fill = match look {
@@ -204,9 +227,9 @@ pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> Re
         Look::Hover => 0x15,
         Look::Pressed => 0x08,
     };
-    p.round_rect(b, R_CONTROL, faint(fill));
-    p.round_rect_stroke(b, R_CONTROL, 1.0, faint(0x40));
-    p.block(RectF { h: 2.0, ..b }, p.theme.accent);
+    p.round_rect(b, BUTTON_H / 2.0, faint(fill));
+    p.round_rect_stroke(b, BUTTON_H / 2.0, 1.0, faint(0x40));
+    p.top_mark(b, BUTTON_H / 2.0, 2.0, p.theme.accent);
     let words = if look == Look::Pressed { TextStyle { color: faint(0xC8), ..st } } else { st };
     p.text(label, b, &words);
     b
@@ -233,19 +256,19 @@ fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&st
     let marked = tone.is_some();
     match tone {
         Some(t) => {
-            p.round_rect(r, R_CONTROL, Rgba(t.0, t.1, t.2, if look == Look::Pressed { 0x20 } else { 0x2C }));
-            p.block(RectF { h: 3.0, ..r }, t);
+            p.round_rect(r, R_CHIP, Rgba(t.0, t.1, t.2, if look == Look::Pressed { 0x20 } else { 0x2C }));
+            p.top_mark(r, R_CHIP, 3.0, t);
         }
         None => {
-            p.round_rect(r, R_CONTROL, lit(0x0B, look));
-            p.round_rect_stroke(r, R_CONTROL, 1.0, faint(if look == Look::Idle { 0x10 } else { 0x20 }));
+            p.round_rect(r, R_CHIP, lit(0x0B, look));
+            p.round_rect_stroke(r, R_CHIP, 1.0, faint(if look == Look::Idle { 0x10 } else { 0x20 }));
         }
     }
     // The check mark sits at the end of the last line, which leaves it room.
     let check = if tick { 22.0 } else { 0.0 };
     let words = RectF { x: r.x + 12.0, w: r.w - 24.0, ..r };
     let short = RectF { w: words.w - check, ..words };
-    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: if marked { WHITE } else { faint(0xDC) }, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: if marked { white() } else { faint(0xDC) }, ..TextStyle::default() };
     match sub {
         Some(sub) => {
             p.text(name, RectF { y: r.y + r.h / 2.0 - 16.0, h: 17.0, ..short }, &st);

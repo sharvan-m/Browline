@@ -50,7 +50,7 @@ use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{BROW_SMALL, TabSlide, TabWheel, draw_tabs, draw_update, rail_width, step_tab};
+use crate::ui::tabs::{BROW_SMALL, TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -293,6 +293,9 @@ fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
 
 /// Draws a floating island's brow along its top; what is left below it.
 pub fn under_brow(p: &mut Painter, r: RectF, c: crate::config::Rgba) -> RectF {
+    if !p.look().brow {
+        return r;
+    }
     p.brow(r, BROW_SMALL, c);
     RectF { y: r.y + BROW_SMALL, h: r.h - BROW_SMALL, ..r }
 }
@@ -1691,9 +1694,11 @@ impl App {
     }
 
     /// Wheel steps towards the next tab (`delta` > 0) or the one before.
-    /// Whether `x` (DIP, on the open island) is on the rail of tabs.
-    fn on_rail(&self, x: f32) -> bool {
-        x < crate::layout::shoulder_dip(&self.cfg.current.island, self.size) + rail_width(self.panels.len())
+    /// Whether (`x`, `y`) (DIP, on the open island) is on the tabs.
+    fn on_rail(&self, x: f32, y: f32) -> bool {
+        let cfg = &self.cfg.current.island;
+        let (w, h) = island_size_dip(cfg, SizeClass::Expanded);
+        crate::ui::tabs::on_tabs(RectF { x: 0.0, y: 0.0, w, h }, cfg.nav, self.panels.len(), x, y)
     }
 
     fn turn_tabs(&mut self, delta: i32) {
@@ -2495,7 +2500,7 @@ impl App {
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip_from_lparam(lparam);
                 // A mouse may drag a tab; a finger swipes between them.
-                if self.size == SizeClass::Expanded && self.on_rail(x) && !touch::from_finger() {
+                if self.size == SizeClass::Expanded && self.on_rail(x, y) && !touch::from_finger() {
                     if let Some(Action::SelectTab(id)) = hit_test(&self.hits, x, y).map(|h| h.action.clone()) {
                         self.tab_drag = Some((id, (x, y), false));
                         self.press = None;
@@ -2525,7 +2530,7 @@ impl App {
                 // A finger may swipe or scroll: it doesn't drag items out.
                 if self.size == SizeClass::Expanded && self.dragging.is_none() && !self.pressed_in && touch::from_finger() {
                     self.press = None;
-                    self.touch = Some(TouchDrag::new(x, y, self.on_rail(x)));
+                    self.touch = Some(TouchDrag::new(x, y, self.on_rail(x, y)));
                     unsafe {
                         SetCapture(self.hwnd());
                     }
@@ -2731,7 +2736,7 @@ impl App {
                 let s = self.monitor.scale;
                 let (x, y) = ((sx - self.target_rect.left) as f32 / s, (sy - self.target_rect.top) as f32 / s);
                 // Over the tabs it goes from tab to tab: down is the next one.
-                if self.on_rail(x) {
+                if self.on_rail(x, y) {
                     self.turn_tabs(-delta);
                     return Some(LRESULT(0));
                 }
@@ -2764,7 +2769,7 @@ impl App {
                 }
                 let (x, y) = self.dip_from_lparam(lparam);
                 let notches = self.touch.as_mut().map_or(0, |t| t.move_to(x, y));
-                if notches != 0 && !self.on_rail(x) {
+                if notches != 0 && !self.on_rail(x, y) {
                     self.panels[self.active].on_hover(x, y);
                     if self.panels[self.active].on_wheel(notches) {
                         self.redraw();

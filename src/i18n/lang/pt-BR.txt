@@ -99,7 +99,7 @@ Closing…	Fechando…
 Cloudy	Nublado
 Color filters	Filtros de cor
 Colors	Cores
-Colours of the island	Cores da ilha
+Each has its own colours, layout, lettering and controls	Cada um tem suas próprias cores, disposição, letras e controles
 Connect	Conectar
 Connected	Conectado
 Connected, secured	Conectado, protegida

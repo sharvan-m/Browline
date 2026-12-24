@@ -99,7 +99,7 @@ Closing…	閉じています…
 Cloudy	くもり
 Color filters	カラー フィルター
 Colors	色
-Colours of the island	アイランドの色
+Each has its own colours, layout, lettering and controls	それぞれ色、配置、文字、操作部が違います
 Connect	接続
 Connected	接続済み
 Connected, secured	接続済み、セキュリティ保護あり

@@ -49,8 +49,6 @@ const CARD_PART: f32 = 0.42;
 const CARD_ICON: f32 = 38.0;
 const CARD_PAD: f32 = 16.0;
 const BUTTON_H: f32 = 32.0;
-/// On the accent colour.
-const INK: Rgba = Rgba(0x1E, 0x13, 0x0C, 0xFF);
 /// Icons are kept at this size (px) and drawn smaller.
 const ICON_PX: i32 = 48;
 const MOST_ICONS: usize = 300;
@@ -423,7 +421,7 @@ impl SearchPanel {
         let here = i == self.selected && !self.waits_for_word();
         if here {
             p.round_rect(r, 9.0, faint(theme.accent, 0x2A));
-            p.block(RectF { w: 3.0, ..r }, theme.accent);
+            p.side_mark(r, theme.accent);
         }
         let inner = if matches!(f.target, Target::Window(_)) { RectF { x: r.x + WINDOW_IN, w: r.w - WINDOW_IN, ..r } } else { r };
         let x = self.draw_icon(p, inner, f);
@@ -546,7 +544,7 @@ impl SearchPanel {
             t if self.is_running(t) => Some(tr("New window")),
             _ => None,
         };
-        let st = TextStyle { size: 12.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 700, color: p.ink_on(p.theme.accent), align: Align::Center, ..TextStyle::default() };
         let w = if second.is_some() { (foot.w - 6.0) / 2.0 } else { foot.w };
         let b = RectF { w, ..foot };
         p.round_rect(b, 9.0, theme.accent);
@@ -586,7 +584,7 @@ impl SearchPanel {
         let here = i == self.selected;
         if here {
             p.round_rect(r, 9.0, faint(theme.accent, 0x2A));
-            p.block(RectF { h: 2.0, ..r }, theme.accent);
+            p.top_mark(r, 8.0, 2.0, theme.accent);
         }
         p.light_as(r, 9.0);
         let k = 22.0;
@@ -663,7 +661,7 @@ impl Panel for SearchPanel {
         p.light_as(bar, 9.0);
         let mark = RectF { w: FIELD_H, ..bar };
         p.round_rect(mark, 10.0, if self.field.active() { theme.accent } else { faint(theme.accent, 0x2A) });
-        p.icon(GLYPH_SEARCH, mark, 16.0, if self.field.active() { INK } else { theme.accent });
+        p.icon(GLYPH_SEARCH, mark, 16.0, if self.field.active() { p.ink_on(theme.accent) } else { theme.accent });
         self.field.draw(p, RectF { x: bar.x + FIELD_H + 12.0, w: bar.w - FIELD_H - 22.0, ..bar }, tr("Find it, work it out or get it done"), 15.0);
         hits.push(HitRegion { rect: bar, action: Action::Search(SearchAction::Focus), drag: false });
         let list = RectF { y: area.y + FIELD_H + FIELD_GAP, h: area.h - FIELD_H - FIELD_GAP, ..area };

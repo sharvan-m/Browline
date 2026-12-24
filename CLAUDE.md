@@ -13,7 +13,7 @@ For contributors and coding agents.
   publish it. Each release needs both files:
   `scripts\sign-update.ps1 -File dist\Browline-Setup.exe -Version 1.2.3 -Out dist\update.json`.
 - **Focus:** `focus.rs` keeps the session; the glasses on the notch and at the
-  rail's foot fill with it (`Painter::glasses_filled`). With `island.gauges` they
+  tabs' foot fill with it (`Painter::glasses_filled`). With `island.gauges` they
   show memory and the battery instead.
 - **Commands in Find:** `search/command.rs` reads what is typed ("focus 25"),
   the app does it (`App::on_do`); `search/units.rs` turns one unit into another.
@@ -25,10 +25,16 @@ For contributors and coding agents.
 
 ## The look
 
-Everything follows the name: browline glasses, dark tortoiseshell, amber.
+A theme is colours and a `Look` (`config/look.rs`): where the tabs are, corners,
+lettering, how the chosen one is marked, sliders, graphs. Panels never ask which
+theme it is; they draw with `Painter`'s parts (`card`, `choice`, `slider`,
+`bars`, `field_line`, `side_mark`, `top_mark`), which do as the look says. A new
+theme needs a look that differs from every other in three things at least.
+Browline's own: warm charcoal and amber, round, a dock along the bottom.
 
-- **The brow:** a heavy amber line on top of the island, its windows and what is
-  chosen (`Painter::brow`).
+- **The size:** `island.expanded_w` and `_h` are the open island without its
+  tabs; `tabs::room` is added at a side or in height (`layout::island_size_dip`).
+- **The brow:** a heavy line on top, for the looks that have one.
 - **The notch:** closed, the island hangs from the top edge, cut at an angle
   where it meets it (`render/shoulder.rs`), with the glasses in the middle
   (`draw_logo` in `app.rs`) and no brow. A floating island keeps its brow.
@@ -38,17 +44,12 @@ Everything follows the name: browline glasses, dark tortoiseshell, amber.
 - **The edge:** an amber line runs round the island (`IslandVisual::set_edge`),
   and the thin line has a dark rim, so both show on dark and on light windows.
   Tests in `config/accent.rs` hold the contrast.
-- **The rail:** the tabs are named, in a column at the left (`ui/tabs.rs`), with
-  the glasses at its foot.
-- **Close-cut corners:** 5 DIP at most (`cut` in `ui/painter.rs`). No pills, no
-  circles.
-- **Rulers:** every slider is a row of ticks (`Painter::slider`).
-- **Frames:** what belongs together stands in a fine frame (`Painter::card`),
-  choices are words with a line under the chosen one (`Painter::choice`), and
-  text is typed on a line (`Painter::field_line`).
-- **Dark ink on amber**, warm white elsewhere, set in Bahnschrift.
+- **The tabs** (`ui/tabs.rs`): a dock, a strip along the top, or a column at
+  either side, with the glasses after them.
+- **Words on the accent** take `Painter::ink_on`.
 
-Settings and the setup use the same parts through `settings/widgets.rs`.
+Settings and the setup use the same parts through `settings/widgets.rs`;
+`widgets::wear` dresses the window in the chosen theme.
 
 ## Commands
 

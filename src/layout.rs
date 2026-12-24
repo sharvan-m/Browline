@@ -92,8 +92,8 @@ const IDLE_HEIGHT: f32 = 32.0;
 const LOGO_SIZE: (f32, f32) = (112.0, 30.0);
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
-/// Open and narrower than this, the tabs' contents would overlap.
-pub const OPEN_WIDTH_MIN: f32 = 640.0;
+/// The open island without its tabs; narrower than this, the tabs' contents would overlap.
+pub const OPEN_WIDTH_MIN: f32 = 500.0;
 /// How thin and thick the thin line may be (DIP).
 pub const SLIM_H_MIN: f32 = 2.0;
 pub const SLIM_H_MAX: f32 = 12.0;
@@ -127,7 +127,11 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
             let (w, h) = if size == SizeClass::Level { LEVEL_SIZE } else { POPUP_SIZE };
             ((w + 2.0 * shoulder_dip(cfg, size)).min(cfg.expanded_w), h)
         }
-        SizeClass::Expanded => (cfg.expanded_w.max(OPEN_WIDTH_MIN), cfg.expanded_h),
+        SizeClass::Expanded => {
+            let room = crate::ui::tabs::room(cfg.nav, cfg.many_tabs);
+            let (w, h) = (cfg.expanded_w.max(OPEN_WIDTH_MIN), cfg.expanded_h);
+            if cfg.nav.is_side() { (w + room, h) } else { (w, h + room) }
+        }
     }
 }
 
@@ -353,12 +357,18 @@ mod tests {
     }
 
     #[test]
+    fn the_tabs_room_is_added_where_the_theme_has_them() {
+        let open = |theme: &str| island_size_dip(&crate::config::parse(&format!("theme = \"{theme}\"")).unwrap().island, SizeClass::Expanded);
+        assert_eq!((open("browline"), open("light"), open("mono"), open("sunset")), ((500.0, 284.0), (500.0, 284.0), (558.0, 244.0), (558.0, 244.0)));
+    }
+
+    #[test]
     fn hanging_touches_top_on_secondary_monitor() {
         let m = RectI { left: -1920, top: -200, right: 0, bottom: 880 };
         let cfg = IslandCfg { shape: Shape::Hanging, ..Default::default() };
         let r = island_rect(m, 1.0, &cfg, SizeClass::Expanded);
         assert_eq!(r.top, -200);
-        assert_eq!(r.left, -1920 + (1920 - 680) / 2);
+        assert_eq!(r.left, -1920 + (1920 - 500) / 2);
     }
 
     #[test]
@@ -370,7 +380,7 @@ mod tests {
 
     #[test]
     fn radius_scales_and_never_exceeds_half_height() {
-        let cfg = IslandCfg::default();
+        let cfg = IslandCfg { radius_collapsed: 9.0, radius_expanded: 10.0, ..IslandCfg::default() };
         assert_eq!(corner_radius(&cfg, SizeClass::Collapsed, 2.0), 18.0);
         assert_eq!(corner_radius(&cfg, SizeClass::Popup, 1.0), 10.0);
         let tall = IslandCfg { radius_collapsed: 99.0, ..Default::default() };

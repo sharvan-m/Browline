@@ -174,7 +174,7 @@ impl WallPanel {
             let here = *section == self.section;
             if here {
                 p.round_rect(row, RADIUS, light(0x14));
-                p.block(RectF { w: 3.0, ..row }, theme.accent);
+                p.side_mark(row, theme.accent);
             }
             p.light_as(row, RADIUS);
             let st = TextStyle { size: 12.5, weight: if here { 700 } else { 400 }, color: if here { theme.text } else { theme.subtext }, ..TextStyle::default() };
@@ -230,7 +230,7 @@ impl WallPanel {
         }
         if on {
             // The one on the desktop wears the brow.
-            p.block(RectF { h: 5.0, ..r }, theme.accent);
+            p.top_mark(r, 10.0, 5.0, theme.accent);
             let c = RectF { x: r.x + r.w - 26.0, w: 26.0, h: 22.0, ..r };
             p.block(c, theme.accent);
             p.icon(GLYPH_CHECK, c, 11.0, Rgba(0x1E, 0x13, 0x0C, 0xFF));

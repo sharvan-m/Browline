@@ -217,8 +217,9 @@ impl CalendarPanel {
     fn draw_write(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         p.field_line(r, self.field.active());
-        p.icon(GLYPH_ADD, RectF { x: r.x + r.w - 20.0, w: 16.0, ..r }, 11.0, theme.accent);
-        self.field.draw(p, RectF { x: r.x + 2.0, w: r.w - 26.0, ..r }, tr("Add a reminder, e.g. Meeting 15:30"), 12.5);
+        let pad = p.field_pad();
+        p.icon(GLYPH_ADD, RectF { x: r.x + r.w - 16.0 - pad / 2.0, w: 16.0, ..r }, 11.0, theme.accent);
+        self.field.draw(p, RectF { x: r.x + pad, w: r.w - 22.0 - 1.5 * pad, ..r }, tr("Add a reminder, e.g. Meeting 15:30"), 12.5);
         hits.push(HitRegion { rect: r, action: Action::Cal(CalAction::Write), drag: false });
     }
 

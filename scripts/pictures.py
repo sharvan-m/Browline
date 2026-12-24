@@ -17,8 +17,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "pictures")
-TINT = (0x4A, 0x2F, 0x1A, 0xF5)  # the Browline theme
-EDGE = (0xF6, 0xA9, 0x3B)
+TINT = (0x36, 0x30, 0x2C, 0xF5)  # the Browline theme
+EDGE = (0xFF, 0xB0, 0x3A)
 S = 2  # pixels to a DIP
 
 
@@ -62,9 +62,9 @@ def put(img, drawn, shape, at):
     img.paste(drawn, (at[0] + (shape.width - drawn.width) // 2, at[1] + (shape.height - drawn.height) // 2), drawn)
 
 
-def drawings(*tests):
+def drawings(*tests, theme="browline"):
     with tempfile.TemporaryDirectory() as d:
-        subprocess.run(["cargo", "test", "--quiet", "--", *tests, "--include-ignored", "--test-threads=1"], cwd=ROOT, env={**os.environ, "NP_SHOTS": d}, check=True)
+        subprocess.run(["cargo", "test", "--quiet", "--", *tests, "--include-ignored", "--test-threads=1"], cwd=ROOT, env={**os.environ, "NP_SHOTS": d, "NP_THEME": theme}, check=True)
         found = {}
         for f in glob.glob(os.path.join(d, "*.raw")):
             name, w, h = re.fullmatch(r"(.+)-(\d+)x(\d+)\.raw", os.path.basename(f)).groups()
@@ -84,8 +84,34 @@ def hanging(w, h, r, cut):
     return big.resize((w + 2 * cut, h), Image.LANCZOS)
 
 
+def themes():
+    """Six themes side by side, each on its own colour."""
+    cells = []
+    for name, tint, edge, r in (
+        ("ocean", (0x0E, 0x44, 0x6B), (0x74, 0xD4, 0xFF), 28), ("light", (0xF7, 0xF1, 0xE6), (0xD8, 0xCE, 0xBE), 8), ("mono", (0x10, 0x10, 0x11), (0xE5, 0xE5, 0xEA), 0),
+        ("black", (0, 0, 0), (0xC6, 0xF1, 0x35), 0), ("rose", (0x64, 0x20, 0x43), (0xFF, 0xA3, 0xCE), 26), ("violet", (0x3D, 0x2B, 0x7A), (0xC6, 0xB2, 0xFF), 12),
+    ):
+        d = drawings("picture_music", "picture_tasks", "picture_search", "picture_controls", theme=name)
+        d = d["tab-" + {"mono": "taskmgr", "violet": "controls", "light": "search", "black": "taskmgr"}.get(name, "music")]
+        shape = hanging(d.width, d.height, max(r, 1) * S, 0)
+        cell = Image.new("RGBA", (580 * S, 304 * S))
+        face = Image.new("RGBA", d.size, edge + (255,))
+        # (Room round it, or the filter leaves the picture's own edges alone.)
+        room = Image.new("L", (d.width + 8 * S, d.height + 4 * S))
+        room.paste(shape, (4 * S, 0))
+        inner = room.filter(ImageFilter.MinFilter(3 * S + 1)).crop((4 * S, 0, 4 * S + d.width, d.height))
+        face.paste(tint + (255,), mask=inner)
+        face.alpha_composite(d)
+        cell.paste(face, ((cell.width - d.width) // 2, 10 * S), shape)
+        cells.append(cell)
+    back = wallpaper(580 * 2 * S, 304 * 3 * S).convert("RGBA")
+    for i, c in enumerate(cells):
+        back.alpha_composite(c, ((i % 2) * c.width, i // 2 * c.height))
+    return back.convert("RGB")
+
+
 def island(img, d, cut=0):
-    shape = hanging(d.width, d.height, (9 if cut else 10) * S, cut * S)
+    shape = hanging(d.width, d.height, (14 if cut else 22) * S, cut * S)
     put(img, d, shape, ((img.width - shape.width) // 2, 0))
 
 
@@ -103,6 +129,9 @@ def main():
         img = back.crop((190 * S, 60 * S, 910 * S, 380 * S))
         island(img, made["tab-" + name])
         save(img.resize((1008, 448), Image.LANCZOS), name)
+
+    sheet = themes()
+    save(sheet.resize((1160, 912), Image.LANCZOS), "themes")
 
     for name, to in (("setup-install", "setup"), ("settings-general", "settings")):
         d = made[name].convert("RGB")

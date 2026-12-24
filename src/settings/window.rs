@@ -36,9 +36,9 @@ use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{SaveError, toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
-use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, GROUND, faint, lit};
+use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, white, ground, faint, lit};
 use crate::backup;
-use crate::config::{self, Config, Idle, Rgba, Shape, Theme};
+use crate::config::{self, Config, Idle, Rgba, Nav, Shape};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::update::Status;
@@ -55,7 +55,10 @@ const MIN_H: f32 = 520.0;
 const PAD: f32 = 28.0;
 /// The colour of what went wrong.
 /// Over a setting that waits for another one: the window's ground, half there.
-const LOCKED: Rgba = Rgba(0x1C, 0x13, 0x0D, 0xA8);
+fn shut() -> Rgba {
+    let g = ground();
+    Rgba(g.0, g.1, g.2, 0xA8)
+}
 const TROUBLE: Rgba = Rgba(0xFF, 0x8A, 0x8A, 0xFF);
 /// Pages get no wider than this, however wide the window.
 const CONTENT_MAX_W: f32 = 1400.0;
@@ -258,17 +261,18 @@ pub fn raise(h: HWND) {
 
 /// The title bar and its title: Windows' own, so the Mica behind the window
 /// runs up through it as in Windows' Settings.
-/// 0x00BBGGRR: the windows' ground and what is written on it.
-const CAPTION: u32 = 0x000D_131C;
-const CAPTION_TEXT: u32 = 0x00E2_F0FB;
+/// 0x00BBGGRR, as Windows wants a colour.
+fn colorref(c: Rgba) -> u32 {
+    u32::from(c.2) << 16 | u32::from(c.1) << 8 | u32::from(c.0)
+}
 
 /// A title bar in the window's own colour.
 pub fn glass(hwnd: HWND) {
     unsafe {
-        let dark = BOOL(1);
+        let dark = BOOL::from(config::accent::luminance(ground()) < 0.4);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
         // Older Windows 11 builds ignore these and keep the dark title bar.
-        for (attr, color) in [(DWMWA_CAPTION_COLOR, CAPTION), (DWMWA_TEXT_COLOR, CAPTION_TEXT)] {
+        for (attr, color) in [(DWMWA_CAPTION_COLOR, colorref(ground())), (DWMWA_TEXT_COLOR, colorref(white()))] {
             let _ = DwmSetWindowAttribute(hwnd, attr, (&color as *const u32).cast(), size_of::<u32>() as u32);
         }
     }
@@ -532,8 +536,8 @@ impl Win {
     }
 
     fn redraw(&mut self) {
-        let accent = self.view.cfg.active_theme().accent;
-        let theme = Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() };
+        let theme = widgets::wear(self.view.cfg.active_theme());
+        glass(self.hwnd);
         let mut hits = Vec::new();
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
@@ -737,7 +741,7 @@ impl View {
     /// The whole window; `backdrop` when Windows paints no glass behind it.
     fn draw(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
-        p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, GROUND);
+        p.block(RectF { x: 0.0, y: 0.0, w, h }, ground());
         p.block(RectF { x: 0.0, y: 0.0, w, h: 4.0 }, p.theme.accent);
         draw_brand(p);
         for (i, (page, r)) in self.pages.iter().zip(nav_places(self.pages.len(), w)).enumerate() {
@@ -843,7 +847,11 @@ impl View {
         if hangs {
             let (l, rt, t, s) = (closed.x, closed.x + closed.w, closed.y, crate::layout::SHOULDER_DIP);
             let b = t + closed.h;
-            p.fill_polygon(&[(l - s, t), (rt + s, t), (rt, t + s), (rt, b - radius), (rt - radius, b), (l + radius, b), (l, b - radius), (l, t + s)].map(|(x, y)| Vector2 { x, y }), fill);
+            let notch = [(l - s, t), (rt + s, t), (rt, t + s), (rt, b - radius), (rt - radius, b), (l + radius, b), (l, b - radius), (l, t + s)].map(|(x, y)| Vector2 { x, y });
+            p.fill_polygon(&notch, fill);
+            if let Some(c) = config::accent::edge(theme) {
+                p.stroke(&notch, 1.0, Rgba(c.0, c.1, c.2, 0x90));
+            }
         } else {
             p.round_rect(closed, radius, fill);
             p.block(RectF { h: 3.0, ..closed }, theme.accent);
@@ -856,25 +864,10 @@ impl View {
             }
             _ => {}
         }
-        // Open: the rail with one tab chosen, and a few lines beside it.
-        let k = (r.h - 24.0) / isl.expanded_h;
-        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: if hangs { r.y } else { r.y + 12.0 } };
-        p.round_rect(open, isl.radius_expanded * k, fill);
-        p.block(RectF { h: 3.0, ..open }, theme.accent);
-        let rail = open.w * 0.2;
-        for i in 0..6 {
-            let y = open.y + 12.0 + i as f32 * 13.0;
-            if i == 1 {
-                p.block(RectF { x: open.x + 5.0, y: y - 4.0, w: rail - 8.0, h: 11.0 }, theme.accent);
-            }
-            p.block(RectF { x: open.x + 10.0, y, w: rail - 20.0, h: 3.0 }, if i == 1 { widgets::INK } else { light(0x90) });
-        }
-        p.block(RectF { x: open.x + rail, y: open.y + 3.0, w: 1.0, h: open.h - 3.0 }, light(0x28));
-        for (i, part) in [0.55, 0.8, 0.4].into_iter().enumerate() {
-            let line = RectF { x: open.x + rail + 14.0, y: open.y + 16.0 + i as f32 * 16.0, w: (open.w - rail - 28.0) * part, h: 5.0 };
-            p.block(line, light(if i == 0 { 0xD0 } else { 0x60 }));
-        }
-        p.slider(RectF { x: open.x + rail + 14.0, y: open.y + open.h - 24.0, w: open.w - rail - 28.0, h: 12.0 }, 0.4, theme.accent);
+        let (w, h) = crate::layout::island_size_dip(isl, crate::layout::SizeClass::Expanded);
+        let k = (r.h - 24.0) / h;
+        let open = RectF { w: w * k, h: h * k, x: r.x + r.w * 0.72 - w * k / 2.0, y: if hangs { r.y } else { r.y + 12.0 } };
+        p.in_theme(theme, |p| draw_mini(p, open, isl.radius_expanded * k, None));
     }
 
     /// How wide a row's control is, so its words stop short of it.
@@ -962,7 +955,7 @@ impl View {
         if locked {
             hits.truncate(live);
             // The window's own colour over it, to fade it.
-            p.block(RectF { x: r.x + 1.0, y: r.y + 1.0, w: r.w - 2.0, h: r.h - 2.0 }, LOCKED);
+            p.block(RectF { x: r.x + 1.0, y: r.y + 1.0, w: r.w - 2.0, h: r.h - 2.0 }, shut());
         }
     }
 
@@ -972,7 +965,7 @@ impl View {
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
-        let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+        let label = TextStyle { size: 14.0, color: white(), ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
@@ -1001,21 +994,15 @@ impl View {
         for (i, name) in self.cfg.theme_names().into_iter().enumerate() {
             let Some(t) = self.cfg.themes.get(name) else { continue };
             let x = r.x + INSET + (i % in_row) as f32 * (SWATCH_W + SWATCH_GAP);
-            let card = RectF { x, y: r.y + 60.0 + (i / in_row) as f32 * SWATCH_STEP, w: SWATCH_W, h: 62.0 };
+            let card = RectF { x, y: r.y + 60.0 + (i / in_row) as f32 * SWATCH_STEP, w: SWATCH_W, h: 72.0 };
             let look = self.ptr.look(card);
             let ring = RectF { x: card.x - 3.5, y: card.y - 3.5, w: card.w + 7.0, h: card.h + 7.0 };
             if *name == self.cfg.theme {
-                p.round_rect_stroke(ring, R_CARD + 2.0, 2.0, p.theme.accent);
+                p.round_rect_stroke(ring, t.look.parts().radius.1 * 0.4 + 3.5, 2.0, p.theme.accent);
             } else if look != Look::Idle {
-                p.round_rect_stroke(ring, R_CARD + 2.0, 1.5, lit(0x40, look));
+                p.round_rect_stroke(ring, t.look.parts().radius.1 * 0.4 + 3.5, 1.5, lit(0x40, look));
             }
-            let fill = Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xD0));
-            p.round_rect(card, R_CARD - 1.0, fill);
-            p.round_rect_stroke(card, R_CARD - 1.0, 1.0, faint(0x18));
-            p.block(RectF { h: 5.0, ..card }, t.accent);
-            p.block(RectF { x: card.x + 14.0, y: card.y + 17.0, w: 44.0, h: 6.0 }, Rgba(t.text.0, t.text.1, t.text.2, 0xD0));
-            let st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
-            p.text(&theme_name(name), RectF { x: card.x + 14.0, y: card.y + 34.0, w: card.w - 20.0, h: 18.0 }, &st);
+            p.in_theme(t, |p| draw_mini(p, card, t.look.parts().radius.1 * 0.4, Some(&theme_name(name))));
             if look == Look::Pressed {
                 p.round_rect(card, R_CARD - 1.0, Rgba(0, 0, 0, 0x30));
             }
@@ -1047,7 +1034,7 @@ impl View {
             p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.0, color: WHITE, ..TextStyle::default() };
+        let st = TextStyle { size: 12.0, color: white(), ..TextStyle::default() };
         let mut x = r.x + INSET;
         for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
@@ -1085,11 +1072,11 @@ fn nav_places(n: usize, w: f32) -> Vec<RectF> {
 fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, glyph: char, name: &str) {
     let accent = p.theme.accent;
     if on {
-        p.round_rect(r, R_CONTROL, accent);
+        p.round_rect(r, r.h / 2.0, accent);
     } else {
-        p.round_rect(r, R_CONTROL, lit(0x08, look));
+        p.round_rect(r, r.h / 2.0, lit(0x08, look));
     }
-    let ink = if on { widgets::INK } else { WHITE };
+    let ink = if on { p.ink_on(p.theme.accent) } else { white() };
     p.icon(glyph, RectF { x: r.x + 10.0, w: NAV_ICON, ..r }, NAV_ICON, if on { ink } else { accent });
     let st = TextStyle { size: 13.0, weight: if on { 700 } else { 400 }, color: ink, ..TextStyle::default() };
     p.text(name, RectF { x: r.x + 33.0, w: r.w - 37.0, ..r }, &st);
@@ -1099,7 +1086,7 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, glyph: char, name: 
 fn draw_brand(p: &mut Painter) {
     let accent = p.theme.accent;
     p.glasses(PAD, 22.0, 46.0, accent, faint(0xD0));
-    let title = TextStyle { size: 20.0, weight: 700, color: WHITE, ..TextStyle::default() };
+    let title = TextStyle { size: 20.0, weight: 700, color: white(), ..TextStyle::default() };
     let x = PAD + 60.0;
     let w = p.text_width("Browline", &title).ceil() + 2.0;
     p.text("Browline", RectF { x, y: 16.0, w, h: 30.0 }, &title);
@@ -1117,7 +1104,7 @@ fn why_unsaved(e: &SaveError) -> String {
 
 /// What the page is about, or `trouble` in its place.
 fn draw_head(p: &mut Painter, page: &Page, trouble: Option<&str>, r: RectF) {
-    let sub = TextStyle { size: 14.0, weight: 600, color: if trouble.is_some() { TROUBLE } else { WHITE }, ..TextStyle::default() };
+    let sub = TextStyle { size: 14.0, weight: 600, color: if trouble.is_some() { TROUBLE } else { white() }, ..TextStyle::default() };
     p.block(RectF { w: 3.0, ..r }, if trouble.is_some() { TROUBLE } else { p.theme.accent });
     p.text(trouble.unwrap_or(tr(page.subtitle)), RectF { x: r.x + 12.0, w: r.w - 12.0, ..r }, &sub);
 }
@@ -1131,9 +1118,9 @@ const SLIDER_W: f32 = 220.0;
 const VALUE_W: f32 = 80.0;
 
 /// Theme cards.
-const SWATCH_W: f32 = 104.0;
+const SWATCH_W: f32 = 118.0;
 const SWATCH_GAP: f32 = 14.0;
-const SWATCH_STEP: f32 = 76.0;
+const SWATCH_STEP: f32 = 88.0;
 
 /// Language chips: from the row's top to the first, their least width and
 /// their height, and the step from one line of them to the next.
@@ -1282,6 +1269,55 @@ fn button_rows(labels: &[&str], w: f32) -> Vec<usize> {
         .collect()
 }
 
+/// A small picture of the open island at `r`, in the painter's theme: where
+/// its tabs are, its corners and lettering, how it marks and slides.
+fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>) {
+    let t = p.theme.clone();
+    let look = p.look();
+    let light = |a: u8| Rgba(t.text.0, t.text.1, t.text.2, a);
+    p.round_rect(r, radius, Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xE8)));
+    p.round_rect_stroke(r, radius, 1.0, config::accent::edge(&t).map_or(light(0x30), |c| Rgba(c.0, c.1, c.2, 0x90)));
+    if look.brow {
+        p.block(RectF { h: 3.0, ..r }, t.accent);
+    }
+    const TABS: usize = 5;
+    let side = look.nav.is_side();
+    let room = if side { r.w * 0.15 } else { r.h * 0.2 };
+    let (step, start) = if side { ((r.h - 12.0) / TABS as f32, r.y + 7.0) } else { ((r.w * 0.62) / TABS as f32, r.x + 9.0) };
+    for i in 0..TABS {
+        let along = start + i as f32 * step;
+        let across = match look.nav {
+            Nav::Left => r.x + 4.0,
+            Nav::Right => r.x + r.w - room,
+            Nav::Top => r.y + 5.0,
+            Nav::Bottom => r.y + r.h - room - 1.0,
+        };
+        let cell = if side { RectF { x: across, y: along, w: room - 4.0, h: step - 2.0 } } else { RectF { x: along, y: across, w: step - 2.0, h: room - 3.0 } };
+        let ink = if i == 1 { p.mark(cell, 4.0, RectF { y: cell.y + cell.h - 2.0, h: 2.0, ..cell }) } else { light(0x90) };
+        p.circle(cell.x + cell.w / 2.0, cell.y + cell.h / 2.0, 1.8, ink);
+    }
+    let body = match look.nav {
+        Nav::Left => RectF { x: r.x + room, w: r.w - room, ..r },
+        Nav::Right => RectF { w: r.w - room, ..r },
+        Nav::Top => RectF { y: r.y + room, h: r.h - room, ..r },
+        Nav::Bottom => RectF { h: r.h - room, ..r },
+    };
+    let body = RectF { x: body.x + 9.0, w: body.w - 18.0, y: body.y + 6.0, h: body.h - 10.0 };
+    match name {
+        Some(name) => {
+            let st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
+            p.text(name, RectF { h: 18.0, ..body }, &st);
+        }
+        None => {
+            for (i, part) in [0.55, 0.8].into_iter().enumerate() {
+                let line = RectF { x: body.x, y: body.y + 4.0 + i as f32 * 12.0, w: body.w * part, h: 5.0 };
+                p.round_rect(line, 2.5, light(if i == 0 { 0xD0 } else { 0x60 }));
+            }
+        }
+    }
+    p.slider(RectF { y: body.y + body.h - 13.0, h: 10.0, ..body }, 0.45, t.accent);
+}
+
 /// What a theme card says: the built-in ones in the current language,
 /// one of the user's own as it is named.
 fn theme_name(name: &str) -> String {
@@ -1361,14 +1397,14 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
+        let mut v = View { pages, page, cfg: crate::ui::painter::shot::config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
         v.clamp_scroll();
         v
     }
 
     fn drawn(name: &str, v: &View) -> Vec<(RectF, Hit)> {
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, &mut hits));
+        crate::ui::painter::shot::take(name, W as u32, H as u32, |p| p.in_theme(&widgets::wear(v.cfg.active_theme()), |p| v.draw(p, &mut hits)));
         hits
     }
 

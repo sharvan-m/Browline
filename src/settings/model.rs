@@ -259,7 +259,7 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Theme, shape and size of the island"),
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
-                row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row(k!("Theme"), k!("Each has its own colours, layout, lettering and controls"), Control::Themes),
                 row(
                     k!("Windows accent colour"),
                     k!("Themes without an accent of their own use it, and follow when it changes"),
@@ -284,8 +284,8 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
                 row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
-                row(k!("Open width"), "", slider("island", "expanded_w", OPEN_WIDTH_MIN, 900.0, 10.0, "", |c| c.island.expanded_w)),
-                row(k!("Open height"), "", slider("island", "expanded_h", 260.0, 440.0, 10.0, "", |c| c.island.expanded_h)),
+                row(k!("Open width"), "", slider("island", "expanded_w", OPEN_WIDTH_MIN, 800.0, 10.0, "", |c| c.island.expanded_w)),
+                row(k!("Open height"), "", slider("island", "expanded_h", 234.0, 404.0, 10.0, "", |c| c.island.expanded_h)),
                 row(k!("Closed corners"), "", slider("island", "radius_collapsed", 0.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)).apart(),
                 row(k!("Open corners"), "", slider("island", "radius_expanded", 0.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
                 row(k!("Gap from top"), k!("Floating shape only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)),

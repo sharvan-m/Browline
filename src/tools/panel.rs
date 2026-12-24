@@ -323,7 +323,7 @@ fn fit(p: &Painter, label: &str, least: f32) -> f32 {
 fn head(p: &mut Painter, r: RectF, title: &str) {
     let theme = p.theme.clone();
     p.card(r);
-    p.block(RectF { x: r.x, y: r.y + PAD + 2.0, w: 3.0, h: HEAD - 4.0 }, theme.accent);
+    p.side_mark(RectF { x: r.x, y: r.y + PAD + 2.0, w: r.w, h: HEAD - 4.0 }, theme.accent);
     let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
     let inner = r.inset(PAD);
     p.text(title, RectF { w: inner.w - 26.0, h: HEAD, ..inner }, &st);

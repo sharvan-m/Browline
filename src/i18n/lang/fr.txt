@@ -99,7 +99,7 @@ Closing…	Fermeture…
 Cloudy	Nuageux
 Color filters	Filtres de couleur
 Colors	Couleurs
-Colours of the island	Couleurs de l'îlot
+Each has its own colours, layout, lettering and controls	Chacun a ses couleurs, sa disposition, ses lettres et ses commandes
 Connect	Se connecter
 Connected	Connecté
 Connected, secured	Connecté, sécurisé

@@ -119,7 +119,6 @@ Closing…
 Cloudy
 Color filters
 Colors
-Colours of the island
 Connect
 Connected
 Connected, secured
@@ -172,6 +171,7 @@ Drizzle
 Drop files here
 Duplicate
 Dynamic Island and dock
+Each has its own colours, layout, lettering and controls
 Empty
 End
 End task
