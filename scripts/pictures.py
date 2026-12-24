@@ -17,7 +17,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "pictures")
-TINT = (0x24, 0x18, 0x11, 0xF5)  # the Browline theme
+TINT = (0x4A, 0x2F, 0x1A, 0xF5)  # the Browline theme
+EDGE = (0xF6, 0xA9, 0x3B)
 S = 2  # pixels to a DIP
 
 
@@ -56,6 +57,8 @@ def put(img, drawn, shape, at):
     glass = img.filter(ImageFilter.GaussianBlur(30 * S))
     glass = Image.blend(glass, Image.new("RGB", img.size, TINT[:3]), TINT[3] / 255)
     img.paste(glass, mask=mask)
+    # The amber line round it, 1.5 DIP.
+    img.paste(EDGE, mask=ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(3 * S + 1))))
     img.paste(drawn, (at[0] + (shape.width - drawn.width) // 2, at[1] + (shape.height - drawn.height) // 2), drawn)
 
 

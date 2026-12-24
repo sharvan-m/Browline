@@ -443,6 +443,31 @@ mod tests {
         many("temperature", || { let _ = nvidia_luid().and_then(gpu_temperature); });
     }
 
+    /// What one reading of each kind costs:
+    /// cargo test --release live_cost_of_a_reading -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_cost_of_a_reading() {
+        fn cost(what: &str, mut job: impl FnMut()) {
+            let t = std::time::Instant::now();
+            for _ in 0..40 {
+                job();
+            }
+            println!("{what}: {:.2} ms", t.elapsed().as_secs_f32() * 25.0);
+        }
+        let mut procs = ProcReader::default();
+        cost("processes", || drop(procs.read()));
+        cost("machine", || drop((system_times(), memory())));
+        cost("network", || drop(net_octets()));
+        let t = std::time::Instant::now();
+        let all = Pdh::open().unwrap();
+        println!("counters opened: {} ms", t.elapsed().as_millis());
+        cost("graphics and disk", || {
+            all.collect();
+            drop((all.gpu_instances(), all.disk_bps()));
+        });
+    }
+
     #[test]
     fn a_name_ends_at_its_first_zero() {
         let name = |t: &str| first_string(&t.encode_utf16().collect::<Vec<u16>>());

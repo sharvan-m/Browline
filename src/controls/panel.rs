@@ -476,6 +476,7 @@ fn pages(n: usize) -> usize {
 
 pub struct ControlsPanel {
     service: Option<Service>,
+    open: bool,
     state: Option<ControlsState>,
     dragging: Option<(Slider, f32)>,
     last_send: Option<u64>,
@@ -497,6 +498,7 @@ impl ControlsPanel {
     pub fn new() -> Self {
         ControlsPanel {
             service: None,
+            open: false,
             state: None,
             dragging: None,
             last_send: None,
@@ -1086,7 +1088,21 @@ impl Panel for ControlsPanel {
         PanelId::Controls
     }
 
+    #[cfg(test)]
+    fn waits(&self) -> bool {
+        self.state.is_none()
+    }
+
+    /// The first look at the devices takes a while; later openings show what
+    /// was there last until the new one comes.
+    fn on_near(&mut self, ctx: &mut Ctx) {
+        if self.state.is_none() && self.service.is_none() {
+            self.service = Some(Service::start(ctx.tx.clone()));
+        }
+    }
+
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.open = true;
         if self.service.is_none() {
             self.service = Some(Service::start(ctx.tx.clone()));
         }
@@ -1095,6 +1111,7 @@ impl Panel for ControlsPanel {
     fn on_close(&mut self, _ctx: &mut Ctx) {
         // Dropping the service ends its thread.
         self.service = None;
+        self.open = false;
         self.dragging = None;
         self.last_send = None;
         self.outputs_open = false;
@@ -1257,7 +1274,11 @@ impl Panel for ControlsPanel {
                 }
                 self.pending = None;
                 self.state = Some(merged(s.clone(), self.dragging));
-                true
+                if !self.open {
+                    // That was only the first look (`on_near`).
+                    self.service = None;
+                }
+                self.open
             }
             AppEvent::Volume { level, muted, .. } => {
                 let Some(st) = &mut self.state else { return false };

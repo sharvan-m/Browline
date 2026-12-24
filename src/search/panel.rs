@@ -622,6 +622,12 @@ impl Panel for SearchPanel {
         PanelId::Search
     }
 
+    fn on_near(&mut self, ctx: &mut Ctx) {
+        if self.shell.is_none() {
+            self.shell.insert(Shell::start(ctx.tx.clone())).apps();
+        }
+    }
+
     fn on_open(&mut self, ctx: &mut Ctx) {
         let shell = self.shell.get_or_insert_with(|| Shell::start(ctx.tx.clone()));
         // Apps may have been installed since; the old list serves meanwhile.

@@ -187,7 +187,6 @@ How long the pointer rests before it opens	Сколько держать ука�
 How long volume, caps lock… popups stay	Сколько видны окна громкости, Caps Lock…
 How quickly the island opens and closes	Как быстро остров открывается и закрывается
 How thick the dock is	Толщина дока
-How thick the line is over maximised windows	Толщина линии над развернутыми окнами
 Icon size	Размер значков
 Icon zoom	Увеличение значков
 Icons grow under the pointer	Значки увеличиваются под указателем
@@ -425,7 +424,6 @@ Show tray icon	Показывать значок в трее
 Showers	Ливни
 Shown beside the time; Windows means your short date	Рядом со временем; Windows — ваш краткий формат даты
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
-Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
 Sign-in options	Варианты входа
 Size	Размер
@@ -731,7 +729,6 @@ Picture	Изображение
 This is Browline {}	Это Browline {}
 Glasses	Очки
 Empty	Пусто
-Keep it	Оставить
 Keeps the time in view even when a fullscreen app is open	Время видно, даже когда приложение на весь экран
 Update by itself	Обновляться самостоятельно
 New versions from GitHub go in while you are away from the PC	Новые версии с GitHub ставятся, пока вас нет за ПК
@@ -823,3 +820,6 @@ Which assistants show under Ask	Какие помощники видны в ра
 Work it out	Посчитать
 Write the note “{}”	Записать заметку «{}»
 {} min. Rest your eyes for a moment.	{} мин. Дайте глазам немного отдохнуть.
+Slide away	Убирать за край
+Only a thin line stays; point at it and the island comes back	Остаётся только тонкая линия; наведите на неё, и островок вернётся
+How thick the line is that stays	Толщина остающейся линии

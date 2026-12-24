@@ -244,7 +244,7 @@ How long the pointer rests before it opens
 How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
-How thick the line is over maximised windows
+How thick the line is that stays
 IME mode
 Icon size
 Icon zoom
@@ -276,7 +276,6 @@ Its settings and history are gone too.
 Its settings are kept for the next time.
 Jot
 Keep
-Keep it
 Keep on the shelf
 Keep password copies
 Keep room for the island
@@ -434,6 +433,7 @@ On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
+Only a thin line stays; point at it and the island comes back
 Only icons on the buttons
 Only open apps
 Only read: Browline never changes your calendar.
@@ -556,10 +556,10 @@ Showers
 Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
-Shrink to a thin line so it never covers tabs
 Side
 Sign-in options
 Size
+Slide away
 Snow
 Solid when closed
 Some files are still in use: {}

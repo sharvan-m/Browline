@@ -10,7 +10,8 @@ pub enum Presence {
     Hidden,
     /// A fullscreen app is open, but `fullscreen_clock` keeps the clock pill visible.
     FullscreenClock,
-    /// A thin line at the top edge (a maximized window is under the island).
+    /// A thin line at the top edge: always, or while a maximized window is
+    /// under the island (`Dodge`).
     Slim,
     Normal,
 }
@@ -33,10 +34,11 @@ pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence 
             return Presence::Hidden;
         }
     }
-    if (fullscreen || maximized) && cfg.dodge == Dodge::Slim {
-        return Presence::Slim;
+    match cfg.dodge {
+        Dodge::Always => Presence::Slim,
+        Dodge::Slim if fullscreen || maximized => Presence::Slim,
+        _ => Presence::Normal,
     }
-    Presence::Normal
 }
 
 /// The size the island takes while closed; `live` is whether something
@@ -57,8 +59,17 @@ pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, m
 /// Whether the island in `size` is not drawn at all: nothing is going on
 /// (`live`) and that should show nothing. Its window stays where the thin
 /// line is, so pointing there opens it.
-pub fn unseen(size: SizeClass, live: bool, idle: Idle) -> bool {
-    size == SizeClass::Slim && !live && idle == Idle::Hidden
+pub fn unseen(size: SizeClass, live: bool, island: &IslandCfg) -> bool {
+    // Asked to slide away to a line, it leaves that line.
+    size == SizeClass::Slim && !live && island.idle == Idle::Hidden && island.dodge != Dodge::Always
+}
+
+/// The line is where browser tabs and window buttons are: the pointer rests
+/// on it this much longer than on the closed island before it opens.
+const LINE_DELAY_MS: u32 = 100;
+
+pub fn hover_delay(size: SizeClass, delay_ms: u32) -> u32 {
+    if size == SizeClass::Slim { delay_ms + LINE_DELAY_MS } else { delay_ms }
 }
 
 pub fn opens_on_hover(open_on: OpenOn) -> bool {
@@ -115,6 +126,11 @@ impl HoverDwell {
             return true;
         }
         false
+    }
+
+    /// Whether the pointer rests on the island and it may still open.
+    pub fn counting(&self) -> bool {
+        self.since.is_some() && !self.fired && !self.blocked
     }
 
     pub fn block_until_leave(&mut self) {
@@ -195,7 +211,9 @@ mod tests {
 
     #[test]
     fn hidden_leaves_nothing_on_the_screen_while_nothing_plays() {
-        let seen = |presence, live, music_line| !unseen(rest_size(presence, live, Idle::Hidden, music_line, false), live, Idle::Hidden);
+        let island = |idle, dodge| IslandCfg { idle, dodge, ..IslandCfg::default() };
+        let hidden = island(Idle::Hidden, Dodge::Slim);
+        let seen = |presence, live, music_line| !unseen(rest_size(presence, live, Idle::Hidden, music_line, false), live, &hidden);
         assert!(!seen(Presence::Normal, false, false));
         assert!(!seen(Presence::Slim, false, false), "over a maximised window too");
         // With music on it shows as its other settings say: the pill, or the line.
@@ -203,8 +221,10 @@ mod tests {
         assert!(seen(Presence::Slim, true, false), "the thin line over a maximised window");
         assert!(seen(Presence::Normal, true, true), "the thin line while music plays");
         // Open and popups are always drawn, and the plain thin line too.
-        assert!(!unseen(SizeClass::Expanded, false, Idle::Hidden) && !unseen(SizeClass::Popup, false, Idle::Hidden));
-        assert!(!unseen(SizeClass::Slim, false, Idle::Line));
+        assert!(!unseen(SizeClass::Expanded, false, &hidden) && !unseen(SizeClass::Popup, false, &hidden));
+        assert!(!unseen(SizeClass::Slim, false, &island(Idle::Line, Dodge::Slim)));
+        // Sliding away leaves its line, whatever it would show otherwise.
+        assert!(!unseen(SizeClass::Slim, false, &island(Idle::Hidden, Dodge::Always)));
     }
 
     #[test]
@@ -231,6 +251,36 @@ mod tests {
         assert_eq!(presence(false, true, &cfg(true, Dodge::Slim)), Presence::Slim);
         assert_eq!(presence(false, true, &cfg(true, Dodge::Off)), Presence::Normal);
         assert_eq!(presence(false, false, &cfg(true, Dodge::Slim)), Presence::Normal);
+    }
+
+    #[test]
+    fn it_slides_away_everywhere_also_while_music_plays() {
+        for (fullscreen, maximized) in [(false, false), (false, true), (true, false)] {
+            let p = presence(fullscreen, maximized, &cfg(false, Dodge::Always));
+            assert_eq!(p, Presence::Slim);
+            for live in [false, true] {
+                assert_eq!(rest_size(p, live, Idle::Logo, false, true), SizeClass::Slim);
+            }
+        }
+        // Games and videos still get the whole screen.
+        assert_eq!(presence(true, false, &cfg(true, Dodge::Always)), Presence::Hidden);
+    }
+
+    #[test]
+    fn the_line_waits_longer_than_the_island() {
+        assert_eq!(hover_delay(SizeClass::Slim, 250), 350);
+        assert_eq!(hover_delay(SizeClass::Idle, 250), 250);
+    }
+
+    #[test]
+    fn a_click_on_what_is_below_the_line_keeps_it_closed() {
+        let mut d = HoverDwell::default();
+        assert!(!d.update(true, 0, 350));
+        assert!(d.counting());
+        d.block_until_leave();
+        assert!(!d.counting() && !d.update(true, 2000, 350));
+        assert!(!d.update(false, 2100, 350) && !d.update(true, 2200, 350));
+        assert!(d.update(true, 2550, 350), "pointed at again");
     }
 
     #[test]

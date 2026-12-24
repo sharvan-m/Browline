@@ -187,7 +187,6 @@ How long the pointer rests before it opens	開くまでポインターを置い�
 How long volume, caps lock… popups stay	音量や Caps Lock などのポップアップの表示時間
 How quickly the island opens and closes	アイランドが開閉する速さ
 How thick the dock is	ドックの太さ
-How thick the line is over maximised windows	最大化ウィンドウ上での線の太さ
 Icon size	アイコンのサイズ
 Icon zoom	アイコンの拡大
 Icons grow under the pointer	ポインターの下のアイコンが大きくなります
@@ -425,7 +424,6 @@ Show tray icon	トレイアイコンを表示
 Showers	にわか雨
 Shown beside the time; Windows means your short date	時刻の横に表示。Windows は短い日付の形式です
 Shows when it's muted or in use; a click opens its settings	マイクのミュート中や使用中に表示し、クリックでマイクの設定を開きます
-Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします
 Side	位置
 Sign-in options	サインイン オプション
 Size	サイズ
@@ -731,7 +729,6 @@ Picture	画像
 This is Browline {}	Browline {} です
 Glasses	メガネ
 Empty	空
-Keep it	そのまま
 Keeps the time in view even when a fullscreen app is open	全画面のアプリを開いていても時刻を表示します
 Update by itself	自動で更新
 New versions from GitHub go in while you are away from the PC	PC を離れている間に GitHub の新しいバージョンを入れます
@@ -823,3 +820,6 @@ Which assistants show under Ask	「聞く」に表示するアシスタント
 Work it out	計算する
 Write the note “{}”	メモ「{}」を書く
 {} min. Rest your eyes for a moment.	{} 分間。少し目を休めましょう。
+Slide away	画面外に隠す
+Only a thin line stays; point at it and the island comes back	細い線だけが残り、ポイントするとアイランドが戻ります
+How thick the line is that stays	残る線の太さ

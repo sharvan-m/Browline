@@ -195,7 +195,6 @@ How long the pointer rests before it opens	Açılmadan önce işaretçinin ne ka
 How long volume, caps lock… popups stay	Ses düzeyi, Caps Lock… açılır pencerelerinin ekranda kalma süresi
 How quickly the island opens and closes	Adanın ne kadar hızlı açılıp kapandığı
 How thick the dock is	Dock'un kalınlığı
-How thick the line is over maximised windows	Ekranı kaplayan pencerelerin üstündeki çizginin kalınlığı
 Icon size	Simge boyutu
 Icon zoom	Simge yakınlaştırma
 Icons grow under the pointer	Simgeler işaretçinin altında büyür
@@ -446,7 +445,6 @@ Showers	Sağanak
 Shown beside the time; Windows means your short date	Saatin yanında görünür; Windows, kısa tarih biçiminizdir
 Shown when you have more than one; a click switches	Birden fazla klavye dili varsa görünür. Dili değiştirmek için tıklayın
 Shows when it's muted or in use; a click opens its settings	Mikrofon sessizdeyken veya kullanımdayken görünür. Ayarları açmak için tıklayın
-Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek için ince bir çizgiye dönüşür
 Side	Kenar
 Sign-in options	Oturum açma seçenekleri
 Size	Boyut
@@ -731,7 +729,6 @@ Picture	Resim
 This is Browline {}	Bu, Browline {}
 Glasses	Gözlük
 Empty	Boş
-Keep it	Olduğu gibi
 Keeps the time in view even when a fullscreen app is open	Tam ekran bir uygulama açıkken de saat görünür
 Update by itself	Kendi kendine güncelle
 New versions from GitHub go in while you are away from the PC	GitHub'daki yeni sürümler siz PC başında değilken kurulur
@@ -823,3 +820,6 @@ Which assistants show under Ask	Sor bölümünde hangi asistanların görünece�
 Work it out	Hesapla
 Write the note “{}”	“{}” notunu yaz
 {} min. Rest your eyes for a moment.	{} dakika. Gözlerinizi biraz dinlendirin.
+Slide away	Kayarak gizlen
+Only a thin line stays; point at it and the island comes back	Yalnızca ince bir çizgi kalır; üzerine gelince ada geri döner
+How thick the line is that stays	Kalan çizginin kalınlığı

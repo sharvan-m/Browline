@@ -12,7 +12,7 @@ use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
 use super::{MediaSnapshot, MusicAction, empty};
-use crate::config::Rgba;
+use crate::config::{Rgba, Theme};
 use crate::controls::audio::{AppVolume, Audio};
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
@@ -527,8 +527,9 @@ impl MusicPanel {
         Some((lines[i].text.clone(), next))
     }
 
-    fn accent(&self, theme_accent: Rgba) -> Rgba {
-        self.art_accent.unwrap_or(theme_accent)
+    /// The cover's colour, light enough for its words to read on the island.
+    fn accent(&self, theme: &Theme) -> Rgba {
+        self.art_accent.map_or(theme.accent, |c| crate::config::accent::readable_on(c, theme.tint))
     }
 
     fn update_art(&mut self, ctx: &Ctx) {
@@ -611,7 +612,7 @@ impl Panel for MusicPanel {
             self.over_volume = false;
             return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits);
         };
-        let accent = self.accent(theme.accent);
+        let accent = self.accent(&theme);
         let now = now_ms();
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);

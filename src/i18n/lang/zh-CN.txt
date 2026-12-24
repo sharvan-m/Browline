@@ -187,7 +187,6 @@ How long the pointer rests before it opens	指针停留多久后打开
 How long volume, caps lock… popups stay	音量、大写锁定等弹窗的显示时长
 How quickly the island opens and closes	灵动岛打开和关闭的速度
 How thick the dock is	程序坞的粗细
-How thick the line is over maximised windows	窗口最大化时细线的粗细
 Icon size	图标大小
 Icon zoom	图标放大
 Icons grow under the pointer	指针下方的图标会放大
@@ -425,7 +424,6 @@ Show tray icon	显示托盘图标
 Showers	阵雨
 Shown beside the time; Windows means your short date	显示在时间旁边；Windows 即您的短日期格式
 Shows when it's muted or in use; a click opens its settings	麦克风静音或使用中时显示，单击可打开麦克风设置
-Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Side	位置
 Sign-in options	登录选项
 Size	大小
@@ -731,7 +729,6 @@ Picture	图片
 This is Browline {}	这是 Browline {}
 Glasses	眼镜
 Empty	空白
-Keep it	保持
 Keeps the time in view even when a fullscreen app is open	有全屏应用时仍显示时间
 Update by itself	自动更新
 New versions from GitHub go in while you are away from the PC	你离开电脑时安装 GitHub 上的新版本
@@ -823,3 +820,6 @@ Which assistants show under Ask	哪些助手显示在“提问”中
 Work it out	算一算
 Write the note “{}”	写笔记“{}”
 {} min. Rest your eyes for a moment.	{} 分钟。让眼睛休息一下吧。
+Slide away	滑出屏幕
+Only a thin line stays; point at it and the island comes back	只留下一条细线;指向它,岛就会回来
+How thick the line is that stays	留下的细线有多粗

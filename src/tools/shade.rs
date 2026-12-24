@@ -20,7 +20,7 @@ use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 const HINT: &str = k!("Drag over an area, or click a window  ·  Enter takes everything  ·  Esc");
 const SHADE: Rgba = Rgba(0, 0, 0, 0x73);
-const PILL: Rgba = Rgba(0x24, 0x18, 0x11, 0xF5);
+const PILL: Rgba = Rgba(0x4A, 0x2F, 0x1A, 0xF5);
 const WHITE: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
 /// Sizes in DIP.
 const LINE: f32 = 1.5;

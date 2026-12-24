@@ -7,7 +7,8 @@
 //!     ├── tint     (SpriteVisual: theme tint colour over the blur)
 //!     ├── hl_layer (ContainerVisual, pinned to the window like content)
 //!     │   └── hl   (SpriteVisual: rounded hover highlight; taskbar)
-//!     └── content  (SpriteVisual: D2D drawing surface)
+//!     ├── content  (SpriteVisual: D2D drawing surface)
+//!     └── edge     (ShapeVisual: a fine line along the clip)
 //! └── shoulders (two corner pieces for the hanging notch; see shoulder.rs)
 //! ```
 //!
@@ -20,7 +21,7 @@ use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
     AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
-    CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
+    CompositionSpriteShape, CompositionStretch, Compositor, ContainerVisual, InsetClip, ShapeVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -53,6 +54,10 @@ pub struct IslandVisual {
     bar_geo: CompositionRoundedRectangleGeometry,
     /// Whether the island is drawn (see `set_seen`).
     seen: bool,
+    /// The line round it, so that it shows on windows as dark as itself.
+    edge: ShapeVisual,
+    edge_shape: CompositionSpriteShape,
+    edge_clip: InsetClip,
     surface: CompositionDrawingSurface,
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
@@ -210,6 +215,16 @@ impl IslandVisual {
         bar_layer.Children()?.InsertAtTop(&bar)?;
         kids.InsertAtTop(&bar_layer)?;
 
+        // The stroke lies on the clip's own outline, which cuts its outer half.
+        let edge = c.CreateShapeVisual()?;
+        edge.SetRelativeSizeAdjustment(full)?;
+        edge.SetIsVisible(false)?;
+        let edge_shape = c.CreateSpriteShapeWithGeometry(&geometry)?;
+        edge.Shapes()?.Append(&edge_shape)?;
+        let edge_clip = c.CreateInsetClip()?;
+        edge.SetClip(&edge_clip)?;
+        kids.InsertAtTop(&edge)?;
+
         let surface = dev.create_surface(1.0, 1.0)?;
         let brush = c.CreateSurfaceBrushWithSurface(&surface)?;
         brush.SetStretch(CompositionStretch::None)?;
@@ -243,6 +258,9 @@ impl IslandVisual {
             bar,
             bar_geo,
             seen: true,
+            edge,
+            edge_shape,
+            edge_clip,
             surface,
             bars,
             bar_sprites: Vec::new(),
@@ -314,6 +332,16 @@ impl IslandVisual {
         Ok(())
     }
 
+    /// A line `px` wide in `col` round the island, and along the shoulders of
+    /// a notch at the top; `None` takes it away.
+    pub fn set_edge(&self, line: Option<(Rgba, f32)>) -> Result<()> {
+        self.shoulders.set_edge(line)?;
+        let Some((col, px)) = line else { return self.edge.SetIsVisible(false) };
+        self.edge_shape.SetStrokeBrush(&self.dev_compositor.CreateColorBrushWithColor(color(col))?)?;
+        self.edge_shape.SetStrokeThickness(px * 2.0)?;
+        self.edge.SetIsVisible(true)
+    }
+
     /// Shows or hides the whole island (fullscreen apps, tray "Pause").
     pub fn set_visible(&self, visible: bool) -> Result<()> {
         self.root.SetIsVisible(visible)
@@ -347,6 +375,8 @@ impl IslandVisual {
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
         let sh = if hang.is_some() { shoulder } else { 0.0 };
         self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
+        // Beside the shoulders the island goes on: no line there.
+        self.edge_clip.SetTopInset(if hang == Some(Edge::Top) { sh } else { 0.0 })?;
         let snap = std::mem::take(&mut self.snap_content);
         if self.content_from_island {
             let shrinks = animate && !snap && size.x * size.y < self.shape_size.x * self.shape_size.y;

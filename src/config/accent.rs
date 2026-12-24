@@ -11,7 +11,7 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use super::{ACCENT, Config, Rgba, WALLPAPER_THEME};
+use super::{Theme, ACCENT, Config, Rgba, WALLPAPER_THEME};
 
 /// What Windows' accent was when we last looked.
 static WINDOWS: Mutex<Option<Rgba>> = Mutex::new(None);
@@ -68,7 +68,7 @@ pub fn apply(cfg: &mut Config, text: &str) {
 }
 
 /// How bright a colour looks to the eye, 0 (black) to 1 (white).
-fn luminance(c: Rgba) -> f32 {
+pub fn luminance(c: Rgba) -> f32 {
     let lin = |v: u8| {
         let v = f32::from(v) / 255.0;
         if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
@@ -111,6 +111,25 @@ pub fn readable_on(accent: Rgba, bg: Rgba) -> Rgba {
     (1..=50).map(|i| mix(accent, toward, i as f32 / 50.0)).find(|c| ok(luminance(*c), lo, hi)).unwrap_or(toward)
 }
 
+/// `bg` (a tint with some music's colour in it), made darker under light
+/// words, or lighter under dark ones, until `text` reads on it.
+pub fn under_text(bg: Rgba, text: Rgba) -> Rgba {
+    let t = luminance(text);
+    let to = if t > 0.4 { Rgba(0, 0, 0, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) };
+    let reads = |c: &Rgba| {
+        let l = luminance(*c);
+        (t.max(l) + 0.05) / (t.min(l) + 0.05) >= TEXT_CONTRAST
+    };
+    let c = (0..=50).map(|i| mix(bg, to, i as f32 / 50.0)).find(reads).unwrap_or(to);
+    Rgba(c.0, c.1, c.2, bg.3)
+}
+
+/// The line round the island and its thin line: what tells a dark island
+/// from a dark window. None for a light theme, which stands out by itself.
+pub fn edge(t: &Theme) -> Option<Rgba> {
+    (luminance(t.tint) < 0.4).then(|| readable_on(t.accent, t.tint))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::INK;
@@ -127,6 +146,39 @@ mod tests {
 
     const DARK: Rgba = Rgba(0x1C, 0x1C, 0x1E, 0xB8);
     const LIGHT: Rgba = Rgba(0xF2, 0xF2, 0xF7, 0xB3);
+
+    /// Windows' and browsers' dark and light window colours.
+    const DARK_WINDOWS: [Rgba; 6] =
+        [Rgba(0, 0, 0, 0xFF), Rgba(0x17, 0x20, 0x32, 0xFF), Rgba(0x1F, 0x1F, 0x1F, 0xFF), Rgba(0x20, 0x21, 0x24, 0xFF), Rgba(0x2B, 0x2B, 0x2B, 0xFF), Rgba(0x3C, 0x3C, 0x3C, 0xFF)];
+    const LIGHT_WINDOWS: [Rgba; 3] = [Rgba(0xFF, 0xFF, 0xFF, 0xFF), Rgba(0xF3, 0xF3, 0xF3, 0xFF), Rgba(0xDE, 0xE1, 0xE6, 0xFF)];
+
+    #[test]
+    fn the_island_shows_on_dark_and_light_windows() {
+        let theme = parse("").unwrap().active_theme().clone();
+        let edge = edge(&theme).unwrap();
+        for w in DARK_WINDOWS {
+            println!("dark {w:?}: edge {:.1}, fill {:.2}", contrast(edge, w), contrast(theme.tint, w));
+            assert!(contrast(edge, w) >= 4.5, "the amber edge on {w:?}");
+        }
+        for w in LIGHT_WINDOWS {
+            println!("light {w:?}: fill {:.1}", contrast(theme.tint, w));
+            assert!(contrast(theme.tint, w) >= 4.5, "the brown on {w:?}");
+        }
+        assert!(contrast(theme.text, theme.tint) >= 7.0 && contrast(theme.accent, theme.tint) >= 4.5);
+    }
+
+    #[test]
+    fn words_read_and_the_edge_shows_whatever_colour_the_music_has() {
+        let theme = parse("").unwrap().active_theme().clone();
+        for i in 0..27u32 {
+            let v = |k: u32| (i / 3u32.pow(k) % 3 * 127) as u8;
+            let tint = under_text(crate::render::music_tint(theme.tint, Rgba(v(0), v(1), v(2), 0xFF)), theme.text);
+            assert_eq!(tint.3, theme.tint.3);
+            assert!(contrast(theme.text, tint) >= 4.5, "{tint:?}");
+            let edge = edge(&Theme { tint, ..theme.clone() }).unwrap();
+            assert!(DARK_WINDOWS.iter().all(|w| contrast(edge, *w) >= 4.5), "{edge:?}");
+        }
+    }
 
     #[test]
     fn a_colour_that_already_reads_is_left_alone() {

@@ -8,9 +8,9 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::calc::{AppRow, ProcId};
 use super::endtask::{self, EndEvent, EndState, FORCE_AFTER_MS, end_step};
-use super::sampler::{Sampler, SystemSample};
+use super::sampler::{HISTORY, Reading, Sampler, SystemSample};
 use crate::config::{Rgba, SortBy};
-use crate::events::AppEvent;
+use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::exe_icon;
@@ -32,7 +32,6 @@ pub enum TaskAction {
 }
 
 pub const MIB: u64 = 1024 * 1024;
-const HISTORY: usize = 60;
 /// The meters' column, at the left of the list.
 const METERS_W: f32 = 158.0;
 const METER_MAX_H: f32 = 56.0;
@@ -74,7 +73,7 @@ pub struct History(VecDeque<f32>);
 
 impl History {
     /// Adds a reading. The first one fills the whole history, so the graph
-    /// spans its tile from the moment the panel opens.
+    /// spans its tile even right after the app has started.
     pub fn push(&mut self, v: f32) {
         if self.0.is_empty() {
             self.0.extend(std::iter::repeat_n(v, HISTORY - 1));
@@ -123,23 +122,39 @@ struct Histories {
 }
 
 impl Histories {
-    /// One step on every graph, for a timed reading only.
+    /// One step on every graph, for a timed reading only; all of them anew
+    /// when the tab has just opened.
     fn record(&mut self, s: &SystemSample) {
         if !s.reading {
             return;
         }
-        self.cpu.push(s.cpu);
-        let mem = if s.mem_total > 0 { s.mem_used as f32 * 100.0 / s.mem_total as f32 } else { 0.0 };
-        self.mem.push(mem);
-        self.gpu.push(s.gpu.unwrap_or(0.0));
-        self.npu.push(s.npu.unwrap_or(0.0));
-        self.disk.push(s.disk_bps as f32);
-        self.net.push(s.net_bps as f32);
+        if s.past.is_empty() {
+            return self.step(&s.totals());
+        }
+        *self = Histories::default();
+        for r in &s.past {
+            self.step(r);
+        }
+    }
+
+    fn step(&mut self, r: &Reading) {
+        self.cpu.push(r.cpu);
+        self.mem.push(r.mem);
+        // Not known yet: no step, rather than a false zero.
+        if let Some(g) = r.gpu {
+            self.gpu.push(g);
+        }
+        if let Some(n) = r.npu {
+            self.npu.push(n);
+        }
+        self.disk.push(r.disk_bps);
+        self.net.push(r.net_bps);
     }
 }
 
 pub struct TaskPanel {
     sampler: Option<Sampler>,
+    open: bool,
     sample: Option<SystemSample>,
     hist: Histories,
     sort: Option<SortBy>,
@@ -157,6 +172,7 @@ impl TaskPanel {
     pub fn new() -> TaskPanel {
         TaskPanel {
             sampler: None,
+            open: false,
             sample: None,
             hist: Histories::default(),
             sort: None,
@@ -166,6 +182,11 @@ impl TaskPanel {
             scroll: 0.0,
             find: Field::default(),
         }
+    }
+
+    /// With its readings running already, so that they are there when it opens.
+    pub fn started(tx: &EventSender) -> TaskPanel {
+        TaskPanel { sampler: Some(Sampler::start(tx.clone())), ..Self::new() }
     }
 
     fn take_sample(&mut self, s: &SystemSample, ctx: &Ctx) {
@@ -383,19 +404,30 @@ impl Panel for TaskPanel {
         PanelId::TaskMgr
     }
 
+    #[cfg(test)]
+    fn waits(&self) -> bool {
+        self.sample.is_none()
+    }
+
+    fn on_near(&mut self, _ctx: &mut Ctx) {
+        if let Some(s) = &self.sampler {
+            s.near();
+        }
+    }
+
     fn on_open(&mut self, ctx: &mut Ctx) {
         let cfg = &ctx.cfg.taskmgr;
         let sort = *self.sort.get_or_insert(cfg.sort);
-        if self.sampler.is_none() {
-            self.sampler = Some(Sampler::start(ctx.tx.clone(), cfg.rows.max(1), sort));
-        }
+        self.open = true;
+        self.sampler.get_or_insert_with(|| Sampler::start(ctx.tx.clone())).open(cfg.rows.max(1), sort);
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.find.release();
         self.find.text.clear();
-        if let Some(s) = self.sampler.take() {
-            s.stop();
+        self.open = false;
+        if let Some(s) = &self.sampler {
+            s.close();
         }
         if !matches!(self.end, EndState::Closing { .. }) {
             self.end = EndState::Idle;
@@ -493,9 +525,9 @@ impl Panel for TaskPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
-            AppEvent::TaskSample(s) if self.sampler.is_some() => {
+            AppEvent::TaskSample(s) => {
                 self.take_sample(s, ctx);
-                true
+                self.open
             }
             _ => false,
         }
@@ -615,7 +647,7 @@ mod tests {
             t.hist.disk.push(w(0.9, 3.0e6, 1.4e6));
             t.hist.net.push(w(0.6, 2.0e6, 0.9e6));
         }
-        t.sample = Some(SystemSample { cpu: 23.0, mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51), npu: None, disk_bps: 3 * MIB, net_bps: 2 * MIB, apps, reading: true });
+        t.sample = Some(SystemSample { cpu: 23.0, mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51), npu: None, disk_bps: 3 * MIB, net_bps: 2 * MIB, apps, reading: true, past: Vec::new() });
         shot::tab(PanelId::TaskMgr, |p, area, hits| {
             for (name, glyph, c) in [
                 ("Browser", '\u{E774}', Rgba(0x3B, 0x82, 0xF6, 0xFF)),

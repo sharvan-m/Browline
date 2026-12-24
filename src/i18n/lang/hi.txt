@@ -187,7 +187,6 @@ How long the pointer rests before it opens	खुलने से पहले �
 How long volume, caps lock… popups stay	वॉल्यूम, Caps Lock… पॉपअप कितनी देर दिखें
 How quickly the island opens and closes	आइलैंड कितनी जल्दी खुलता और बंद होता है
 How thick the dock is	डॉक कितना मोटा हो
-How thick the line is over maximised windows	अधिकतम विंडो पर लाइन कितनी मोटी हो
 Icon size	आइकन का आकार
 Icon zoom	आइकन ज़ूम
 Icons grow under the pointer	पॉइंटर के नीचे आइकन बड़े होते हैं
@@ -425,7 +424,6 @@ Show tray icon	ट्रे आइकन दिखाएँ
 Showers	बौछारें
 Shown beside the time; Windows means your short date	समय के पास दिखती है; Windows यानी आपकी छोटी तारीख
 Shows when it's muted or in use; a click opens its settings	माइक्रोफ़ोन म्यूट या इस्तेमाल में होने पर दिखता है। इसकी सेटिंग्स खोलने के लिए क्लिक करें
-Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
 Side	किनारा
 Sign-in options	साइन-इन विकल्प
 Size	आकार
@@ -731,7 +729,6 @@ Picture	चित्र
 This is Browline {}	यह Browline {} है
 Glasses	चश्मा
 Empty	खाली
-Keep it	बनाए रखें
 Keeps the time in view even when a fullscreen app is open	फ़ुलस्क्रीन ऐप खुला होने पर भी समय दिखता रहता है
 Update by itself	अपने आप अपडेट
 New versions from GitHub go in while you are away from the PC	GitHub के नए संस्करण तब लगते हैं जब आप PC पर नहीं होते
@@ -823,3 +820,6 @@ Which assistants show under Ask	“पूछें” में कौन से
 Work it out	हिसाब लगाएँ
 Write the note “{}”	नोट “{}” लिखें
 {} min. Rest your eyes for a moment.	{} मिनट। अपनी आँखों को थोड़ा आराम दें।
+Slide away	सरककर छिपना
+Only a thin line stays; point at it and the island comes back	सिर्फ़ एक पतली लाइन रहती है; उस पर पॉइंटर ले जाएँ और आइलैंड लौट आता है
+How thick the line is that stays	बची हुई लाइन कितनी मोटी है

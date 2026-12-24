@@ -32,6 +32,12 @@ Everything follows the name: browline glasses, dark tortoiseshell, amber.
 - **The notch:** closed, the island hangs from the top edge, cut at an angle
   where it meets it (`render/shoulder.rs`), with the glasses in the middle
   (`draw_logo` in `app.rs`) and no brow. A floating island keeps its brow.
+- **Sliding away:** by default (`Dodge::Always`) only a thin line stays of the
+  closed island, also while music plays. It lets every click through, and a
+  click on what is under it keeps it closed.
+- **The edge:** an amber line runs round the island (`IslandVisual::set_edge`),
+  and the thin line has a dark rim, so both show on dark and on light windows.
+  Tests in `config/accent.rs` hold the contrast.
 - **The rail:** the tabs are named, in a column at the left (`ui/tabs.rs`), with
   the glasses at its foot.
 - **Close-cut corners:** 5 DIP at most (`cut` in `ui/painter.rs`). No pills, no
@@ -101,10 +107,16 @@ all, and put aside as `.bad` when it can't be read. Text is typed into a
 
 **Memory.** 15 seconds after the island closes, `RenderDevice::rest` hands back
 what Direct2D, the driver and the heaps keep (`TIMER_REST` in `app.rs`). Tabs
-that read a lot wait a moment after opening (`OPEN_FIRST` in `wallpaper/mod.rs`,
-`settled` in `taskmgr/sampler.rs`), so turning past them reads nothing. The GPU's
+that read a lot wait a moment after opening (`OPEN_FIRST` in `wallpaper/mod.rs`),
+so turning past them reads nothing. The GPU's
 temperature comes from Windows (`gpu_temperature` in `taskmgr/sys.rs`):
 NVIDIA's library leaves 20 MB behind when it is unloaded.
+
+**Ready when it opens.** `Panel::on_near` comes when the pointer reaches the
+closed island: what is slow the first time starts there. Watch's readings
+(`taskmgr/sampler.rs`) run all the time while the tab is on: the totals every 5
+seconds and the apps every 15, each second only while it is open. Measure with
+the ignored tests `live_speed_of_the_tabs` and `live_cost_of_a_reading`.
 
 **A lost graphics device** (`render/lost.rs`): after a driver restart everything
 made with the old device is dead, so the app starts again by itself once there

@@ -187,7 +187,6 @@ How long the pointer rests before it opens	Quanto tempo o ponteiro fica parado a
 How long volume, caps lock… popups stay	Quanto tempo ficam os pop-ups de volume, caps lock…
 How quickly the island opens and closes	A rapidez com que a ilha abre e fecha
 How thick the dock is	A espessura do dock
-How thick the line is over maximised windows	A espessura da linha sobre janelas maximizadas
 Icon size	Tamanho dos ícones
 Icon zoom	Zoom dos ícones
 Icons grow under the pointer	Os ícones crescem sob o ponteiro
@@ -425,7 +424,6 @@ Show tray icon	Mostrar ícone da bandeja
 Showers	Pancadas de chuva
 Shown beside the time; Windows means your short date	Aparece ao lado da hora; Windows é a sua data curta
 Shows when it's muted or in use; a click opens its settings	Aparece se o microfone estiver em uso ou sem som. Clique para abrir as configurações dele
-Shrink to a thin line so it never covers tabs	Encolher para uma linha fina e nunca cobrir abas
 Side	Lado
 Sign-in options	Opções de entrada
 Size	Tamanho
@@ -731,7 +729,6 @@ Picture	Imagem
 This is Browline {}	Este é o Browline {}
 Glasses	Óculos
 Empty	Vazio
-Keep it	Manter
 Keeps the time in view even when a fullscreen app is open	A hora continua visível mesmo com um app em tela cheia
 Update by itself	Atualizar sozinho
 New versions from GitHub go in while you are away from the PC	Novas versões do GitHub entram enquanto você está longe do PC
@@ -823,3 +820,6 @@ Which assistants show under Ask	Quais assistentes aparecem em Perguntar
 Work it out	Calcular
 Write the note “{}”	Escrever a nota “{}”
 {} min. Rest your eyes for a moment.	{} minutos. Descanse os olhos um momento.
+Slide away	Deslizar para fora
+Only a thin line stays; point at it and the island comes back	Só fica uma linha fina; aponte para ela e a ilha volta
+How thick the line is that stays	Espessura da linha que fica

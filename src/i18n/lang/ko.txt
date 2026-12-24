@@ -187,7 +187,6 @@ How long the pointer rests before it opens	열리기 전 포인터를 올려 둘
 How long volume, caps lock… popups stay	볼륨, Caps Lock… 팝업이 표시되는 시간
 How quickly the island opens and closes	아일랜드가 열리고 닫히는 속도
 How thick the dock is	독 두께
-How thick the line is over maximised windows	최대화된 창 위에 표시되는 선의 두께
 Icon size	아이콘 크기
 Icon zoom	아이콘 확대
 Icons grow under the pointer	포인터 아래의 아이콘이 커집니다
@@ -425,7 +424,6 @@ Show tray icon	트레이 아이콘 표시
 Showers	소나기
 Shown beside the time; Windows means your short date	시간 옆에 표시됩니다. Windows는 간단한 날짜 형식입니다
 Shows when it's muted or in use; a click opens its settings	마이크가 음소거 상태이거나 사용 중일 때 표시됩니다. 클릭하면 마이크 설정이 열립니다
-Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다
 Side	위치
 Sign-in options	로그인 옵션
 Size	크기
@@ -731,7 +729,6 @@ Picture	그림
 This is Browline {}	Browline {}입니다
 Glasses	안경
 Empty	비어 있음
-Keep it	유지
 Keeps the time in view even when a fullscreen app is open	전체 화면 앱이 열려 있어도 시간이 보입니다
 Update by itself	자동 업데이트
 New versions from GitHub go in while you are away from the PC	PC를 비운 동안 GitHub의 새 버전을 설치합니다
@@ -823,3 +820,6 @@ Which assistants show under Ask	‘묻기’에 표시할 도우미
 Work it out	계산하기
 Write the note “{}”	메모 “{}” 적기
 {} min. Rest your eyes for a moment.	{}분. 잠시 눈을 쉬게 하세요.
+Slide away	밖으로 숨기기
+Only a thin line stays; point at it and the island comes back	얇은 선만 남고, 가리키면 아일랜드가 돌아옵니다
+How thick the line is that stays	남는 선의 두께

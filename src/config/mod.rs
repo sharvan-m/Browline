@@ -109,14 +109,17 @@ pub enum ClockDate {
     Iso,
 }
 
-/// What the collapsed island does when a maximized window is under it.
+/// When the closed island slides away.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Dodge {
-    /// Shrink to a thin line at the top edge; grows back on hover.
+    /// Always: only a thin line is left at the top edge; pointing there
+    /// brings it back.
     #[default]
+    Always,
+    /// Only while a maximized window is under it.
     Slim,
-    /// Stay as the normal pill.
+    /// Never: it stays as the normal pill.
     Off,
 }
 
@@ -239,7 +242,7 @@ impl Default for IslandCfg {
             hover_delay_ms: 250,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
-            dodge: Dodge::Slim,
+            dodge: Dodge::Always,
             idle: Idle::Logo,
             clock_date: ClockDate::Day,
             slim_w: 120.0,
@@ -357,7 +360,9 @@ fn builtin_themes() -> [(&'static str, Theme); 12] {
         (
             "browline",
             Theme {
-                tint: Rgba(0x24, 0x18, 0x11, 0xF5),
+                // Light enough to be told from a dark window; the amber edge
+                // (`IslandVisual::set_edge`) does the rest.
+                tint: Rgba(0x4A, 0x2F, 0x1A, 0xF5),
                 text: Rgba(0xFB, 0xF0, 0xE2, 0xFF),
                 subtext: Rgba(0xE9, 0xD3, 0xBA, 0xB0),
                 accent: Rgba(0xF6, 0xA9, 0x3B, 0xFF),
@@ -1389,10 +1394,10 @@ speed = \"quick\"
     }
 
     #[test]
-    fn island_defaults_include_hover_dwell_and_slim_dodge() {
+    fn island_defaults_include_hover_dwell_and_sliding_away() {
         let i = parse("").unwrap().island;
         assert_eq!(i.hover_delay_ms, 250);
-        assert_eq!(i.dodge, Dodge::Slim);
+        assert_eq!(i.dodge, Dodge::Always);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]
 dodge = \"off\"").unwrap().island.dodge, Dodge::Off);

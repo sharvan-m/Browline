@@ -41,7 +41,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
+use crate::presence::{hover_delay, HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -146,14 +146,18 @@ const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
 const POLL_MS: u32 = 100;
+/// While the pointer rests on the closed island: it opens on time.
+const POLL_NEAR_MS: u32 = 30;
+/// The line round the island (DIP).
+const EDGE_DIP: f32 = 1.5;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// One wheel notch: a finger's swipe turns the tabs by this much.
 const WHEEL_NOTCH: i32 = 120;
 /// Content fades: out fast when closing, in once the shape has mostly grown.
 const FADE_OUT_MS: i64 = 90;
-const FADE_IN_MS: i64 = 160;
-const FADE_IN_DELAY_MS: i64 = 90;
+const FADE_IN_MS: i64 = 120;
+const FADE_IN_DELAY_MS: i64 = 40;
 
 pub struct App {
     pub cfg: ConfigHolder,
@@ -188,6 +192,8 @@ pub struct App {
     reserved: Option<RectI>,
     paused: bool,
     polling: bool,
+    /// The poll runs faster: the pointer is on the closed island.
+    near: bool,
     tracking_leave: bool,
     collapse_pending: bool,
     panels: Vec<Box<dyn Panel>>,
@@ -515,7 +521,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Wallpapers => Box::new(crate::wallpaper::panel::WallPanel::new()),
         PanelId::Search => Box::new(crate::search::panel::SearchPanel::new()),
         PanelId::Tools => Box::new(tools::panel::ToolsPanel::new()),
-        PanelId::TaskMgr => Box::new(crate::taskmgr::panel::TaskPanel::new()),
+        PanelId::TaskMgr => Box::new(crate::taskmgr::panel::TaskPanel::started(tx)),
         PanelId::Clipboard => Box::new(crate::clipboard::panel::ClipPanel::new()),
         PanelId::Notifications => Box::new(crate::notifications::panel::NotifPanel::new(tx)),
         PanelId::Controls => Box::new(crate::controls::panel::ControlsPanel::new()),
@@ -614,6 +620,7 @@ impl App {
             reserved: None,
             paused: false,
             polling: false,
+            near: false,
             tracking_leave: false,
             collapse_pending: false,
             panels,
@@ -1110,7 +1117,7 @@ impl App {
     fn rest_changed(&self) -> bool {
         let closed = self.size != SizeClass::Expanded && !self.size.is_popup();
         let rest = self.rest_size();
-        let seen = !unseen(rest, self.is_live(), self.cfg.current.island.idle);
+        let seen = !unseen(rest, self.is_live(), &self.cfg.current.island);
         closed && !self.paused && self.presence != Presence::Hidden && (self.size != rest || self.visual.is_seen() != seen)
     }
 
@@ -1144,7 +1151,7 @@ impl App {
         let area = self.island_area();
         let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
-        let seen = !unseen(size, self.is_live(), island.idle);
+        let seen = !unseen(size, self.is_live(), island);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
         let frame = frame_rect(area, scale, island);
         let moved = self.window_rect != frame;
@@ -1160,6 +1167,7 @@ impl App {
             self.shape_animations += 1;
         }
         self.visual.set_seen(seen, animate)?;
+        self.visual.set_edge(self.edge_at(size))?;
         // Clipping to the smaller target would cut the spring short.
         self.shrinking = animate && size != SizeClass::Expanded
             && (self.shrinking || target.width() < self.target_rect.width() || target.height() < self.target_rect.height());
@@ -1170,6 +1178,12 @@ impl App {
         self.keep_room();
         self.update_volume_keys();
         Ok(())
+    }
+
+    /// The line round the island: not on the thin line, which has its own.
+    fn edge_at(&self, size: SizeClass) -> Option<(crate::config::Rgba, f32)> {
+        let line = config::accent::edge(&self.island_theme())?;
+        (size != SizeClass::Slim).then_some((line, EDGE_DIP * self.monitor.scale))
     }
 
     /// The screen less any bar along its top.
@@ -1215,7 +1229,7 @@ impl App {
     }
 
     fn idle_hidden(&self) -> bool {
-        !allows_island_action(self.paused, self.presence) || unseen(self.size, self.is_live(), self.cfg.current.island.idle)
+        !allows_island_action(self.paused, self.presence) || unseen(self.size, self.is_live(), &self.cfg.current.island)
     }
 
     /// The window has room for the open island. Only the pill should catch clicks when closed.
@@ -1297,7 +1311,7 @@ impl App {
                 }
                 SizeClass::Slim => {
                     // Only the brow is left; it may glow in the music's colour.
-                    p.block(full, glow.unwrap_or(theme.accent));
+                    draw_line(p, full, glow.unwrap_or(theme.accent));
                 }
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
@@ -1595,6 +1609,7 @@ impl App {
         }
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
+        self.tell_near();
         self.look_at_wallpaper(false);
         let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
     }
@@ -1992,14 +2007,15 @@ impl App {
     fn island_theme(&self) -> crate::config::Theme {
         let theme = self.cfg.current.active_theme().clone();
         let theme = match self.tinted {
-            Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
+            Some(c) => crate::config::Theme { tint: config::accent::under_text(crate::render::music_tint(theme.tint, c), theme.text), ..theme },
             None => theme,
         };
         if self.solid_now { solid_of(theme) } else { theme }
     }
 
     fn set_island_theme(&mut self) {
-        if let Err(e) = self.visual.set_theme(&self.island_theme()) {
+        let edge = self.edge_at(self.size);
+        if let Err(e) = self.visual.set_theme(&self.island_theme()).and_then(|()| self.visual.set_edge(edge)) {
             log::debug(&format!("theme failed: {e}"));
         }
     }
@@ -2086,12 +2102,36 @@ impl App {
             return;
         }
         self.polling = on;
+        self.near = false;
         unsafe {
             if on {
                 SetTimer(Some(self.hwnd()), TIMER_POLL, POLL_MS, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_POLL);
             }
+        }
+    }
+
+    /// The pointer came to the closed island, or left it.
+    fn set_near(&mut self, near: bool) {
+        if near == self.near || !self.polling {
+            return;
+        }
+        self.near = near;
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_POLL, if near { POLL_NEAR_MS } else { POLL_MS }, None);
+        }
+        if near {
+            self.tell_near();
+            self.rest_later();
+        }
+    }
+
+    /// The tabs get ready: the island is about to open.
+    fn tell_near(&mut self) {
+        let hwnd = self.tx.hwnd();
+        for p in self.panels.iter_mut() {
+            p.on_near(&mut Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev });
         }
     }
 
@@ -2197,8 +2237,11 @@ impl App {
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
         let now = unsafe { GetTickCount64() };
-        let delay = self.cfg.current.island.hover_delay_ms;
+        let delay = hover_delay(self.size, self.cfg.current.island.hover_delay_ms);
+        // Asked each time, so that "since the last time" means this poll.
+        let clicked = mouse_used();
         if self.size == SizeClass::Expanded {
+            self.set_near(false);
             self.dwell.update(inside, now, delay);
             if inside {
                 self.held_until = None;
@@ -2208,9 +2251,18 @@ impl App {
             }
             return;
         }
-        if opens_on_hover(self.cfg.current.island.open_on) && self.dwell.update(inside, now, delay) {
-            self.open_from_closed();
-            return;
+        if opens_on_hover(self.cfg.current.island.open_on) {
+            if self.dwell.update(inside, now, delay) {
+                self.set_near(false);
+                self.open_from_closed();
+                return;
+            }
+            // A click, or a drag passing by, is for the tab or the window
+            // button under the line.
+            if inside && clicked && self.size == SizeClass::Slim {
+                self.dwell.block_until_leave();
+            }
+            self.set_near(self.dwell.counting());
         }
         if !self.waiting.is_empty() {
             self.show_waiting();
@@ -3092,7 +3144,24 @@ fn solid_of(theme: crate::config::Theme) -> crate::config::Theme {
 /// The thin line's glow: the music's colour, only when the island is asked
 /// to take it (Settings, Music); otherwise it keeps its own colour.
 fn slim_glow(music: Option<crate::config::Rgba>, on: bool) -> Option<crate::config::Rgba> {
-    music.filter(|_| on).map(|c| crate::config::Rgba(c.0, c.1, c.2, 0xCC))
+    music.filter(|_| on)
+}
+
+/// The rim round the thin line, whatever the theme.
+const LINE_RIM: crate::config::Rgba = crate::config::Rgba(0x1E, 0x13, 0x0C, 0xFF);
+
+/// The thin line that stays of the island: bright, for dark windows, with a
+/// dark rim, for light ones.
+fn draw_line(p: &mut Painter, r: RectF, c: crate::config::Rgba) {
+    p.block(r, LINE_RIM);
+    p.block(RectF { x: r.x + 1.0, w: r.w - 2.0, h: r.h - 1.0, ..r }, config::accent::readable_on(c, LINE_RIM));
+}
+
+/// Whether a mouse button is down, or was since the last time this was asked.
+fn mouse_used() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
+    // All of them, each time: asking is what resets it.
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].map(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } != 0).contains(&true)
 }
 
 fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) -> Option<crate::config::Rgba> {
@@ -3207,6 +3276,75 @@ mod tests {
         println!("closed: {}", memory());
         wait(17_000);
         println!("rested: {}", memory());
+        unsafe { windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd).unwrap() };
+    }
+
+    /// How long the app and each tab at first take: the first and the second
+    /// time, and after a rest. Like `live_memory_of_the_tabs`, nothing of the
+    /// installed app's is touched. Run:
+    /// cargo test --release live_speed_of_the_tabs -- --ignored --nocapture
+    #[test]
+    #[ignore = "opens an island for half a minute"]
+    fn live_speed_of_the_tabs() {
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GWLP_USERDATA, GetWindowLongPtrW, MSG, PM_REMOVE, PeekMessageW};
+        let pump = || {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                unsafe { DispatchMessageW(&m) };
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        };
+        let wait = |ms: u64| {
+            let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < end {
+                pump();
+            }
+        };
+        let mut cfg = Config::default();
+        cfg.preview.enabled = false;
+        cfg.general.updates = false;
+        cfg.general.show_tray_icon = false;
+        cfg.popups = crate::config::PopupsCfg {
+            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, memory: false, ..cfg.popups
+        };
+        let _queue = crate::ui_thread().unwrap();
+        let hwnd = overlay::create().unwrap();
+        let (tx, rx) = EventSender::new(hwnd);
+        let ms = |t: std::time::Instant| t.elapsed().as_secs_f32() * 1000.0;
+        let t = std::time::Instant::now();
+        overlay::attach(hwnd, Box::new(App::new(cfg, tx, rx, HANDLE::default()).unwrap()));
+        println!("app ready: {:.0} ms", ms(t));
+        let app = || unsafe { &mut *(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut App) };
+        wait(8000);
+        let n = app().panels.len();
+        for round in ["first", "second", "rested"] {
+            if round == "rested" {
+                app().dev.rest();
+            }
+            app().held_until = None;
+            app().collapse();
+            wait(500);
+            for i in 0..n {
+                let mut t = std::time::Instant::now();
+                if app().size == SizeClass::Expanded {
+                    let id = app().panels[i].id();
+                    app().select_tab(id);
+                } else {
+                    app().active = i;
+                    app().tell_near();
+                    wait(350);
+                    t = std::time::Instant::now();
+                    app().expand();
+                }
+                app().held_until = Some(u64::MAX);
+                let drawn = ms(t);
+                while app().panels[i].waits() && ms(t) < 5000.0 {
+                    pump();
+                }
+                println!("{round} {:?}: drawn {drawn:.1} ms, filled {:.0} ms", app().panels[i].id(), ms(t));
+                wait(700);
+            }
+        }
         unsafe { windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd).unwrap() };
     }
 
@@ -3372,7 +3510,7 @@ mod tests {
     #[test]
     fn the_thin_line_takes_the_music_colour_only_when_asked() {
         let song = Rgba(0xE0, 0xE0, 0xE0, 0xFF);
-        assert_eq!(slim_glow(Some(song), true), Some(Rgba(0xE0, 0xE0, 0xE0, 0xCC)));
+        assert_eq!(slim_glow(Some(song), true), Some(Rgba(0xE0, 0xE0, 0xE0, 0xFF)));
         assert_eq!(slim_glow(Some(song), false), None, "off: the line keeps the island's own colour");
         assert_eq!(slim_glow(None, true), None, "nothing playing");
     }

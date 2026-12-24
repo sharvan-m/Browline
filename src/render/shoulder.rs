@@ -6,11 +6,14 @@
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
-use windows::UI::Composition::{CompositionBrush, CompositionPath, Compositor, ContainerVisual, SpriteVisual};
+use windows::UI::Color;
+use windows::UI::Composition::{CompositionBrush, CompositionLineGeometry, CompositionPath, CompositionSpriteShape, Compositor, ContainerVisual, ShapeVisual, SpriteVisual};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
 use windows::Win32::Graphics::Direct2D::{ID2D1Factory, ID2D1Factory1, ID2D1Geometry};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
 use windows::core::{HSTRING, Interface, Ref, Result, implement};
+
+use crate::config::Rgba;
 
 /// Hands a closed polygon to the compositor as a D2D geometry
 /// (CompositionPath needs this); rebuilt on whichever factory it asks for.
@@ -113,6 +116,10 @@ struct Piece {
     root: ContainerVisual,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    /// The line along its cut (see `IslandVisual::set_edge`).
+    edge: ShapeVisual,
+    line: CompositionLineGeometry,
+    stroke: CompositionSpriteShape,
 }
 
 pub struct Shoulders {
@@ -135,8 +142,15 @@ impl Shoulders {
                 v.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
                 root.Children()?.InsertAtTop(v)?;
             }
+            let edge = c.CreateShapeVisual()?;
+            edge.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            edge.SetIsVisible(false)?;
+            let line = c.CreateLineGeometry()?;
+            let stroke = c.CreateSpriteShapeWithGeometry(&line)?;
+            edge.Shapes()?.Append(&stroke)?;
+            root.Children()?.InsertAtTop(&edge)?;
             parent.Children()?.InsertAtBottom(&root)?;
-            Ok(Piece { root, backdrop, tint })
+            Ok(Piece { root, backdrop, tint, edge, line, stroke })
         };
         Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
     }
@@ -145,6 +159,17 @@ impl Shoulders {
         for p in &self.pieces {
             p.backdrop.SetBrush(backdrop)?;
             p.tint.SetBrush(tint)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_edge(&self, line: Option<(Rgba, f32)>) -> Result<()> {
+        for p in &self.pieces {
+            if let Some((c, px)) = line {
+                p.stroke.SetStrokeBrush(&self.c.CreateColorBrushWithColor(Color { A: c.3, R: c.0, G: c.1, B: c.2 })?)?;
+                p.stroke.SetStrokeThickness(px * 2.0)?;
+            }
+            p.edge.SetIsVisible(line.is_some())?;
         }
         Ok(())
     }
@@ -165,7 +190,10 @@ impl Shoulders {
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
-                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first))?)?;
+                let pts = shoulder_piece(edge, s, first);
+                p.line.SetStart(pts[0])?;
+                p.line.SetEnd(pts[2])?;
+                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &pts)?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
                 let (ax, ay) = shoulder_corner(edge, first);
                 let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;

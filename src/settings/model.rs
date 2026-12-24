@@ -177,17 +177,21 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Hide in fullscreen"), k!("Games and videos get the whole screen"), toggle("island", "hide_in_fullscreen", |c| c.island.hide_in_fullscreen)),
                 row(k!("Always show clock in fullscreen"), k!("Keeps the time in view even when a fullscreen app is open"), toggle("island", "fullscreen_clock", |c| c.island.fullscreen_clock)),
                 row(
-                    k!("Over maximised windows"),
-                    k!("Shrink to a thin line so it never covers tabs"),
+                    k!("Slide away"),
+                    k!("Only a thin line stays; point at it and the island comes back"),
                     Control::Choice {
                         table: "island",
                         key: "dodge",
-                        options: &[("slim", k!("Thin line")), ("off", k!("Keep it"))],
-                        get: |c| if c.island.dodge == Dodge::Slim { "slim" } else { "off" },
+                        options: &[("always", k!("Always")), ("slim", k!("Over maximised windows")), ("off", k!("Never"))],
+                        get: |c| match c.island.dodge {
+                            Dodge::Always => "always",
+                            Dodge::Slim => "slim",
+                            Dodge::Off => "off",
+                        },
                     },
                 ),
                 row(k!("Keep room for the island"), k!("Maximised and snapped windows stop below it"), toggle("island", "reserve", |c| c.island.reserve)),
-                row(k!("Thin line thickness"), k!("How thick the line is over maximised windows"), slider("island", "slim_h", SLIM_H_MIN, SLIM_H_MAX, 1.0, "", |c| c.island.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX))),
+                row(k!("Thin line thickness"), k!("How thick the line is that stays"), slider("island", "slim_h", SLIM_H_MIN, SLIM_H_MAX, 1.0, "", |c| c.island.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX))),
                 row(
                     k!("When nothing is playing"),
                     k!("What the closed island shows"),
@@ -203,12 +207,12 @@ pub fn pages() -> Vec<Page> {
                             Idle::Hidden => "hidden",
                         },
                     },
-                ).apart(),
+                ).needs(stays).apart(),
                 row(
                     k!("Lenses as gauges"),
                     k!("Left: memory in use. Right: the battery. A focus session fills them instead."),
                     toggle("island", "gauges", |c| c.island.gauges),
-                ).needs(|c| c.island.idle == Idle::Logo),
+                ).needs(|c| stays(c) && c.island.idle == Idle::Logo),
                 row(
                     k!("Date on the island's clock"),
                     k!("Shown beside the time; Windows means your short date"),
@@ -230,22 +234,22 @@ pub fn pages() -> Vec<Page> {
                             ClockDate::Iso => "iso",
                         },
                     },
-                ).needs(|c| c.island.idle == Idle::Clock || c.island.fullscreen_clock || c.music.clock),
+                ).needs(|c| c.island.fullscreen_clock || stays(c) && (c.island.idle == Idle::Clock || c.music.clock)),
                 row(
                     k!("Thin line while music plays"),
                     k!("The closed island stays a thin line; hover it to see the music"),
                     toggle("island", "music_line", |c| c.island.music_line),
-                ),
+                ).needs(stays),
                 row(
                     k!("Song title on the closed island"),
                     k!("Wider while music plays, with the title and artist beside the cover"),
                     toggle("island", "music_title", |c| c.island.music_title),
-                ),
+                ).needs(stays),
                 row(
                     k!("Claude usage on the closed island"),
                     k!("The 5-hour and weekly limits, from Claude Code's status line"),
                     toggle("island", "claude_usage", |c| c.island.claude_usage),
-                ),
+                ).needs(stays),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
             ],
         },
@@ -688,6 +692,11 @@ pub fn languages() -> Vec<(&'static str, &'static str)> {
 /// Which of `languages` is chosen: an unknown value follows Windows.
 pub fn chosen_language(value: &str) -> &'static str {
     Lang::from_code(value).map_or(crate::i18n::SYSTEM, Lang::code)
+}
+
+/// The closed island is there to be seen, now and then at least.
+fn stays(c: &Config) -> bool {
+    c.island.dodge != Dodge::Always
 }
 
 /// What a switch turned `on` needs on too: the line is on the Show desktop strip.

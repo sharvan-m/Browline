@@ -184,11 +184,19 @@ pub trait Panel {
     fn id(&self) -> PanelId;
     fn on_open(&mut self, ctx: &mut Ctx);
     fn on_close(&mut self, ctx: &mut Ctx);
+    /// The pointer has come to the closed island, or it opens on another tab:
+    /// what takes long at the first opening can start now. May come often.
+    fn on_near(&mut self, _ctx: &mut Ctx) {}
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>);
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool;
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool;
     fn strip_indicator(&self) -> Option<StripIndicator> {
         None
+    }
+    /// Whether it still waits for what it shows (for the speed test).
+    #[cfg(test)]
+    fn waits(&self) -> bool {
+        false
     }
     /// How often the open panel needs redrawing (e.g. a moving seek wave);
     /// `None` when it only changes on events.

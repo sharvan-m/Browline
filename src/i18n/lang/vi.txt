@@ -189,7 +189,6 @@ How long the pointer rests before it opens	Thời gian con trỏ dừng trước
 How long volume, caps lock… popups stay	Thời gian hiện các popup âm lượng, caps lock…
 How quickly the island opens and closes	Tốc độ island mở và đóng
 How thick the dock is	Độ dày của dock
-How thick the line is over maximised windows	Độ dày của đường kẻ trên các cửa sổ phóng to
 Icon size	Kích thước biểu tượng
 Icon zoom	Phóng to biểu tượng
 Icons grow under the pointer	Biểu tượng phóng to dưới con trỏ
@@ -428,7 +427,6 @@ Show tray icon	Hiện biểu tượng khay hệ thống
 Showers	Mưa rào
 Shown beside the time; Windows means your short date	Hiện cạnh giờ; Windows là dạng ngày ngắn của bạn
 Shows when it's muted or in use; a click opens its settings	Hiện khi micrô bị tắt tiếng hoặc đang được dùng. Nhấp để mở cài đặt micrô
-Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng để không bao giờ che các tab
 Side	Cạnh
 Sign-in options	Tùy chọn đăng nhập
 Size	Kích thước
@@ -731,7 +729,6 @@ Picture	Hình ảnh
 This is Browline {}	Đây là Browline {}
 Glasses	Kính
 Empty	Trống
-Keep it	Giữ nguyên
 Keeps the time in view even when a fullscreen app is open	Vẫn thấy giờ khi có ứng dụng toàn màn hình
 Update by itself	Tự cập nhật
 New versions from GitHub go in while you are away from the PC	Bản mới từ GitHub được cài khi bạn không ở máy
@@ -823,3 +820,6 @@ Which assistants show under Ask	Trợ lý nào hiện trong mục Hỏi
 Work it out	Tính
 Write the note “{}”	Viết ghi chú “{}”
 {} min. Rest your eyes for a moment.	{} phút. Hãy cho mắt nghỉ một chút.
+Slide away	Trượt ra ngoài
+Only a thin line stays; point at it and the island comes back	Chỉ còn một đường mỏng; trỏ vào đó và đảo sẽ trở lại
+How thick the line is that stays	Độ dày của đường còn lại

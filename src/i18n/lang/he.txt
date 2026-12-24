@@ -200,7 +200,6 @@ How long the pointer rests before it opens	כמה זמן המצביע צריך �
 How long volume, caps lock… popups stay	כמה זמן נשארים חלונות כמו עוצמת קול ו-Caps Lock
 How quickly the island opens and closes	באיזו מהירות האי נפתח ונסגר
 How thick the dock is	עובי תחנת העגינה
-How thick the line is over maximised windows	עובי הקו מעל חלונות מוגדלים
 Icon size	גודל סמלים
 Icon zoom	הגדלת סמלים
 Icons grow under the pointer	סמלים גדלים מתחת למצביע
@@ -474,7 +473,6 @@ Show tray icon	הצג סמל במגש המערכת
 Showers	ממטרים
 Shown when you have more than one; a click switches	מוצגת כשיש יותר משפה אחת; לחיצה מחליפה
 Shows when it's muted or in use; a click opens its settings	מוצג כשהוא מושתק או בשימוש; לחיצה פותחת את ההגדרות שלו
-Shrink to a thin line so it never covers tabs	התכווץ לקו דק כדי לא להסתיר כרטיסיות
 Side	צד
 Sign-in options	אפשרויות כניסה
 Size	גודל
@@ -732,7 +730,6 @@ Picture	תמונה
 This is Browline {}	זו Browline {}
 Glasses	משקפיים
 Empty	ריק
-Keep it	להשאיר
 Keeps the time in view even when a fullscreen app is open	השעה נשארת גלויה גם כשאפליקציה במסך מלא
 Update by itself	עדכון עצמי
 New versions from GitHub go in while you are away from the PC	גרסאות חדשות מ-GitHub מותקנות בזמן שאינך ליד המחשב
@@ -824,3 +821,6 @@ Which assistants show under Ask	אילו עוזרים מופיעים בשאלה
 Work it out	לחשב
 Write the note “{}”	כתיבת הפתק "{}"
 {} min. Rest your eyes for a moment.	{} דקות. תנו לעיניים לנוח רגע.
+Slide away	החלקה החוצה
+Only a thin line stays; point at it and the island comes back	נשאר רק קו דק; הצביעו עליו והאי חוזר
+How thick the line is that stays	עובי הקו שנשאר
