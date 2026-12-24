@@ -9,6 +9,9 @@ use std::sync::mpsc::Receiver;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+use windows::Win32::System::Shutdown::LockWorkStation;
+use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
@@ -21,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, Result, w};
 
+use crate::config::Rgba;
 use crate::i18n::{tr, trf};
 use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, Idle};
 use crate::events::{
@@ -42,6 +46,7 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
+use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
@@ -104,6 +109,7 @@ const ACCENT_WAIT_MS: u32 = 300;
 const TIMER_LYRIC: usize = 18;
 /// Now and then: is memory nearly full, may a fetched update go in?
 const TIMER_KEEP: usize = 19;
+const GLYPH_DONE: char = '\u{E73E}';
 const KEEP_MS: u32 = 20_000;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -118,6 +124,8 @@ const HIDDEN_RECHECK_BAND_DIP: f32 = 40.0;
 const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
+/// A focus session shows whole minutes, and its lenses fill slowly.
+const FOCUS_MS: u32 = 10_000;
 /// The idle island's text (DIP), and the gap between time and day.
 const IDLE_TEXT: f32 = 12.5;
 const IDLE_GAP: f32 = 20.0;
@@ -375,9 +383,40 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
     }
 }
 
+/// How full each lens of the glasses is, and in what colour.
+pub type Lenses = [(f32, Rgba); 2];
+
+/// Memory or the battery in a lens when it wants looking after.
+const LENS_WARNS: Rgba = Rgba(0xFF, 0x5A, 0x4A, 0xD8);
+
+/// The lenses as gauges: memory in use (0 to 1), and the battery's percent.
+fn gauges(memory: f32, battery: Option<u8>, accent: Rgba) -> Lenses {
+    let calm = Rgba(accent.0, accent.1, accent.2, 0xB0);
+    let colour = |warns: bool| if warns { LENS_WARNS } else { calm };
+    [(memory, colour(memory >= 0.93)), battery.map_or((0.0, calm), |b| (f32::from(b) / 100.0, colour(b <= 20)))]
+}
+
+/// What the lenses show now: a focus session, or the gauges if they are on.
+fn lenses(on: bool, accent: Rgba) -> Lenses {
+    let calm = Rgba(accent.0, accent.1, accent.2, 0xB0);
+    if let Some([left, right]) = crate::focus::lenses() {
+        return [(left, calm), (right, calm)];
+    }
+    if !on {
+        return [(0.0, calm); 2];
+    }
+    let (used, total) = crate::taskmgr::sys::memory();
+    gauges(used as f32 / total.max(1) as f32, crate::controls::system::battery().map(|b| b.0), accent)
+}
+
+/// What a focus session has left, for beside the glasses or the time.
+fn focus_text() -> Option<String> {
+    crate::focus::minutes_left().map(|m| format!("{m} {}", tr("min")))
+}
+
 /// The closed island with nothing going on: the glasses in the middle, what is
 /// left of a running timer beside them, and a mark for unread notifications.
-pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, lenses: Lenses, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
     let st = TextStyle { size: IDLE_TEXT * scale, weight: 600, color: theme.accent, ..TextStyle::default() };
     let gap = 7.0 * scale;
     let time = countdown.map(|t| (p.text_width(&t, &st).ceil() + 1.0, t));
@@ -387,7 +426,7 @@ pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot
     let w = (LOGO_W * scale).min(area.w - beside - 2.0 * IDLE_PAD).max(20.0);
     let h = w * 0.4;
     let mut x = area.x + (area.w - w - beside) / 2.0;
-    p.glasses(x, area.y + (area.h - h) / 2.0, w, theme.accent, theme.text);
+    p.glasses_filled(RectF { x, y: area.y + (area.h - h) / 2.0, w, h }, theme.accent, theme.text, lenses);
     x += w + gap;
     if let Some((w, t)) = time {
         p.text(&t, RectF { x, w, ..area }, &st);
@@ -733,6 +772,7 @@ impl App {
             || crate::settings::window::is_open()
             || self.presence == Presence::Hidden
             || self.presence == Presence::FullscreenClock
+            || crate::focus::lenses().is_some()
             || self.panels.iter().any(|p| p.countdown().is_some() || p.live().is_some());
         if self.cfg.current.general.updates && !busy && update::may_install(crate::screentime::watch::idle_ms()) {
             self.install_update();
@@ -855,6 +895,30 @@ impl App {
         self.push_popup(PopupKind::Note { glyph, title: title.into(), detail: detail.into() });
     }
 
+    /// Something typed into Find.
+    fn on_do(&mut self, what: Do) {
+        match &what {
+            Do::Focus(m) => crate::focus::start(*m, self.tx.clone()),
+            Do::StopFocus => crate::focus::stop(),
+            Do::Task(text) => {
+                self.route_to_panels(&AppEvent::Do(what.clone()));
+                self.note(GLYPH_DONE, tr("Task added"), text);
+            }
+            Do::Note(text) => {
+                self.route_to_panels(&AppEvent::Do(what.clone()));
+                self.note(GLYPH_DONE, tr("Note written"), text);
+            }
+            Do::Ask(address) => crate::controls::system::open(address),
+            Do::Shot(take) => self.on_event(AppEvent::Screenshot(*take)),
+            Do::Lock => {
+                if let Err(e) = unsafe { LockWorkStation() } {
+                    log::debug(&format!("locking the PC failed: {e}"));
+                }
+            }
+        }
+        self.redraw();
+    }
+
     /// News for the Tools tab: what the island itself does about it.
     fn on_tool(&mut self, n: &News) {
         match n {
@@ -870,7 +934,7 @@ impl App {
                 use crate::clipboard::watch::{Payload, write};
                 let copied = self.cfg.current.screenshots.copy
                     && write(self.hwnd(), Payload::Image { png: &s.png, dib: &s.dib }).inspect_err(|e| log::debug(&format!("screenshot copy failed: {e}"))).is_ok();
-                let detail = if copied { tr("Copied, and kept in the Tools tab") } else { tr("Kept in the Tools tab") };
+                let detail = if copied { tr("Copied, and kept under Make") } else { tr("Kept under Make") };
                 self.note(tools::panel::GLYPH_SHOT, tr("Screenshot taken"), detail);
             }
             News::Shot(Err(e)) => {
@@ -1211,6 +1275,7 @@ impl App {
         let usage_w = crate::layout::usage_width(&self.cfg.current.island);
         let hanging = self.cfg.current.island.shape == crate::config::Shape::Hanging;
         let logo = self.shows_logo();
+        let gauges_on = self.cfg.current.island.gauges;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
@@ -1237,9 +1302,9 @@ impl App {
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     let clock = RectF { w: full.w - usage_w, ..full };
-                    let countdown = panels.iter().find_map(|p| p.countdown());
+                    let countdown = panels.iter().find_map(|p| p.countdown()).or_else(focus_text);
                     if logo {
-                        draw_logo(p, clock, &theme, dot, countdown, clock_scale);
+                        draw_logo(p, clock, &theme, lenses(gauges_on, theme.accent), dot, countdown, clock_scale);
                     } else {
                         draw_idle(p, clock, &theme, date, dot, countdown, clock_scale);
                     }
@@ -1263,7 +1328,7 @@ impl App {
                             LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()), 1.0);
+                                draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()).or_else(focus_text), 1.0);
                             }
                             LiveMiddle::Empty => {}
                         }
@@ -1420,7 +1485,7 @@ impl App {
     fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
         // The glasses alone stand still: nothing to wake up for.
-        let moves = !self.shows_logo() || self.cfg.current.island.claude_usage || self.panels.iter().any(|p| p.countdown().is_some());
+        let moves = !self.shows_logo() || self.cfg.current.island.claude_usage || self.cfg.current.island.gauges || crate::focus::lenses().is_some() || self.panels.iter().any(|p| p.countdown().is_some());
         (self.size == SizeClass::Idle && moves)
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
@@ -1441,7 +1506,14 @@ impl App {
             }
             if self.shows_clock() {
                 let counting = self.panels.iter().any(|p| p.countdown().is_some());
-                SetTimer(Some(self.hwnd()), TIMER_IDLE, if counting { COUNTDOWN_MS } else { clock::delay_now() }, None);
+                let wait = if counting {
+                    COUNTDOWN_MS
+                } else if crate::focus::lenses().is_some() {
+                    FOCUS_MS
+                } else {
+                    clock::delay_now()
+                };
+                SetTimer(Some(self.hwnd()), TIMER_IDLE, wait, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_IDLE);
             }
@@ -1770,6 +1842,16 @@ impl App {
             AppEvent::Shelf(n) => {
                 self.on_shelf(&n);
                 self.route_to_panels(&AppEvent::Shelf(n));
+            }
+            AppEvent::Do(what) => self.on_do(what),
+            AppEvent::FocusEnded(run) => {
+                if let Some(m) = crate::focus::ended(run) {
+                    unsafe {
+                        let _ = MessageBeep(MB_ICONINFORMATION);
+                    }
+                    self.push_popup(PopupKind::Focus { minutes: m });
+                    self.redraw();
+                }
             }
             AppEvent::Update(s) => self.on_update(s),
             AppEvent::MemoryHigh { percent, app } => {
@@ -3413,8 +3495,18 @@ mod tests {
     fn picture_closed() {
         let theme = crate::config::Config::default().active_theme().clone();
         let dot = || Some(crate::panels::StripIndicator { glyph: '\u{E7E7}', color: theme.accent, badge: Some("3".into()) });
-        for (name, dot, time) in [("closed", None, None), ("closed_unread", dot(), None), ("closed_timer", None, Some("24:59".to_string())), ("closed_both", dot(), Some("24:59".to_string()))] {
-            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, dot, time, 1.0));
+        let (none, amber) = ([(0.0, theme.accent); 2], Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xB0));
+        let focus = [(1.0, amber), (0.4, amber)];
+        for (name, lens, dot, time) in [
+            ("closed", none, None, None),
+            ("closed_unread", none, dot(), None),
+            ("closed_timer", none, None, Some("24:59".to_string())),
+            ("closed_both", none, dot(), Some("24:59".to_string())),
+            ("closed_focus", focus, None, Some("8 min".to_string())),
+            ("closed_gauges", gauges(0.62, Some(80), theme.accent), None, None),
+            ("closed_gauges_warn", gauges(0.95, Some(15), theme.accent), None, None),
+        ] {
+            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, 1.0));
         }
         crate::ui::painter::shot::clear("closed_clock", 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, None, None, 1.0));
     }

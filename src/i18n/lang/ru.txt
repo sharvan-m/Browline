@@ -29,9 +29,7 @@ Animation speed	Скорость анимации
 Anime	Аниме
 App	Приложение
 Appearance	Внешний вид
-Apps listed in the Task Manager tab	Приложения на вкладке «Диспетчер задач»
 Apps on each screen	Приложения на каждом экране
-Apps, Windows settings and your files, by name	Приложения, параметры Windows и ваши файлы по имени
 Area	Область
 Auto	Авто
 Auto-hide	Автоскрытие
@@ -108,7 +106,6 @@ Connected, secured	Подключено, защищено
 Convert	Преобразовать
 Convert files	Преобразовать файлы
 Converted	Преобразовано
-Copied, and kept in the Tools tab	Скопировано и сохранено на вкладке «Инструменты»
 Copy	Копировать
 Copy screenshots	Копировать снимки экрана
 Copy text, links, pictures or files and they show up here	Скопируйте текст, ссылки, изображения или файлы — они появятся здесь
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выд
 Drives	Диски
 Drizzle	Морось
 Drop files here	Перетащите файлы сюда
-Drop pictures, videos or documents here	Перетащите сюда изображения, видео или документы
 Duplicate	Повторяющийся
 Dynamic Island and dock	Динамический остров и док
 End	Завершить
 Energy saver	Экономия энергии
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — открыть  ·  Ctrl+Enter — показать папку  ·  Esc — закрыть
 Events from the calendars you use	События из ваших календарей
 Every screen	Все экраны
 Extend	Расширить
 Fetched from LRCLIB using only the song title and artist	Загружается из LRCLIB только по названию песни и исполнителю
-File shelf	Полка файлов
 Files	Файлы
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Найдите «URL подписки на календарь» (или «Фид календаря проекта» у проекта).
 Floating	Плавающий
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	Папка: 10 000 элементов и бол
 Folder with {} items	Папка, элементов: {}
 Follow mouse	Следовать за мышью
 Fonts	Шрифты
-For the weather in the Widgets tab	Для погоды на вкладке «Виджеты»
 Force end	Завершить принудительно
 Forest	Лес
 Found 1 event in {} ✓	Найдено 1 событие в «{}» ✓
 Found {} events in {} ✓	Событий в «{1}»: {0} ✓
-From the section you switch "Daily" on for in the Wallpapers tab	Из раздела, для которого включено «Ежедневно» на вкладке «Обои»
 GPU	ГП
 Game Mode	Игровой режим
 Games and videos get the whole screen	Игры и видео занимают весь экран
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	Скрыто (пароль). Щелк
 Hidden on screen and encrypted for your Windows account	Скрыто на экране и зашифровано для вашей учетной записи Windows
 Hide in fullscreen	Скрывать в полноэкранном режиме
 Hide the dock	Скрывать док
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Скрывает панель задач Windows. Вернуть: правый щелчок по доку › «Показать панель задач Windows».
 Hold it down and drag	Зажмите и перетащите
 How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	Его параметры сохран�
 Keep on the shelf	Оставить на полке
 Keep password copies	Сохранять скопированные пароли
 Keep what you copy	Сохранять скопированное
-Kept in the Tools tab	Сохранено на вкладке «Инструменты»
 Language	Язык
 Language and region	Язык и регион
 Last: {}	Последнее: {}
@@ -322,16 +312,13 @@ Nothing on this day	В этот день ничего нет
 Nothing playing	Ничего не воспроизводится
 Notification access is off	Доступ к уведомлениям выключен
 Notifications	Уведомления
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	Уведомления не настроены: {}. Это можно сделать позже на вкладке «Уведомления».
 Notifications couldn't be set up: {}	Не удалось настроить уведомления: {}
 Notifications in the island	Уведомления на острове
 Notifications need your permission	Для уведомлений нужно ваше разрешение
-Notifications: not set up yet: see the Notifications tab	Уведомления: еще не настроены, см. вкладку «Уведомления»
 Notifications: set up	Уведомления: настроены
 Ocean	Океан
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
 Off	Откл.
-Off: nothing is counted. It never leaves your PC.	Если отключить вкладку, учёт экранного времени остановится. Данные останутся на ПК.
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
 Office took too long	Office слишком долго не отвечал
@@ -357,7 +344,6 @@ Open height	Высота в открытом виде
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
 Opens Windows' search	Открывает поиск Windows
-Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
 Paired	Сопряжено
@@ -392,7 +378,6 @@ Project	Проецирование
 Project page	Страница проекта
 Push the pointer against the edge to bring the dock back	Подведите указатель к краю, чтобы вернуть док
 Quick	Быстрая
-Quick Controls	Быстрое управление
 Quit	Выход
 RAM	ОЗУ
 Rain	Дождь
@@ -413,7 +398,6 @@ Saved just now	Сохранено только что
 Saved {} ago	Сохранено {} назад
 Say Yes when Windows asks	Нажмите «Да», когда Windows спросит
 Screen	Экран
-Screen time	Экранное время
 Screens	Экраны
 Screenshot	Снимок экрана
 Screenshot key	Клавиши снимка экрана
@@ -521,7 +505,6 @@ Today	Сегодня
 Today {} to {}	Сегодня от {} до {}
 Today's	Обои дня
 Tomorrow	Завтра
-Tools	Инструменты
 Top	Сверху
 Touchpad	Сенсорная панель
 Town or city	Город или населенный пункт
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	Какие вкладки ест�
 While something plays	Во время воспроизведения
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi выключен
-Widgets	Виджеты
 Windows	Windows
 Windows Security	Безопасность Windows
 Windows Update	Центр обновления Windows
@@ -689,27 +671,22 @@ Add your own	Добавить свои
 Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
 Assistants	Ассистенты
 Automatic	Автоматически
-Click one to show or hide it in the AI tab	Нажмите на ассистента, чтобы показать или скрыть его на вкладке ИИ
 Click to add	Нажмите, чтобы добавить
-It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
 Looking for apps on this PC…	Поиск приложений на этом ПК…
 No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
 Nothing to do	Задач нет
 Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
 Other screen	Другой экран
 Player to follow	Предпочитаемый плеер
-The AI tab is full: hide one to add another.	Вкладка ИИ заполнена. Чтобы добавить ассистента, скройте другого.
 The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
 The one playing	Активный плеер
 Website	Сайт
 Weekday	День недели
 When several apps have music, the island shows this one	Если музыку воспроизводят несколько приложений, на острове виден выбранный плеер
-Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
 Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
 Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
 Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
-Todo	Задачи
 {} done	Выполнено: {}
 Clock while music plays	Часы во время музыки
 On the closed island, between the cover and the bars	На закрытом острове, между обложкой и полосками
@@ -747,10 +724,6 @@ Claude usage on the closed island	Использование Claude на зак�
 The 5-hour and weekly limits, from Claude Code's status line	Лимиты на 5 часов и на неделю, из строки состояния Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Только для этой учетной записи. Не запускается вместе с Windows, если не выбрать это в параметрах.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Наведите указатель на остров вверху экрана, чтобы открыть его. Все остальное — в его параметрах, например запуск вместе с Windows.
-Controls	Пульт
-Alerts	Уведомл.
-Usage	Время
-Shelf	Полка
 Floating leaves a gap above; hanging touches the top edge	Парящий оставляет зазор сверху, висячий касается верхнего края
 Browline's glasses, or the Windows logo	Очки Browline или логотип Windows
 Licence	Лицензия
@@ -783,3 +756,70 @@ Update ready	Обновление готово
 {}: open the island and click Update	{}: откройте остров и нажмите «Обновить»
 There is no update	Обновлений нет
 The update is being fetched again	Обновление загружается повторно
+AI assistants	ИИ-помощники
+Add the task “{}”	Добавить задачу «{}»
+Adjust	Настроить
+Apps listed under Watch	Приложения в разделе «Следить»
+Apps, processor and memory	Приложения, процессор и память
+Apps, settings, files, sums and commands	Приложения, параметры, файлы, вычисления и команды
+Ask	Спросить
+Ask is full: hide one to add another.	В разделе «Спросить» нет места: скройте один, чтобы добавить другой.
+Ask {}	Спросить {}
+Ask {}: {}	Спросить {}: {}
+Calendar and reminders	Календарь и напоминания
+Catch up	Наверстать
+Click one to show or hide it under Ask	Нажмите, чтобы показать или скрыть в разделе «Спросить»
+Copied, and kept under Make	Скопировано и сохранено в разделе «Создать»
+Copy text	Копировать текст
+Decorate	Украсить
+Do	Сделать
+Do it	Выполнить
+Files to hand for later	Файлы под рукой на потом
+Find	Найти
+Find it, work it out or get it done	Найти, посчитать или сделать
+Focus	Фокус
+Focus for {} min	Фокус на {} мин
+For the weather under Glance	Для погоды в разделе «Обзор»
+From the section you switch "Daily" on for under Decorate	Из раздела, для которого в «Украсить» включено «Каждый день»
+Glance	Обзор
+It is under Ask already.	Уже есть в разделе «Спросить».
+Jot	Записать
+Keep	Хранить
+Kept under Make	Сохранено в разделе «Создать»
+Left: memory in use. Right: the battery. A focus session fills them instead.	Слева: занятая память. Справа: заряд батареи. Во время фокуса линзы показывают его ход.
+Lenses as gauges	Линзы как индикаторы
+Listen	Слушать
+Lock the PC	Заблокировать ПК
+Look back	Оглянуться
+Look up: your focus session is over	Поднимите взгляд: сеанс фокуса окончен
+Make	Создать
+New task	Новая задача
+New window	Новое окно
+Note written	Заметка записана
+Nothing found	Ничего не найдено
+Nothing is at that place	Там ничего нет
+Notifications aren't set up: {}. You can do it later under Catch up.	Уведомления не настроены: {}. Это можно сделать позже в разделе «Наверстать».
+Notifications: not set up yet: see Catch up	Уведомления: ещё не настроены, см. «Наверстать»
+Opens Find from any app	Открывает «Найти» из любого приложения
+Paste	Вставить
+Pictures, sound, videos, documents	Картинки, звук, видео, документы
+Plan	Планы
+Press Enter twice to look it up on Google	Нажмите Enter дважды, чтобы искать в Google
+Screen time. Off: nothing is counted, and it never leaves your PC.	Экранное время. Выключено: ничего не считается, и данные не покидают ПК.
+Screenshots, text from the screen, file converter	Снимки экрана, текст с экрана, конвертер файлов
+Stop focus, {} min left	Стоп, осталось {} мин
+Stop the focus session	Закончить сеанс фокуса
+Take a screenshot of an area	Сделать снимок области
+Take a screenshot of the whole screen	Сделать снимок всего экрана
+Task added	Задача добавлена
+Tasks with days	Задачи с днями
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	Включите, чтобы менять параметры ниже. Панель задач Windows на это время скрывается.
+Volume, brightness, Wi-Fi and more	Громкость, яркость, Wi-Fi и другое
+Watch	Следить
+Weather, drives and a timer	Погода, диски и таймер
+What is playing	Что сейчас играет
+What you copied	Что вы скопировали
+Which assistants show under Ask	Какие помощники видны в разделе «Спросить»
+Work it out	Посчитать
+Write the note “{}”	Записать заметку «{}»
+{} min. Rest your eyes for a moment.	{} мин. Дайте глазам немного отдохнуть.

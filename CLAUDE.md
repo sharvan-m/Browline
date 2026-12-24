@@ -12,6 +12,15 @@ For contributors and coding agents.
   Without that key, installed copies can't be updated: keep a copy, never
   publish it. Each release needs both files:
   `scripts\sign-update.ps1 -File dist\Browline-Setup.exe -Version 1.2.3 -Out dist\update.json`.
+- **Focus:** `focus.rs` keeps the session; the glasses on the notch and at the
+  rail's foot fill with it (`Painter::glasses_filled`). With `island.gauges` they
+  show memory and the battery instead.
+- **Commands in Find:** `search/command.rs` reads what is typed ("focus 25"),
+  the app does it (`App::on_do`); `search/units.rs` turns one unit into another.
+- **Tab names** say what is done there (`PanelId::title`); `about` says what is
+  in it, for Settings. Files, config names and code keep the old words.
+- **A setting that waits for another** has `Row::needs`: it is drawn faded and
+  takes no clicks.
 - **Claude usage:** `usage.rs` draws what `scripts/claude-usage.js` writes.
 
 ## The look

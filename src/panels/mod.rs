@@ -71,36 +71,46 @@ impl PanelId {
         }
     }
 
-    /// The tab's name, in English: translate it with `tr` where it is shown.
+    /// The tab's name, in English: what is done there. Translate it with `tr`
+    /// where it is shown.
     pub fn title(self) -> &'static str {
         match self {
-            PanelId::Music => k!("Music"),
-            PanelId::Ai => k!("AI"),
-            PanelId::Calendar => k!("Calendar"),
-            PanelId::Todo => k!("Todo"),
-            PanelId::Notes => k!("Notes"),
-            PanelId::Widgets => k!("Widgets"),
-            PanelId::Wallpapers => k!("Wallpapers"),
-            PanelId::Search => k!("Search"),
-            PanelId::Tools => k!("Tools"),
-            PanelId::Shelf => k!("File shelf"),
-            PanelId::TaskMgr => k!("Task Manager"),
-            PanelId::ScreenTime => k!("Screen time"),
-            PanelId::Clipboard => k!("Clipboard"),
-            PanelId::Notifications => k!("Notifications"),
-            PanelId::Controls => k!("Quick Controls"),
+            PanelId::Music => k!("Listen"),
+            PanelId::Ai => k!("Ask"),
+            PanelId::Calendar => k!("Plan"),
+            PanelId::Todo => k!("Do"),
+            PanelId::Notes => k!("Jot"),
+            PanelId::Widgets => k!("Glance"),
+            PanelId::Wallpapers => k!("Decorate"),
+            PanelId::Search => k!("Find"),
+            PanelId::Tools => k!("Make"),
+            PanelId::Shelf => k!("Keep"),
+            PanelId::TaskMgr => k!("Watch"),
+            PanelId::ScreenTime => k!("Look back"),
+            PanelId::Clipboard => k!("Paste"),
+            PanelId::Notifications => k!("Catch up"),
+            PanelId::Controls => k!("Adjust"),
         }
     }
 
-    /// The name in the rail, where there is little room.
-    pub fn short_title(self) -> &'static str {
+    /// What is in the tab, for Settings.
+    pub fn about(self) -> &'static str {
         match self {
-            PanelId::TaskMgr => k!("Tasks"),
-            PanelId::Controls => k!("Controls"),
-            PanelId::Notifications => k!("Alerts"),
-            PanelId::ScreenTime => k!("Usage"),
-            PanelId::Shelf => k!("Shelf"),
-            other => other.title(),
+            PanelId::Music => k!("What is playing"),
+            PanelId::Ai => k!("AI assistants"),
+            PanelId::Calendar => k!("Calendar and reminders"),
+            PanelId::Todo => k!("Tasks with days"),
+            PanelId::Notes => k!("Notes"),
+            PanelId::Widgets => k!("Weather, drives and a timer"),
+            PanelId::Wallpapers => k!("Wallpapers"),
+            PanelId::Search => k!("Apps, settings, files, sums and commands"),
+            PanelId::Tools => k!("Screenshots, text from the screen, file converter"),
+            PanelId::Shelf => k!("Files to hand for later"),
+            PanelId::TaskMgr => k!("Apps, processor and memory"),
+            PanelId::ScreenTime => k!("Screen time. Off: nothing is counted, and it never leaves your PC."),
+            PanelId::Clipboard => k!("What you copied"),
+            PanelId::Notifications => k!("Notifications"),
+            PanelId::Controls => k!("Volume, brightness, Wi-Fi and more"),
         }
     }
 

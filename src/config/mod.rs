@@ -207,6 +207,8 @@ pub struct IslandCfg {
     pub clock_size: f32,
     /// Claude's 5-hour and weekly limits beside the clock (`usage.rs`).
     pub claude_usage: bool,
+    /// The lenses show memory in use and the battery.
+    pub gauges: bool,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -249,6 +251,7 @@ impl Default for IslandCfg {
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
             claude_usage: false,
+            gauges: false,
         }
     }
 }

@@ -34,11 +34,9 @@ Animation speed	מהירות הנפשה
 Anime	אנימה
 App	יישום
 Appearance	מראה
-Apps listed in the Task Manager tab	היישומים שמוצגים בכרטיסיית מנהל המשימות
 Apps not kept	יישומים שלא נשמרים
 Apps on each screen	יישומים בכל מסך
 Apps show up here once they play something.	יישומים יופיעו כאן כשהם ינגנו משהו.
-Apps, Windows settings and your files, by name	יישומים, הגדרות Windows והקבצים שלך, לפי שם
 Area	אזור
 Assistants	עוזרים
 Auto	אוטומטי
@@ -78,7 +76,6 @@ Clear all?	לנקות הכול?
 Clear sky	שמיים בהירים
 Clear unpinned?	לנקות את מה שלא הוצמד?
 Clear?	לנקות?
-Click one to show or hide it in the AI tab	לחץ על אחד כדי להציג או להסתיר אותו בכרטיסיית הבינה המלאכותית
 Click to add	לחץ כדי להוסיף
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
 Clipboard	לוח העתקה
@@ -107,7 +104,6 @@ Connected, secured	מחובר, מאובטח
 Convert	המר
 Convert files	המרת קבצים
 Converted	הומר
-Copied, and kept in the Tools tab	הועתק ונשמר בכרטיסיית הכלים
 Copy	העתק
 Copy screenshots	העתק צילומי מסך
 Copy text, links, pictures or files and they show up here	העתק טקסט, קישורים, תמונות או קבצים והם יופיעו כאן
@@ -144,19 +140,16 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	גרו
 Drives	כוננים
 Drizzle	טפטוף
 Drop files here	שחרר קבצים כאן
-Drop pictures, videos or documents here	שחרר כאן תמונות, סרטונים או מסמכים
 Duplicate	שכפל
 Dynamic Island and dock	אי דינמי ותחנת עגינה
 End	סיים
 End task	סיים משימה
 Energy saver	חיסכון באנרגיה
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter פותח  ·  Ctrl+Enter מציג את התיקייה  ·  Esc סוגר
 Environment variables	משתני סביבה
 Events from the calendars you use	אירועים מלוחות השנה שבהם אתה משתמש
 Every screen	כל המסכים
 Extend	הרחב
 Fetched from LRCLIB using only the song title and artist	מתקבלות מ-LRCLIB לפי שם השיר והאמן בלבד
-File shelf	מדף קבצים
 Files	קבצים
 Find an app	חפש יישום
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	מצא את "Calendar Subscription URL" (או את "Project calendar feed" של פרויקט).
@@ -171,13 +164,11 @@ Folder with 10,000 items or more	תיקייה עם 10,000 פריטים או יו
 Folder with {} items	תיקייה עם {} פריטים
 Follow mouse	עקוב אחר העכבר
 Fonts	גופנים
-For the weather in the Widgets tab	למזג האוויר בכרטיסיית הווידג'טים
 Force end	סיים בכוח
 Forest	יער
 Found 1 event in {} ✓	נמצא אירוע אחד ב-{} ✓
 Found {} events in {} ✓	נמצאו {} אירועים ב-{} ✓
 Frequent	תכופים
-From the section you switch "Daily" on for in the Wallpapers tab	מהקטגוריה שבה הפעלת "יומי" בכרטיסיית תמונות הרקע
 Full over maximised windows	מלא מעל חלונות מוגדלים
 Full width	רוחב מלא
 GPU	GPU
@@ -201,7 +192,6 @@ Hidden (password). Click to copy it again.	מוסתר (סיסמה). לחץ כד�
 Hidden on screen and encrypted for your Windows account	מוסתרים במסך ומוצפנים עבור חשבון Windows שלך
 Hide in fullscreen	הסתר במסך מלא
 Hide the dock	הסתר את תחנת העגינה
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	מסתיר את שורת המשימות של Windows. לחיצה ימנית על תחנת העגינה מציגה אותה.
 Hold it down and drag	החזק לחוץ וגרור
 Hover	ריחוף
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
@@ -229,7 +219,6 @@ Island in the music's colour	האי בצבע המוזיקה
 It couldn't be put in that folder: {}	לא ניתן היה להתקין בתיקייה זו: {}
 It couldn't be saved	לא ניתן היה לשמור
 It couldn't be started: {}	לא ניתן היה להפעיל: {}
-It is in the AI tab already.	הוא כבר נמצא בכרטיסיית הבינה המלאכותית.
 It is in {}	הוא נמצא ב-{}
 It stays on your PC. Off in Settings, Tabs.	הוא נשאר במחשב שלך. ניתן לכבות בהגדרות, כרטיסיות.
 Items to keep	פריטים לשמירה
@@ -240,7 +229,6 @@ Keep on the shelf	שמור על המדף
 Keep password copies	שמור העתקות של סיסמאות
 Keep room for the island	שמור מקום לאי
 Keep what you copy	שמור את מה שאתה מעתיק
-Kept in the Tools tab	נשמר בכרטיסיית הכלים
 Keyboard language	שפת המקלדת
 Language	שפה
 Language and region	שפה ואזור
@@ -356,16 +344,13 @@ Nothing playing	שום דבר לא מתנגן
 Nothing to do	אין מה לעשות
 Notification access is off	הגישה להודעות כבויה
 Notifications	הודעות
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	ההודעות לא הוגדרו: {}. אפשר לעשות זאת מאוחר יותר בכרטיסיית ההודעות.
 Notifications couldn't be set up: {}	לא ניתן היה להגדיר הודעות: {}
 Notifications in the island	הודעות באי
 Notifications need your permission	ההודעות זקוקות להרשאתך
-Notifications: not set up yet: see the Notifications tab	הודעות: עדיין לא הוגדרו: ראה את כרטיסיית ההודעות
 Notifications: set up	הודעות: הוגדרו
 Ocean	אוקיינוס
 Of the words in the island, the dock and Settings	של המילים באי, בתחנת העגינה ובהגדרות
 Off	כבוי
-Off: nothing is counted. It never leaves your PC.	כבוי: שום דבר לא נספר. המידע לעולם לא יוצא מהמחשב שלך.
 Off: the Windows key still opens Start	כבוי: מקש Windows ממשיך לפתוח את התחל
 Office couldn't be started	לא ניתן היה להפעיל את Office
 Office couldn't convert that file	Office לא הצליח להמיר את הקובץ
@@ -396,7 +381,6 @@ Open width	רוחב במצב פתוח
 Open {}	פתח את {}
 Opens or closes the island from any app	פותח או סוגר את האי מכל אפליקציה
 Opens Windows' search	פותח את החיפוש של Windows
-Opens the Search tab from any app	פותח את כרטיסיית החיפוש מכל יישום
 Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
 Over maximised windows	מעל חלונות מוגדלים
 PC screen only	מסך המחשב בלבד
@@ -438,7 +422,6 @@ Project	הקרנה
 Project page	דף הפרויקט
 Push the pointer against the edge to bring the dock back	דחוף את המצביע אל הקצה כדי להחזיר את תחנת העגינה
 Quick	מהיר
-Quick Controls	פקדים מהירים
 Quick settings	הגדרות מהירות
 Quick settings button	לחצן ההגדרות המהירות
 Quit	יציאה
@@ -462,7 +445,6 @@ Saved just now	נשמר כרגע
 Saved {} ago	נשמר לפני {}
 Say Yes when Windows asks	לחץ "כן" כש-Windows ישאל
 Screen	מסך
-Screen time	זמן מסך
 Screen {}	מסך {}
 Screens	מסכים
 Screenshot	צילום מסך
@@ -543,7 +525,6 @@ That kind of file can't be converted	לא ניתן להמיר קובץ מסוג 
 That link gives a web page, not a calendar: copy the secret (iCal) address.	הקישור מוביל לדף אינטרנט ולא ללוח שנה: העתק את הכתובת הסודית (iCal).
 That picture couldn't be written	לא ניתן היה לשמור את התמונה
 That time is over	הזמן הזה כבר עבר
-The AI tab is full: hide one to add another.	כרטיסיית הבינה המלאכותית מלאה: הסתר אחד כדי להוסיף אחר.
 The clipboard has no link or program path.	אין בלוח ההעתקה קישור או נתיב של תוכנה.
 The closed island stays a thin line; hover it to see the music	האי הסגור נשאר קו דק; רחף מעליו כדי לראות את המוזיקה
 The dock sits in the middle of this edge	תחנת העגינה ממוקמת באמצע הקצה הזה
@@ -581,9 +562,7 @@ To {}  ·  {}%	ל-{}  ·  {}%
 Today	היום
 Today {} to {}	היום {} עד {}
 Today's	של היום
-Todo	מטלות
 Tomorrow	מחר
-Tools	כלים
 Top	למעלה
 Touchpad	משטח מגע
 Town or city	יישוב או עיר
@@ -631,7 +610,6 @@ When nothing is playing	כששום דבר לא מתנגן
 When several apps have music, the island shows this one	כשכמה יישומים מנגנים מוזיקה, האי מציג את זה
 Where Browline goes	לאן Browline יותקן
 Where things are kept, and the version	איפה הדברים נשמרים, והגרסה
-Which assistants the AI tab shows	אילו עוזרים מוצגים בכרטיסיית הבינה המלאכותית
 Which monitor shows the island	באיזה צג האי מוצג
 Which tabs the open island has, and their keys	אילו כרטיסיות יש באי הפתוח, ומקשי הקיצור שלהן
 While something plays	בזמן שמשהו מתנגן
@@ -639,7 +617,6 @@ Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi כבוי
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi או כבל; לחיצה מציגה את המהירות
 Wider while music plays, with the title and artist beside the cover	רחב יותר בזמן נגינת מוזיקה, עם שם השיר והאמן ליד העטיפה
-Widgets	ווידג'טים
 Windows	Windows
 Windows Security	אבטחת Windows
 Windows Update	Windows Update
@@ -748,10 +725,6 @@ Claude usage on the closed island	שימוש ב-Claude על האי הסגור
 The 5-hour and weekly limits, from Claude Code's status line	המגבלות ל-5 שעות ולשבוע, משורת המצב של Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	לחשבון זה בלבד. לא מופעל עם Windows אלא אם בוחרים בכך בהגדרות.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	יש להניח את המצביע על האי בראש המסך כדי לפתוח אותו. כל השאר נמצא בהגדרות שלו, כמו הפעלה עם Windows.
-Controls	בקרות
-Alerts	התראות
-Usage	שימוש
-Shelf	מדף
 Floating leaves a gap above; hanging touches the top edge	צף משאיר רווח מלמעלה; תלוי נוגע בקצה העליון
 Browline's glasses, or the Windows logo	המשקפיים של Browline או הלוגו של Windows
 Licence	רישיון
@@ -784,3 +757,70 @@ Update ready	העדכון מוכן
 {}: open the island and click Update	{}: פתח את האי ולחץ על "עדכן"
 There is no update	אין עדכון
 The update is being fetched again	העדכון מורד שוב
+AI assistants	עוזרי AI
+Add the task “{}”	הוספת המשימה "{}"
+Adjust	כוונון
+Apps listed under Watch	אפליקציות שמופיעות במעקב
+Apps, processor and memory	אפליקציות, מעבד וזיכרון
+Apps, settings, files, sums and commands	אפליקציות, הגדרות, קבצים, חישובים ופקודות
+Ask	שאלה
+Ask is full: hide one to add another.	הלשונית שאלה מלאה: הסתירו אחד כדי להוסיף אחר.
+Ask {}	לשאול את {}
+Ask {}: {}	לשאול את {}: {}
+Calendar and reminders	לוח שנה ותזכורות
+Catch up	התעדכנות
+Click one to show or hide it under Ask	לחצו על אחד כדי להציג או להסתיר אותו בשאלה
+Copied, and kept under Make	הועתק ונשמר ביצירה
+Copy text	העתקת טקסט
+Decorate	קישוט
+Do	ביצוע
+Do it	לבצע
+Files to hand for later	קבצים בהישג יד לאחר כך
+Find	מציאה
+Find it, work it out or get it done	למצוא, לחשב או לבצע
+Focus	ריכוז
+Focus for {} min	ריכוז ל-{} דקות
+For the weather under Glance	עבור מזג האוויר במבט
+From the section you switch "Daily" on for under Decorate	מהמדור שבו מפעילים "יומי" בקישוט
+Glance	מבט
+It is under Ask already.	זה כבר בשאלה.
+Jot	רישום
+Keep	שמירה כאן
+Kept under Make	נשמר ביצירה
+Left: memory in use. Right: the battery. A focus session fills them instead.	שמאל: זיכרון בשימוש. ימין: הסוללה. זמן ריכוז ממלא אותן במקום זאת.
+Lenses as gauges	עדשות כמחוונים
+Listen	האזנה
+Lock the PC	נעילת המחשב
+Look back	מבט לאחור
+Look up: your focus session is over	הרימו מבט: זמן הריכוז הסתיים
+Make	יצירה
+New task	משימה חדשה
+New window	חלון חדש
+Note written	הפתק נכתב
+Nothing found	לא נמצא דבר
+Nothing is at that place	אין שום דבר במיקום הזה
+Notifications aren't set up: {}. You can do it later under Catch up.	ההתראות לא הוגדרו: {}. אפשר לעשות זאת אחר כך בהתעדכנות.
+Notifications: not set up yet: see Catch up	התראות: עדיין לא הוגדרו: ראו בהתעדכנות
+Opens Find from any app	פותח את מציאה מכל אפליקציה
+Paste	הדבקה
+Pictures, sound, videos, documents	תמונות, צליל, סרטונים, מסמכים
+Plan	תכנון
+Press Enter twice to look it up on Google	לחצו Enter פעמיים כדי לחפש ב-Google
+Screen time. Off: nothing is counted, and it never leaves your PC.	זמן מסך. כבוי: דבר לא נספר, ושום דבר לא יוצא מהמחשב.
+Screenshots, text from the screen, file converter	צילומי מסך, טקסט מהמסך, המרת קבצים
+Stop focus, {} min left	עצירת הריכוז, נותרו {} דק'
+Stop the focus session	סיום זמן הריכוז
+Take a screenshot of an area	צילום אזור במסך
+Take a screenshot of the whole screen	צילום המסך כולו
+Task added	המשימה נוספה
+Tasks with days	משימות עם ימים
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	הפעילו כדי לשנות את ההגדרות שמתחת. שורת המשימות של Windows מוסתרת בינתיים.
+Volume, brightness, Wi-Fi and more	עוצמת קול, בהירות, Wi-Fi ועוד
+Watch	מעקב
+Weather, drives and a timer	מזג אוויר, כוננים וטיימר
+What is playing	מה מתנגן
+What you copied	מה שהעתקתם
+Which assistants show under Ask	אילו עוזרים מופיעים בשאלה
+Work it out	לחשב
+Write the note “{}”	כתיבת הפתק "{}"
+{} min. Rest your eyes for a moment.	{} דקות. תנו לעיניים לנוח רגע.

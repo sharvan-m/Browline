@@ -3,12 +3,14 @@
 //! out, and only when it is picked.
 
 pub mod calc;
+pub mod command;
 pub mod index;
 pub mod pages;
 pub mod panel;
 pub mod recent;
 pub mod running;
 pub mod shell;
+pub mod units;
 
 use std::collections::HashMap;
 
@@ -36,6 +38,8 @@ pub enum Target {
     Answer(String),
     /// An open window of the app above it.
     Window(isize),
+    /// Something Browline does itself.
+    Do(command::Do),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -338,7 +342,8 @@ fn rank_in(apps: &[AppItem], files: &[String], query: &str, lang: Lang) -> Vec<F
     // Equals keep their order (files: the newest first).
     all.sort_by_key(|(s, _)| *s);
     let web = Found { name: trf("Search the web for “{}”", &[&query]), detail: String::new(), target: Target::Web(query.into()) };
-    let answer = calc::eval(query).map(|v| Found { name: format!("= {}", calc::shown(v)), detail: k!("Copy").into(), target: Target::Answer(calc::shown(v)) });
+    let sum = calc::eval(query).map(|v| (calc::shown(v), calc::shown(v)));
+    let answer = sum.or_else(|| units::convert(query)).map(|(shown, copied)| Found { name: format!("= {shown}"), detail: k!("Copy").into(), target: Target::Answer(copied) });
     answer.into_iter().chain(all.into_iter().map(|(_, f)| f).take(MOST)).chain([web]).collect()
 }
 

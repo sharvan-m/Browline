@@ -144,7 +144,7 @@ enum Found {
 
 fn found_part(cfg: &Config) -> Found {
     if !ai::has_room(&cfg.ai) {
-        return Found::Words(k!("The AI tab is full: hide one to add another."));
+        return Found::Words(k!("Ask is full: hide one to add another."));
     }
     match found(cfg) {
         None => Found::Words(k!("Looking for apps on this PC\u{2026}")),

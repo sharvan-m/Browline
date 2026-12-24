@@ -13,6 +13,7 @@ use crate::kept;
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
+use crate::search::command::Do;
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -96,6 +97,12 @@ impl TodoPanel {
     fn load(&mut self, file: PathBuf) {
         self.items = ordered(&kept::load::<Vec<Todo>>(&file));
         self.file = Some(file);
+    }
+
+    fn load_once(&mut self) {
+        if self.file.is_none() {
+            self.load(data_dir().join("todos.json"));
+        }
     }
 
     fn changed(&mut self) {
@@ -237,9 +244,7 @@ impl Panel for TodoPanel {
     }
 
     fn on_open(&mut self, _ctx: &mut Ctx) {
-        if self.file.is_none() {
-            self.load(data_dir().join("todos.json"));
-        }
+        self.load_once();
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
@@ -267,8 +272,10 @@ impl Panel for TodoPanel {
         true
     }
 
-    fn on_event(&mut self, _e: &AppEvent, _ctx: &mut Ctx) -> bool {
-        false
+    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+        let AppEvent::Do(Do::Task(text)) = e else { return false };
+        self.load_once();
+        self.add(text, remind::now())
     }
 
     fn on_char(&mut self, c: char, _ctx: &mut Ctx) -> bool {

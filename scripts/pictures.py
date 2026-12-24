@@ -105,7 +105,7 @@ def main():
         d = made[name].convert("RGB")
         save(d.resize((d.width * 3 // 4, d.height * 3 // 4), Image.LANCZOS), to)
 
-    for drawn, to in (("closed", "closed"), ("usage", "usage")):
+    for drawn, to in (("closed", "closed"), ("usage", "usage"), ("closed_focus", "focus")):
         strip = back.crop((190 * S, 60 * S, 910 * S, 110 * S))
         island(strip, made[drawn], cut=9)
         save(strip.resize((1008, 70), Image.LANCZOS), to)

@@ -22,7 +22,7 @@ PC.
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | Claude's 5-hour and weekly usage, if you set it up | to show it on the closed island | two percentages and their reset times; never your sign-in |
-| The last things you opened from Search | to offer them again | the last 10 |
+| The last things you opened from Find | to offer them again | the last 10 |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.
@@ -40,12 +40,13 @@ last five restores.
 
 | Service | When | What it gets |
 |---|---|---|
-| [Open-Meteo](https://open-meteo.com) | in the Widgets tab, once you typed a place | that place |
-| [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
+| [Open-Meteo](https://open-meteo.com) | in the Glance tab, once you typed a place | that place |
+| [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Decorate tab, and once a day with "Daily" on | the section you look at |
 | [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
 | [GitHub](https://github.com) | a few times a day, to look for a new version, with "Update by itself" on; and when you click "Check for updates" | a request for the newest release; nothing about you |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
+| ChatGPT, Claude, Perplexity or Grok | only when you pick "Ask …" in Find, in your browser | the question you typed |
 
 As with any website, these services see your internet address, and their own
 privacy rules apply. Nothing is sold or given to anyone else.

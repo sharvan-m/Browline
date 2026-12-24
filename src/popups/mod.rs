@@ -28,6 +28,8 @@ pub enum PopupKind {
     Error(String),
     /// The Widgets tab's timer ran out.
     Timer { minutes: u32 },
+    /// A focus session is over.
+    Focus { minutes: u32 },
     /// A reminder from the Calendar tab.
     Reminder { what: String, when: String },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
@@ -46,7 +48,7 @@ impl PopupKind {
     fn duration(&self, configured: u64) -> u64 {
         match self {
             PopupKind::Error(_) => ERROR_MS,
-            PopupKind::Timer { .. } => TIMER_MS,
+            PopupKind::Timer { .. } | PopupKind::Focus { .. } => TIMER_MS,
             PopupKind::Reminder { .. } => REMINDER_MS,
             PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
             _ => configured,
@@ -57,7 +59,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Focus { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
                 SizeClass::Popup
             },
         }
@@ -70,7 +72,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. })
+        matches!(self, PopupKind::Reminder { .. } | PopupKind::Focus { .. })
     }
 
     /// `other` takes its place; two reminders both show.
@@ -189,6 +191,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             ('\u{E701}', name.clone(), word.into(), None)
         }
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
+        PopupKind::Focus { minutes } => ('\u{E7B3}', tr("Look up: your focus session is over").into(), trf("{} min. Rest your eyes for a moment.", &[minutes]), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
         PopupKind::Notification { app, title, body, .. } => {
@@ -359,6 +362,8 @@ mod tests {
         let r = |what: &str| PopupKind::Reminder { what: what.into(), when: "Today, 18:00".into() };
         let mut q = PopupQueue::default();
         q.push(r("seen"), 0, 1000);
+        let focus = PopupKind::Focus { minutes: 25 };
+        assert!(focus.can_wait() && focus.duration(1000) == TIMER_MS);
         q.push(PopupKind::Timer { minutes: 5 }, 0, 1000);
         q.push(r("next"), 0, 1000);
         assert_eq!(q.clear(), [r("next")]);

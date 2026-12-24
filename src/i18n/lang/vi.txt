@@ -29,9 +29,7 @@ Animation speed	Tốc độ hoạt ảnh
 Anime	Anime
 App	Ứng dụng
 Appearance	Giao diện
-Apps listed in the Task Manager tab	Ứng dụng hiển thị trong tab Trình quản lý tác vụ
 Apps on each screen	Ứng dụng trên mỗi màn hình
-Apps, Windows settings and your files, by name	Ứng dụng, cài đặt Windows và tệp của bạn, theo tên
 Area	Vùng
 Auto	Tự động
 Auto-hide	Tự động ẩn
@@ -109,7 +107,6 @@ Connected, secured	Đã kết nối, có bảo mật
 Convert	Chuyển đổi
 Convert files	Chuyển đổi tệp
 Converted	Đã chuyển đổi
-Copied, and kept in the Tools tab	Đã sao chép và lưu trong tab Công cụ
 Copy	Sao chép
 Copy screenshots	Sao chép ảnh chụp màn hình
 Copy text, links, pictures or files and they show up here	Sao chép văn bản, liên kết, ảnh hoặc tệp và chúng sẽ hiện ở đây
@@ -142,18 +139,15 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Kéo c
 Drives	Ổ đĩa
 Drizzle	Mưa phùn
 Drop files here	Thả tệp vào đây
-Drop pictures, videos or documents here	Thả ảnh, video hoặc tài liệu vào đây
 Duplicate	Lặp lại
 Dynamic Island and dock	Dynamic Island và dock
 End	Kết thúc
 End task	Kết thúc tác vụ
 Energy saver	Trình tiết kiệm năng lượng
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter để mở  ·  Ctrl+Enter hiện thư mục  ·  Esc để đóng
 Events from the calendars you use	Sự kiện từ các lịch bạn dùng
 Every screen	Mọi màn hình
 Extend	Mở rộng
 Fetched from LRCLIB using only the song title and artist	Lấy từ LRCLIB chỉ bằng tên bài hát và nghệ sĩ
-File shelf	Ngăn tệp
 Files	Tệp
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Tìm “Calendar Subscription URL” (hoặc “Project calendar feed” của một dự án).
 Floating	Nổi
@@ -165,12 +159,10 @@ Folder with 10,000 items or more	Thư mục có từ 10.000 mục trở lên
 Folder with {} items	Thư mục có {} mục
 Follow mouse	Theo chuột
 Fonts	Phông chữ
-For the weather in the Widgets tab	Dùng để xem thời tiết trong tab Tiện ích
 Force end	Buộc kết thúc
 Forest	Rừng
 Found 1 event in {} ✓	Tìm thấy 1 sự kiện trong {} ✓
 Found {} events in {} ✓	Tìm thấy {} sự kiện trong {} ✓
-From the section you switch "Daily" on for in the Wallpapers tab	Từ mục bạn bật “Hằng ngày” trong tab Hình nền
 GPU	GPU
 Game Mode	Chế độ trò chơi
 Games and videos get the whole screen	Trò chơi và video chiếm toàn màn hình
@@ -190,7 +182,6 @@ Hidden (password). Click to copy it again.	Đã ẩn (mật khẩu). Nhấp đ�
 Hidden on screen and encrypted for your Windows account	Được ẩn trên màn hình và mã hóa cho tài khoản Windows của bạn
 Hide in fullscreen	Ẩn khi toàn màn hình
 Hide the dock	Ẩn dock
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Ẩn thanh tác vụ của Windows khi bật. Nhấp chuột phải vào dock để chọn Hiện thanh tác vụ Windows.
 Hold it down and drag	Giữ và kéo
 How fast the dock moves	Tốc độ di chuyển của dock
 How large the app icons are	Kích thước biểu tượng ứng dụng
@@ -225,7 +216,6 @@ Its settings are kept for the next time.	Cài đặt của nó được giữ l�
 Keep on the shelf	Giữ trên ngăn tệp
 Keep password copies	Lưu các bản sao mật khẩu
 Keep what you copy	Lưu những gì bạn sao chép
-Kept in the Tools tab	Được lưu trong tab Công cụ
 Language	Ngôn ngữ
 Language and region	Ngôn ngữ & vùng
 Last: {}	Gần nhất: {}
@@ -325,16 +315,13 @@ Nothing on this day	Không có gì trong ngày này
 Nothing playing	Không có gì đang phát
 Notification access is off	Quyền truy cập thông báo đang tắt
 Notifications	Thông báo
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	Thông báo chưa được thiết lập: {}. Bạn có thể làm sau trong tab Thông báo.
 Notifications couldn't be set up: {}	Không thể thiết lập thông báo: {}
 Notifications in the island	Thông báo trong island
 Notifications need your permission	Thông báo cần được bạn cho phép
-Notifications: not set up yet: see the Notifications tab	Thông báo: chưa thiết lập: xem tab Thông báo
 Notifications: set up	Thông báo: đã thiết lập
 Ocean	Đại dương
 Of the words in the island, the dock and Settings	Ngôn ngữ của island, dock và Cài đặt
 Off	Tắt
-Off: nothing is counted. It never leaves your PC.	Khi tắt, thời gian sử dụng không được ghi lại. Dữ liệu chỉ lưu trên máy.
 Office couldn't be started	Không thể khởi động Office
 Office couldn't convert that file	Office không thể chuyển đổi tệp đó
 Office took too long	Office mất quá nhiều thời gian
@@ -360,7 +347,6 @@ Open height	Chiều cao khi mở
 Open network	Mạng mở
 Open width	Chiều rộng khi mở
 Open {}	Mở {}
-Opens the Search tab from any app	Mở tab Tìm kiếm từ mọi ứng dụng
 Over maximised windows	Trên cửa sổ phóng to
 PC screen only	Chỉ màn hình PC
 Paired	Đã ghép nối
@@ -395,7 +381,6 @@ Project	Chiếu
 Project page	Trang dự án
 Push the pointer against the edge to bring the dock back	Đẩy con trỏ vào cạnh màn hình để hiện lại dock
 Quick	Nhanh
-Quick Controls	Điều khiển nhanh
 Quit	Thoát
 RAM	RAM
 Rain	Mưa
@@ -416,7 +401,6 @@ Saved just now	Vừa lưu xong
 Saved {} ago	Đã lưu {} trước
 Say Yes when Windows asks	Chọn Có khi Windows hỏi
 Screen	Màn hình
-Screen time	Thời gian sử dụng
 Screens	Màn hình
 Screenshot	Ảnh chụp màn hình
 Screenshot key	Phím chụp màn hình
@@ -528,7 +512,6 @@ Today	Hôm nay
 Today {} to {}	Hôm nay {} đến {}
 Today's	Của hôm nay
 Tomorrow	Ngày mai
-Tools	Công cụ
 Top	Trên
 Touchpad	Bàn di chuột
 Town or city	Thị trấn hoặc thành phố
@@ -574,7 +557,6 @@ Which tabs the open island has, and their keys	Các tab của island khi mở v�
 While something plays	Khi đang phát nhạc
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi đang tắt
-Widgets	Tiện ích
 Windows	Windows
 Windows Security	Bảo mật Windows
 Windows Update	Windows Update
@@ -687,29 +669,24 @@ Add your own	Thêm của bạn
 Apps show up here once they play something.	Ứng dụng sẽ hiện ở đây khi phát gì đó.
 Assistants	Trợ lý
 Automatic	Tự động
-Click one to show or hide it in the AI tab	Nhấp vào một mục để hiện hoặc ẩn trong thẻ AI
 Click to add	Nhấp để thêm
-It is in the AI tab already.	Đã có trong thẻ AI.
 Looking for apps on this PC…	Đang tìm ứng dụng trên máy này…
 No AI apps found on this PC.	Không tìm thấy ứng dụng AI nào trên máy này.
 Nothing to do	Không có việc gì
 Or copy a website's link or a program's path, then press Paste link.	Hoặc sao chép liên kết trang web hay đường dẫn chương trình, rồi nhấn Dán liên kết.
 Other screen	Màn hình khác
 Player to follow	Trình phát ưu tiên
-The AI tab is full: hide one to add another.	Thẻ AI đã đầy: ẩn bớt một mục để thêm mục khác.
 The clipboard has no link or program path.	Bộ nhớ tạm không có liên kết hay đường dẫn chương trình.
 The one playing	Ứng dụng đang phát nhạc
 Website	Trang web
 Weekday	Thứ
 When several apps have music, the island shows this one	Khi nhiều ứng dụng cùng phát nhạc, island sẽ hiển thị thông tin từ ứng dụng này
-Which assistants the AI tab shows	Thẻ AI hiện những trợ lý nào
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Turn off an app's banners in Windows to see it only here	Tắt biểu ngữ của một ứng dụng trong Windows để chỉ thấy nó ở đây
 Search on the dock	Tìm kiếm trên thanh dock
 Opens Windows' search	Mở tìm kiếm của Windows
 Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
-Todo	Việc cần làm
 {} done	Đã xong {}
 Clock while music plays	Đồng hồ khi đang phát nhạc
 On the closed island, between the cover and the bars	Trên đảo khi đóng, giữa ảnh bìa và các thanh nhạc
@@ -747,10 +724,6 @@ Claude usage on the closed island	Mức dùng Claude trên đảo đóng
 The 5-hour and weekly limits, from Claude Code's status line	Giới hạn 5 giờ và hằng tuần, từ dòng trạng thái của Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Chỉ cho tài khoản này. Không chạy cùng Windows trừ khi bạn chọn trong Cài đặt.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Đặt con trỏ lên đảo ở đầu màn hình để mở. Mọi thứ khác nằm trong Cài đặt, như chạy cùng Windows.
-Controls	Điều khiển
-Alerts	Thông báo
-Usage	Sử dụng
-Shelf	Kệ
 Floating leaves a gap above; hanging touches the top edge	Nổi để lại khoảng trống phía trên; treo chạm cạnh trên
 Browline's glasses, or the Windows logo	Cặp kính của Browline hoặc logo Windows
 Licence	Giấy phép
@@ -783,3 +756,70 @@ Update ready	Bản cập nhật đã sẵn sàng
 {}: open the island and click Update	{}: mở island và nhấp Cập nhật
 There is no update	Không có bản cập nhật
 The update is being fetched again	Bản cập nhật đang được tải lại
+AI assistants	Trợ lý AI
+Add the task “{}”	Thêm việc “{}”
+Adjust	Điều chỉnh
+Apps listed under Watch	Ứng dụng hiện trong Theo dõi
+Apps, processor and memory	Ứng dụng, bộ xử lý và bộ nhớ
+Apps, settings, files, sums and commands	Ứng dụng, cài đặt, tệp, phép tính và lệnh
+Ask	Hỏi
+Ask is full: hide one to add another.	Mục Hỏi đã đầy: ẩn một trợ lý để thêm trợ lý khác.
+Ask {}	Hỏi {}
+Ask {}: {}	Hỏi {}: {}
+Calendar and reminders	Lịch và lời nhắc
+Catch up	Xem lại tin
+Click one to show or hide it under Ask	Bấm để hiện hoặc ẩn trong mục Hỏi
+Copied, and kept under Make	Đã sao chép và lưu trong mục Tạo
+Copy text	Chép chữ
+Decorate	Trang trí
+Do	Làm
+Do it	Thực hiện
+Files to hand for later	Tệp để sẵn dùng sau
+Find	Tìm
+Find it, work it out or get it done	Tìm, tính hoặc làm ngay
+Focus	Tập trung
+Focus for {} min	Tập trung {} phút
+For the weather under Glance	Cho thời tiết trong mục Xem nhanh
+From the section you switch "Daily" on for under Decorate	Từ mục bạn bật “Hằng ngày” trong Trang trí
+Glance	Xem nhanh
+It is under Ask already.	Đã có trong mục Hỏi.
+Jot	Ghi
+Keep	Giữ
+Kept under Make	Đã lưu trong mục Tạo
+Left: memory in use. Right: the battery. A focus session fills them instead.	Trái: bộ nhớ đang dùng. Phải: pin. Khi tập trung, hai tròng hiện tiến độ thay vào đó.
+Lenses as gauges	Tròng kính làm đồng hồ đo
+Listen	Nghe
+Lock the PC	Khóa máy
+Look back	Nhìn lại
+Look up: your focus session is over	Ngẩng lên nào: phiên tập trung đã xong
+Make	Tạo
+New task	Việc mới
+New window	Cửa sổ mới
+Note written	Đã viết ghi chú
+Nothing found	Không tìm thấy gì
+Nothing is at that place	Không có gì ở vị trí đó
+Notifications aren't set up: {}. You can do it later under Catch up.	Chưa thiết lập thông báo: {}. Bạn có thể làm sau trong mục Xem lại tin.
+Notifications: not set up yet: see Catch up	Thông báo: chưa thiết lập: xem mục Xem lại tin
+Opens Find from any app	Mở mục Tìm từ bất kỳ ứng dụng nào
+Paste	Dán
+Pictures, sound, videos, documents	Ảnh, âm thanh, video, tài liệu
+Plan	Lên lịch
+Press Enter twice to look it up on Google	Nhấn Enter hai lần để tìm trên Google
+Screen time. Off: nothing is counted, and it never leaves your PC.	Thời gian dùng máy. Tắt: không đếm gì, và không rời khỏi máy bạn.
+Screenshots, text from the screen, file converter	Ảnh chụp, chữ trên màn hình, đổi định dạng tệp
+Stop focus, {} min left	Dừng, còn {} phút
+Stop the focus session	Dừng phiên tập trung
+Take a screenshot of an area	Chụp một vùng màn hình
+Take a screenshot of the whole screen	Chụp cả màn hình
+Task added	Đã thêm việc
+Tasks with days	Việc kèm ngày
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	Bật lên để đổi các cài đặt bên dưới. Thanh tác vụ của Windows sẽ ẩn trong lúc đó.
+Volume, brightness, Wi-Fi and more	Âm lượng, độ sáng, Wi-Fi và hơn nữa
+Watch	Theo dõi
+Weather, drives and a timer	Thời tiết, ổ đĩa và hẹn giờ
+What is playing	Đang phát
+What you copied	Những gì bạn đã sao chép
+Which assistants show under Ask	Trợ lý nào hiện trong mục Hỏi
+Work it out	Tính
+Write the note “{}”	Viết ghi chú “{}”
+{} min. Rest your eyes for a moment.	{} phút. Hãy cho mắt nghỉ một chút.

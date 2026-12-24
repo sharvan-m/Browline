@@ -88,7 +88,7 @@ impl Page {
 
 fn installed_page(done: std::result::Result<Option<Outcome>, String>) -> Page {
     let how = tr("Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.");
-    let later = |why: &str| format!("{how}\n\n{}", trf("Notifications aren't set up: {}. You can do it later in the Notifications tab.", &[&why]));
+    let later = |why: &str| format!("{how}\n\n{}", trf("Notifications aren't set up: {}. You can do it later under Catch up.", &[&why]));
     let running = || tr("Browline is running").to_string();
     match done {
         Ok(None | Some(Outcome::Done)) => Page::Done(running(), how.into()),

@@ -29,9 +29,7 @@ Animation speed	애니메이션 속도
 Anime	애니
 App	앱
 Appearance	외관
-Apps listed in the Task Manager tab	작업 관리자 탭에 표시되는 앱
 Apps on each screen	화면별 앱
-Apps, Windows settings and your files, by name	앱, Windows 설정, 파일을 이름으로 검색
 Area	영역
 Auto	자동
 Auto-hide	자동 숨기기
@@ -108,7 +106,6 @@ Connected, secured	연결됨, 보안
 Convert	변환
 Convert files	파일 변환
 Converted	변환됨
-Copied, and kept in the Tools tab	복사됨, 도구 탭에 보관됨
 Copy	복사
 Copy screenshots	스크린샷 복사
 Copy text, links, pictures or files and they show up here	텍스트, 링크, 사진, 파일을 복사하면 여기에 표시됩니다
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	영역
 Drives	드라이브
 Drizzle	이슬비
 Drop files here	여기에 파일 놓기
-Drop pictures, videos or documents here	사진, 동영상, 문서를 여기에 놓으세요
 Duplicate	복제
 Dynamic Island and dock	다이내믹 아일랜드와 독
 End	끝내기
 Energy saver	에너지 절약
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: 열기  ·  Ctrl+Enter: 폴더 표시  ·  Esc: 닫기
 Events from the calendars you use	사용하는 캘린더의 일정
 Every screen	모든 화면
 Extend	확장
 Fetched from LRCLIB using only the song title and artist	곡 제목과 아티스트만 사용해 LRCLIB에서 가져옵니다
-File shelf	파일 선반
 Files	파일
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL”(또는 프로젝트의 “Project calendar feed”)을 찾으세요.
 Floating	띄우기
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	항목 10,000개 이상이 있는 폴더
 Folder with {} items	항목 {}개가 있는 폴더
 Follow mouse	마우스 따라가기
 Fonts	글꼴
-For the weather in the Widgets tab	위젯 탭의 날씨에 사용
 Force end	강제 종료
 Forest	숲
 Found 1 event in {} ✓	{}에서 일정 1개를 찾음 ✓
 Found {} events in {} ✓	{1}에서 일정 {0}개를 찾음 ✓
-From the section you switch "Daily" on for in the Wallpapers tab	배경 화면 탭에서 "매일"을 켠 섹션에서 가져옵니다
 GPU	GPU
 Game Mode	게임 모드
 Games and videos get the whole screen	게임과 동영상이 화면 전체를 사용합니다
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	숨김(암호). 클릭하면 다시 �
 Hidden on screen and encrypted for your Windows account	화면에서 숨기고 Windows 계정용으로 암호화합니다
 Hide in fullscreen	전체 화면에서 숨기기
 Hide the dock	독 숨기기
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	켜져 있는 동안 Windows 작업 표시줄을 숨깁니다. 독을 마우스 오른쪽 단추로 클릭해 Windows 작업 표시줄 표시를 선택하세요.
 Hold it down and drag	누른 채로 끌어 놓으세요
 How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	설정은 다음에 사용할 수 있�
 Keep on the shelf	선반에 보관
 Keep password copies	복사한 암호 보관
 Keep what you copy	복사한 항목 보관
-Kept in the Tools tab	도구 탭에 보관됨
 Language	언어
 Language and region	언어 및 지역
 Last: {}	마지막: {}
@@ -322,16 +312,13 @@ Nothing on this day	이날 일정 없음
 Nothing playing	재생 중인 항목 없음
 Notification access is off	알림 액세스가 꺼져 있음
 Notifications	알림
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	알림이 설정되지 않았습니다: {}. 나중에 알림 탭에서 설정할 수 있습니다.
 Notifications couldn't be set up: {}	알림을 설정할 수 없습니다: {}
 Notifications in the island	아일랜드 알림
 Notifications need your permission	알림을 표시하려면 권한이 필요합니다
-Notifications: not set up yet: see the Notifications tab	알림: 아직 설정되지 않음: 알림 탭을 확인하세요
 Notifications: set up	알림: 설정됨
 Ocean	바다
 Of the words in the island, the dock and Settings	아일랜드, 독, 설정에 표시되는 언어
 Off	끔
-Off: nothing is counted. It never leaves your PC.	탭을 끄면 화면 사용 시간을 기록하지 않습니다. 데이터는 이 PC에만 저장됩니다.
 Office couldn't be started	Office를 시작할 수 없습니다
 Office couldn't convert that file	Office에서 이 파일을 변환할 수 없습니다
 Office took too long	Office가 너무 오래 걸렸습니다
@@ -357,7 +344,6 @@ Open height	열림 상태 높이
 Open width	열림 상태 너비
 Open {}	{} 열기
 Opens Windows' search	Windows 검색을 엽니다
-Opens the Search tab from any app	어느 앱에서나 검색 탭을 엽니다
 Over maximised windows	최대화된 창 위에서
 PC screen only	PC 화면만
 Paired	페어링됨
@@ -392,7 +378,6 @@ Project	프로젝트
 Project page	프로젝트 페이지
 Push the pointer against the edge to bring the dock back	포인터를 가장자리로 밀면 독이 다시 나타납니다
 Quick	빠름
-Quick Controls	빠른 컨트롤
 Quit	종료
 RAM	RAM
 Rain	비
@@ -413,7 +398,6 @@ Saved just now	방금 저장됨
 Saved {} ago	{} 전에 저장됨
 Say Yes when Windows asks	Windows에서 물으면 예를 선택하세요
 Screen	화면
-Screen time	화면 사용 시간
 Screens	화면
 Screenshot	스크린샷
 Screenshot key	스크린샷 키
@@ -521,7 +505,6 @@ Today	오늘
 Today {} to {}	오늘 {}~{}
 Today's	오늘
 Tomorrow	내일
-Tools	도구
 Top	위쪽
 Touchpad	터치패드
 Town or city	도시 또는 지역
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	열린 아일랜드의 탭과 단
 While something plays	재생 중일 때
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi가 꺼져 있음
-Widgets	위젯
 Windows	Windows
 Windows Security	Windows 보안
 Windows Update	Windows 업데이트
@@ -689,27 +671,22 @@ Add your own	직접 추가
 Apps show up here once they play something.	무언가를 재생하면 앱이 여기에 나타납니다.
 Assistants	어시스턴트
 Automatic	자동
-Click one to show or hide it in the AI tab	어시스턴트를 클릭하면 AI 탭에서 표시하거나 숨길 수 있습니다
 Click to add	클릭하여 추가
-It is in the AI tab already.	이미 AI 탭에 있는 어시스턴트입니다.
 Looking for apps on this PC…	이 PC에서 앱을 찾는 중…
 No AI apps found on this PC.	이 PC에서 AI 앱을 찾지 못했습니다.
 Nothing to do	할 일이 없습니다
 Or copy a website's link or a program's path, then press Paste link.	또는 웹사이트 링크나 프로그램 경로를 복사한 다음 링크 붙여넣기를 누르세요.
 Other screen	다른 화면
 Player to follow	우선 표시할 플레이어
-The AI tab is full: hide one to add another.	AI 탭이 가득 찼습니다. 새로 추가하려면 다른 어시스턴트를 숨기세요.
 The clipboard has no link or program path.	클립보드에 링크나 프로그램 경로가 없습니다.
 The one playing	재생 중인 앱
 Website	웹사이트
 Weekday	요일
 When several apps have music, the island shows this one	여러 앱에서 음악을 재생할 때 아일랜드에 표시할 플레이어를 선택합니다
-Which assistants the AI tab shows	AI 탭에 표시할 어시스턴트
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
 Turn off an app's banners in Windows to see it only here	아일랜드에서만 알림을 보려면 Windows에서 해당 앱의 알림 배너를 끄세요
 Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
-Todo	할 일
 {} done	완료 {}개
 Clock while music plays	음악 재생 중에도 시계 표시
 On the closed island, between the cover and the bars	닫힌 아일랜드에서 커버와 막대 사이에 표시
@@ -747,10 +724,6 @@ Claude usage on the closed island	닫힌 아일랜드에 Claude 사용량
 The 5-hour and weekly limits, from Claude Code's status line	Claude Code 상태 줄에서 가져온 5시간 및 주간 한도
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	이 계정에서만 사용됩니다. 설정에서 선택하지 않으면 Windows와 함께 시작되지 않습니다.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작 등 나머지는 모두 설정에 있습니다.
-Controls	제어
-Alerts	알림
-Usage	사용
-Shelf	선반
 Floating leaves a gap above; hanging touches the top edge	떠 있으면 위에 틈이 생기고, 매달리면 위쪽 가장자리에 닿습니다
 Browline's glasses, or the Windows logo	Browline 안경 또는 Windows 로고
 Licence	라이선스
@@ -783,3 +756,70 @@ Update ready	업데이트 준비됨
 {}: open the island and click Update	{}: 아일랜드를 열고 업데이트를 클릭하세요
 There is no update	업데이트가 없습니다
 The update is being fetched again	업데이트를 다시 받는 중입니다
+AI assistants	AI 도우미
+Add the task “{}”	할 일 “{}” 추가
+Adjust	조절
+Apps listed under Watch	‘지켜보기’에 표시되는 앱
+Apps, processor and memory	앱, 프로세서, 메모리
+Apps, settings, files, sums and commands	앱, 설정, 파일, 계산, 명령
+Ask	묻기
+Ask is full: hide one to add another.	‘묻기’가 가득 찼습니다. 추가하려면 하나를 숨기세요.
+Ask {}	{}에게 묻기
+Ask {}: {}	{}에게 묻기: {}
+Calendar and reminders	캘린더와 미리 알림
+Catch up	놓친 소식
+Click one to show or hide it under Ask	클릭하여 ‘묻기’에 표시하거나 숨깁니다
+Copied, and kept under Make	복사했으며 ‘만들기’에 보관했습니다
+Copy text	텍스트 복사
+Decorate	꾸미기
+Do	할 일 하기
+Do it	실행
+Files to hand for later	나중을 위해 가까이 둔 파일
+Find	찾기
+Find it, work it out or get it done	찾고, 계산하고, 처리하세요
+Focus	집중
+Focus for {} min	{}분 동안 집중
+For the weather under Glance	‘한눈에’의 날씨용
+From the section you switch "Daily" on for under Decorate	‘꾸미기’에서 ‘매일’을 켠 분류에서
+Glance	한눈에
+It is under Ask already.	이미 ‘묻기’에 있습니다.
+Jot	적기
+Keep	보관
+Kept under Make	‘만들기’에 보관했습니다
+Left: memory in use. Right: the battery. A focus session fills them instead.	왼쪽: 사용 중인 메모리. 오른쪽: 배터리. 집중 시간에는 그 진행이 대신 채워집니다.
+Lenses as gauges	렌즈를 게이지로
+Listen	듣기
+Lock the PC	PC 잠그기
+Look back	돌아보기
+Look up: your focus session is over	고개를 드세요. 집중 시간이 끝났습니다
+Make	만들기
+New task	새 할 일
+New window	새 창
+Note written	메모를 적었습니다
+Nothing found	찾은 항목 없음
+Nothing is at that place	그 위치에 아무것도 없습니다
+Notifications aren't set up: {}. You can do it later under Catch up.	알림이 설정되지 않았습니다: {}. 나중에 ‘놓친 소식’에서 할 수 있습니다.
+Notifications: not set up yet: see Catch up	알림: 아직 설정되지 않음. ‘놓친 소식’을 보세요
+Opens Find from any app	어느 앱에서나 ‘찾기’를 엽니다
+Paste	붙여넣기
+Pictures, sound, videos, documents	사진, 소리, 동영상, 문서
+Plan	계획
+Press Enter twice to look it up on Google	Enter를 두 번 누르면 Google에서 찾습니다
+Screen time. Off: nothing is counted, and it never leaves your PC.	화면 시간. 끄면 아무것도 세지 않으며 PC 밖으로 나가지 않습니다.
+Screenshots, text from the screen, file converter	스크린샷, 화면의 텍스트, 파일 변환
+Stop focus, {} min left	집중 중지, {}분 남음
+Stop the focus session	집중 시간 중지
+Take a screenshot of an area	영역 스크린샷 찍기
+Take a screenshot of the whole screen	전체 화면 스크린샷 찍기
+Task added	할 일을 추가했습니다
+Tasks with days	날짜가 있는 할 일
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	켜면 아래 설정을 바꿀 수 있습니다. 그동안 Windows 작업 표시줄은 숨겨집니다.
+Volume, brightness, Wi-Fi and more	음량, 밝기, Wi-Fi 등
+Watch	지켜보기
+Weather, drives and a timer	날씨, 드라이브, 타이머
+What is playing	재생 중인 항목
+What you copied	복사한 항목
+Which assistants show under Ask	‘묻기’에 표시할 도우미
+Work it out	계산하기
+Write the note “{}”	메모 “{}” 적기
+{} min. Rest your eyes for a moment.	{}분. 잠시 눈을 쉬게 하세요.

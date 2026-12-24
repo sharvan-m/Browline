@@ -74,6 +74,10 @@ pub enum AppEvent {
     Places { asked: String, names: Vec<String> },
     /// The wait for this run of the timer is over.
     TimerEnded(u64),
+    /// The same for a focus session.
+    FocusEnded(u64),
+    /// Something typed into Find that Browline does itself.
+    Do(crate::search::command::Do),
     /// A reminder's time has come.
     ReminderDue,
     /// The followed calendars were fetched again.

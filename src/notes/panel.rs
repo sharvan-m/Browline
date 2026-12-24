@@ -13,6 +13,7 @@ use crate::kept;
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
+use crate::search::command::Do;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::ui::textbox::TextBox;
@@ -71,6 +72,25 @@ impl NotesPanel {
         self.notes = tidied(&kept::load::<Vec<Note>>(&file));
         self.file = Some(file);
         self.open_note(0);
+    }
+
+    fn load_once(&mut self) {
+        if self.file.is_none() {
+            self.load(data_dir().join("notes.json"));
+        }
+    }
+
+    /// A note written elsewhere; false when no more fit.
+    fn add(&mut self, text: &str) -> bool {
+        self.written();
+        self.new_note();
+        if !self.text.text().is_empty() {
+            return false;
+        }
+        self.text.set(text);
+        self.written();
+        self.save(true);
+        true
     }
 
     /// There always is an open one: a blank one when there are none.
@@ -185,9 +205,7 @@ impl Panel for NotesPanel {
     }
 
     fn on_open(&mut self, _ctx: &mut Ctx) {
-        if self.file.is_none() {
-            self.load(data_dir().join("notes.json"));
-        }
+        self.load_once();
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
@@ -223,8 +241,10 @@ impl Panel for NotesPanel {
         true
     }
 
-    fn on_event(&mut self, _e: &AppEvent, _ctx: &mut Ctx) -> bool {
-        false
+    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+        let AppEvent::Do(Do::Note(text)) = e else { return false };
+        self.load_once();
+        self.add(text)
     }
 
     /// Only until what was written is kept, or the question is gone.

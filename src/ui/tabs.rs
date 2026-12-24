@@ -135,7 +135,7 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         if named {
             p.icon(id.glyph(), RectF { x: r.x + 6.0, w: 20.0, ..r }, 14.0, icon);
             let st = TextStyle { size: 12.5, weight: if on { 700 } else { 400 }, color: word, ..TextStyle::default() };
-            p.text(tr(id.short_title()), RectF { x: r.x + 33.0, w: r.w - 36.0, ..r }, &st);
+            p.text(tr(id.title()), RectF { x: r.x + 33.0, w: r.w - 36.0, ..r }, &st);
         } else {
             p.icon(id.glyph(), r, 15.0, if on { INK } else { theme.text });
         }
@@ -145,10 +145,16 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     if !update {
         let f = foot(full, n);
         if named {
-            p.glasses(f.x + 7.0, f.y + 6.0, 30.0, theme.accent, theme.subtext);
+            let [left, right] = crate::focus::lenses().unwrap_or_default();
+            let fill = Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xB0);
+            p.glasses_filled(RectF { x: f.x + 7.0, y: f.y + 6.0, w: 30.0, h: 12.0 }, theme.accent, theme.subtext, [(left, fill), (right, fill)]);
+            if let Some(m) = crate::focus::minutes_left() {
+                let st = TextStyle { size: 11.5, weight: 600, color: theme.accent, ..TextStyle::default() };
+                p.text(&format!("{m} {}", tr("min")), RectF { x: f.x + 45.0, w: f.w - 45.0, ..f }, &st);
+            }
         } else {
             let st = TextStyle { size: 11.0, weight: 600, color: theme.accent, align: Align::Center, ..TextStyle::default() };
-            p.text(tr(active.short_title()), f, &st);
+            p.text(tr(active.title()), f, &st);
         }
     }
     let x = full.x + rail + 1.0 + PANEL_INSET;

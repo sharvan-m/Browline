@@ -29,9 +29,7 @@ Animation speed	Animationstempo
 Anime	Anime
 App	App
 Appearance	Darstellung
-Apps listed in the Task Manager tab	Apps im Tab „Task-Manager“
 Apps on each screen	Apps auf jedem Bildschirm
-Apps, Windows settings and your files, by name	Apps, Windows-Einstellungen und Ihre Dateien nach Namen
 Area	Bereich
 Auto	Auto
 Auto-hide	Automatisch ausblenden
@@ -108,7 +106,6 @@ Connected, secured	Verbunden, gesichert
 Convert	Konvertieren
 Convert files	Dateien konvertieren
 Converted	Konvertiert
-Copied, and kept in the Tools tab	Kopiert und im Tab „Tools“ gespeichert
 Copy	Kopieren
 Copy screenshots	Screenshots kopieren
 Copy text, links, pictures or files and they show up here	Kopieren Sie Text, Links, Bilder oder Dateien – sie erscheinen hier
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Bereic
 Drives	Laufwerke
 Drizzle	Nieselregen
 Drop files here	Dateien hier ablegen
-Drop pictures, videos or documents here	Bilder, Videos oder Dokumente hier ablegen
 Duplicate	Duplizieren
 Dynamic Island and dock	Dynamic Island und Dock
 End	Beenden
 Energy saver	Energiesparmodus
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Eingabe öffnet  ·  Strg+Eingabe zeigt den Ordner  ·  Esc schließt
 Events from the calendars you use	Termine aus Ihren Kalendern
 Every screen	Alle Bildschirme
 Extend	Erweitern
 Fetched from LRCLIB using only the song title and artist	Von LRCLIB, nur anhand von Titel und Interpret
-File shelf	Dateiablage
 Files	Dateien
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Suchen Sie „Calendar Subscription URL“ (oder bei einem Projekt „Project calendar feed“).
 Floating	Schwebend
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	Ordner mit 10.000 oder mehr Elementen
 Folder with {} items	Ordner mit {} Elementen
 Follow mouse	Maus folgen
 Fonts	Schriftarten
-For the weather in the Widgets tab	Für das Wetter im Tab „Widgets“
 Force end	Beenden erzwingen
 Forest	Wald
 Found 1 event in {} ✓	1 Termin in {} gefunden ✓
 Found {} events in {} ✓	{} Termine in {} gefunden ✓
-From the section you switch "Daily" on for in the Wallpapers tab	Aus dem Bereich, für den Sie im Tab „Hintergründe“ „Täglich“ aktivieren
 GPU	GPU
 Game Mode	Spielmodus
 Games and videos get the whole screen	Spiele und Videos nutzen den ganzen Bildschirm
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	Ausgeblendet (Kennwort). Zum erneuten
 Hidden on screen and encrypted for your Windows account	Ausgeblendet und für Ihr Windows-Konto verschlüsselt
 Hide in fullscreen	Im Vollbild ausblenden
 Hide the dock	Dock ausblenden
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Blendet die Windows-Taskleiste aus, solange aktiv. Rechtsklick auf das Dock für „Windows-Taskleiste anzeigen“.
 Hold it down and drag	Gedrückt halten und ziehen
 How fast the dock moves	Wie schnell sich das Dock bewegt
 How large the app icons are	Größe der App-Symbole
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	Die Einstellungen bleiben für das näc
 Keep on the shelf	In der Ablage behalten
 Keep password copies	Kopierte Kennwörter behalten
 Keep what you copy	Kopiertes behalten
-Kept in the Tools tab	Im Tab „Tools“ gespeichert
 Language	Sprache
 Language and region	Sprache und Region
 Last: {}	Zuletzt: {}
@@ -322,16 +312,13 @@ Nothing on this day	Nichts an diesem Tag
 Nothing playing	Keine Wiedergabe
 Notification access is off	Benachrichtigungszugriff ist aus
 Notifications	Benachrichtigungen
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	Benachrichtigungen sind nicht eingerichtet: {}. Das geht später im Tab „Benachrichtigungen“.
 Notifications couldn't be set up: {}	Benachrichtigungen konnten nicht eingerichtet werden: {}
 Notifications in the island	Benachrichtigungen in der Insel
 Notifications need your permission	Benachrichtigungen brauchen Ihre Erlaubnis
-Notifications: not set up yet: see the Notifications tab	Benachrichtigungen: noch nicht eingerichtet, siehe Tab „Benachrichtigungen“
 Notifications: set up	Benachrichtigungen: eingerichtet
 Ocean	Ozean
 Of the words in the island, the dock and Settings	Der Texte in Insel, Dock und Einstellungen
 Off	Aus
-Off: nothing is counted. It never leaves your PC.	Bei ausgeschaltetem Tab wird keine Bildschirmzeit erfasst. Die Daten bleiben auf Ihrem PC.
 Office couldn't be started	Office konnte nicht gestartet werden
 Office couldn't convert that file	Office konnte die Datei nicht konvertieren
 Office took too long	Office hat zu lange gebraucht
@@ -357,7 +344,6 @@ Open height	Höhe (offen)
 Open width	Breite (offen)
 Open {}	{} öffnen
 Opens Windows' search	Öffnet die Windows-Suche
-Opens the Search tab from any app	Öffnet den Tab „Suche“ aus jeder App
 Over maximised windows	Über maximierten Fenstern
 PC screen only	Nur PC-Bildschirm
 Paired	Gekoppelt
@@ -392,7 +378,6 @@ Project	Projizieren
 Project page	Projektseite
 Push the pointer against the edge to bring the dock back	Zeiger an den Rand drücken, um das Dock zurückzuholen
 Quick	Schnell
-Quick Controls	Schnellsteuerung
 Quit	Beenden
 RAM	RAM
 Rain	Regen
@@ -413,7 +398,6 @@ Saved just now	Gerade gespeichert
 Saved {} ago	Vor {} gespeichert
 Say Yes when Windows asks	Bestätigen Sie mit „Ja“, wenn Windows fragt
 Screen	Bildschirm
-Screen time	Bildschirmzeit
 Screens	Bildschirme
 Screenshot	Screenshot
 Screenshot key	Screenshot-Taste
@@ -521,7 +505,6 @@ Today	Heute
 Today {} to {}	Heute {} bis {}
 Today's	Von heute
 Tomorrow	Morgen
-Tools	Tools
 Top	Oben
 Touchpad	Touchpad
 Town or city	Ort oder Stadt
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	Tabs der geöffneten Insel und ih
 While something plays	Während der Wiedergabe
 Wi-Fi	WLAN
 Wi-Fi is off	WLAN ist aus
-Widgets	Widgets
 Windows	Windows
 Windows Security	Windows-Sicherheit
 Windows Update	Windows Update
@@ -689,27 +671,22 @@ Add your own	Eigene hinzufügen
 Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
 Assistants	Assistenten
 Automatic	Automatisch
-Click one to show or hide it in the AI tab	Klicken Sie auf einen Assistenten, um ihn im KI-Tab ein- oder auszublenden
 Click to add	Zum Hinzufügen klicken
-It is in the AI tab already.	Dieser Assistent ist schon im KI-Tab.
 Looking for apps on this PC…	Suche Apps auf diesem PC…
 No AI apps found on this PC.	Keine KI-Apps auf diesem PC gefunden.
 Nothing to do	Nichts zu tun
 Or copy a website's link or a program's path, then press Paste link.	Oder kopieren Sie den Link einer Website oder den Pfad eines Programms und klicken Sie dann auf „Link einfügen“.
 Other screen	Anderer Bildschirm
 Player to follow	Bevorzugter Player
-The AI tab is full: hide one to add another.	Der KI-Tab ist voll. Blenden Sie zuerst einen Assistenten aus.
 The clipboard has no link or program path.	Die Zwischenablage enthält keinen Link und keinen Programmpfad.
 The one playing	Aktiver Player
 Website	Website
 Weekday	Wochentag
 When several apps have music, the island shows this one	Wenn mehrere Apps Musik abspielen, zeigt die Insel diesen Player an
-Which assistants the AI tab shows	Welche Assistenten der KI-Tab zeigt
 Pop up when Windows' banners are off	Pop-ups auch ohne Windows-Banner
 Turn off an app's banners in Windows to see it only here	Deaktivieren Sie die Banner der App in Windows, um ihre Hinweise nur in der Insel zu sehen
 Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
-Todo	Aufgaben
 {} done	{} erledigt
 Clock while music plays	Uhr während der Musik
 On the closed island, between the cover and the bars	Auf der geschlossenen Insel, zwischen Cover und Balken
@@ -747,10 +724,6 @@ Claude usage on the closed island	Claude-Nutzung auf der geschlossenen Insel
 The 5-hour and weekly limits, from Claude Code's status line	Das 5-Stunden- und das Wochenlimit, aus der Statuszeile von Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Nur für dieses Konto. Startet nicht mit Windows, außer du wählst es in den Einstellungen.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Zeige mit der Maus auf die Insel oben am Bildschirm, um sie zu öffnen. Alles Weitere ist in den Einstellungen, auch der Start mit Windows.
-Controls	Schalter
-Alerts	Hinweise
-Usage	Nutzung
-Shelf	Ablage
 Floating leaves a gap above; hanging touches the top edge	Schwebend lässt oben eine Lücke, hängend berührt den oberen Rand
 Browline's glasses, or the Windows logo	Browlines Brille oder das Windows-Logo
 Licence	Lizenz
@@ -783,3 +756,70 @@ Update ready	Update bereit
 {}: open the island and click Update	{}: Öffnen Sie die Insel und klicken Sie auf „Update“
 There is no update	Kein Update vorhanden
 The update is being fetched again	Das Update wird erneut geladen
+AI assistants	KI-Assistenten
+Add the task “{}”	Aufgabe „{}“ hinzufügen
+Adjust	Einstellen
+Apps listed under Watch	Apps in der Liste unter „Beobachten“
+Apps, processor and memory	Apps, Prozessor und Speicher
+Apps, settings, files, sums and commands	Apps, Einstellungen, Dateien, Rechnen und Befehle
+Ask	Fragen
+Ask is full: hide one to add another.	„Fragen“ ist voll: Blende einen aus, um einen anderen hinzuzufügen.
+Ask {}	{} fragen
+Ask {}: {}	{} fragen: {}
+Calendar and reminders	Kalender und Erinnerungen
+Catch up	Nachholen
+Click one to show or hide it under Ask	Klicke auf einen, um ihn unter „Fragen“ zu zeigen oder auszublenden
+Copied, and kept under Make	Kopiert und unter „Machen“ aufbewahrt
+Copy text	Text kopieren
+Decorate	Schmücken
+Do	Erledigen
+Do it	Ausführen
+Files to hand for later	Dateien für später griffbereit
+Find	Finden
+Find it, work it out or get it done	Finden, ausrechnen oder erledigen
+Focus	Fokus
+Focus for {} min	{} Minuten Fokus
+For the weather under Glance	Für das Wetter unter „Blick“
+From the section you switch "Daily" on for under Decorate	Aus dem Bereich, für den du unter „Schmücken“ „Täglich“ einschaltest
+Glance	Blick
+It is under Ask already.	Ist schon unter „Fragen“.
+Jot	Notieren
+Keep	Behalten
+Kept under Make	Unter „Machen“ aufbewahrt
+Left: memory in use. Right: the battery. A focus session fills them instead.	Links: belegter Speicher. Rechts: der Akku. Eine Fokuszeit füllt sie stattdessen.
+Lenses as gauges	Gläser als Anzeigen
+Listen	Hören
+Lock the PC	PC sperren
+Look back	Rückblick
+Look up: your focus session is over	Aufblicken: Deine Fokuszeit ist vorbei
+Make	Machen
+New task	Neue Aufgabe
+New window	Neues Fenster
+Note written	Notiz geschrieben
+Nothing found	Nichts gefunden
+Nothing is at that place	An diesem Ort ist nichts
+Notifications aren't set up: {}. You can do it later under Catch up.	Benachrichtigungen sind nicht eingerichtet: {}. Du kannst das später unter „Nachholen“ tun.
+Notifications: not set up yet: see Catch up	Benachrichtigungen: noch nicht eingerichtet: siehe „Nachholen“
+Opens Find from any app	Öffnet „Finden“ aus jeder App
+Paste	Einfügen
+Pictures, sound, videos, documents	Bilder, Ton, Videos, Dokumente
+Plan	Planen
+Press Enter twice to look it up on Google	Zweimal Enter sucht es bei Google
+Screen time. Off: nothing is counted, and it never leaves your PC.	Bildschirmzeit. Aus: Es wird nichts gezählt, und nichts verlässt deinen PC.
+Screenshots, text from the screen, file converter	Screenshots, Text vom Bildschirm, Dateien umwandeln
+Stop focus, {} min left	Fokus beenden, noch {} Min.
+Stop the focus session	Fokuszeit beenden
+Take a screenshot of an area	Screenshot eines Bereichs aufnehmen
+Take a screenshot of the whole screen	Screenshot des ganzen Bildschirms aufnehmen
+Task added	Aufgabe hinzugefügt
+Tasks with days	Aufgaben mit Tagen
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	Schalte sie ein, um die Einstellungen darunter zu ändern. Die Taskleiste von Windows ist solange ausgeblendet.
+Volume, brightness, Wi-Fi and more	Lautstärke, Helligkeit, WLAN und mehr
+Watch	Beobachten
+Weather, drives and a timer	Wetter, Laufwerke und ein Timer
+What is playing	Was gerade läuft
+What you copied	Was du kopiert hast
+Which assistants show under Ask	Welche Assistenten unter „Fragen“ stehen
+Work it out	Ausrechnen
+Write the note “{}”	Notiz „{}“ schreiben
+{} min. Rest your eyes for a moment.	{} Minuten. Gönne deinen Augen eine kurze Pause.

@@ -29,9 +29,7 @@ Animation speed	Velocidade da animação
 Anime	Anime
 App	Aplicativo
 Appearance	Aparência
-Apps listed in the Task Manager tab	Aplicativos listados na guia Gerenciador de Tarefas
 Apps on each screen	Aplicativos em cada tela
-Apps, Windows settings and your files, by name	Aplicativos, configurações do Windows e seus arquivos, por nome
 Area	Área
 Auto	Automático
 Auto-hide	Ocultar automaticamente
@@ -108,7 +106,6 @@ Connected, secured	Conectado, protegida
 Convert	Converter
 Convert files	Converter arquivos
 Converted	Convertido
-Copied, and kept in the Tools tab	Copiado e guardado na guia Ferramentas
 Copy	Copiar
 Copy screenshots	Copiar capturas de tela
 Copy text, links, pictures or files and they show up here	Copie textos, links, imagens ou arquivos e eles aparecem aqui
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Arrast
 Drives	Unidades
 Drizzle	Garoa
 Drop files here	Solte arquivos aqui
-Drop pictures, videos or documents here	Solte imagens, vídeos ou documentos aqui
 Duplicate	Duplicar
 Dynamic Island and dock	Dynamic Island e dock
 End	Finalizar
 Energy saver	Economia de energia
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter abre  ·  Ctrl+Enter mostra a pasta  ·  Esc fecha
 Events from the calendars you use	Eventos dos calendários que você usa
 Every screen	Todas as telas
 Extend	Estender
 Fetched from LRCLIB using only the song title and artist	Obtida do LRCLIB usando só o título e o artista da música
-File shelf	Prateleira de arquivos
 Files	Arquivos
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Encontre “URL de assinatura do calendário” (ou o “Feed do calendário do projeto” de um projeto).
 Floating	Flutuante
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	Pasta com 10.000 itens ou mais
 Folder with {} items	Pasta com {} itens
 Follow mouse	Seguir o mouse
 Fonts	Fontes
-For the weather in the Widgets tab	Para o clima na guia Widgets
 Force end	Forçar fim
 Forest	Floresta
 Found 1 event in {} ✓	1 evento encontrado em {} ✓
 Found {} events in {} ✓	{} eventos encontrados em {} ✓
-From the section you switch "Daily" on for in the Wallpapers tab	Da seção em que você ativa "Diário" na guia Papéis de parede
 GPU	GPU
 Game Mode	Modo de Jogo
 Games and videos get the whole screen	Jogos e vídeos ficam com a tela inteira
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	Oculto (senha). Clique para copiar de
 Hidden on screen and encrypted for your Windows account	Ocultas na tela e criptografadas para sua conta do Windows
 Hide in fullscreen	Ocultar em tela cheia
 Hide the dock	Ocultar o dock
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Oculta a barra de tarefas do Windows enquanto ativado. Clique com o botão direito no dock para Mostrar barra de tarefas do Windows.
 Hold it down and drag	Mantenha pressionado e arraste
 How fast the dock moves	A rapidez com que o dock se move
 How large the app icons are	O tamanho dos ícones dos aplicativos
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	As configurações ficam guardadas para
 Keep on the shelf	Manter na prateleira
 Keep password copies	Guardar cópias de senhas
 Keep what you copy	Guardar o que você copia
-Kept in the Tools tab	Guardado na guia Ferramentas
 Language	Idioma
 Language and region	Idioma e região
 Last: {}	Última: {}
@@ -322,16 +312,13 @@ Nothing on this day	Nada neste dia
 Nothing playing	Nada tocando
 Notification access is off	O acesso às notificações está desativado
 Notifications	Notificações
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	Notificações não configuradas: {}. Você pode fazer isso depois na guia Notificações.
 Notifications couldn't be set up: {}	Não foi possível configurar as notificações: {}
 Notifications in the island	Notificações na ilha
 Notifications need your permission	As notificações precisam da sua permissão
-Notifications: not set up yet: see the Notifications tab	Notificações: ainda não configuradas: veja a guia Notificações
 Notifications: set up	Notificações: configuradas
 Ocean	Oceano
 Of the words in the island, the dock and Settings	Dos textos da ilha, do dock e das Configurações
 Off	Desativado
-Off: nothing is counted. It never leaves your PC.	Ao desativar a guia, o tempo de tela deixa de ser registrado. Os dados ficam no seu PC.
 Office couldn't be started	Não foi possível iniciar o Office
 Office couldn't convert that file	O Office não conseguiu converter esse arquivo
 Office took too long	O Office demorou demais
@@ -357,7 +344,6 @@ Open height	Altura (aberta)
 Open width	Largura (aberta)
 Open {}	Abrir {}
 Opens Windows' search	Abre a pesquisa do Windows
-Opens the Search tab from any app	Abre a guia Pesquisar de qualquer aplicativo
 Over maximised windows	Sobre janelas maximizadas
 PC screen only	Somente tela do PC
 Paired	Emparelhado
@@ -392,7 +378,6 @@ Project	Projetar
 Project page	Página do projeto
 Push the pointer against the edge to bring the dock back	Empurre o ponteiro contra a borda para trazer o dock de volta
 Quick	Rápida
-Quick Controls	Controles rápidos
 Quit	Sair
 RAM	RAM
 Rain	Chuva
@@ -413,7 +398,6 @@ Saved just now	Salvo agora mesmo
 Saved {} ago	Salvo há {}
 Say Yes when Windows asks	Diga Sim quando o Windows perguntar
 Screen	Tela
-Screen time	Tempo de tela
 Screens	Telas
 Screenshot	Captura de tela
 Screenshot key	Tecla de captura
@@ -521,7 +505,6 @@ Today	Hoje
 Today {} to {}	Hoje de {} a {}
 Today's	De hoje
 Tomorrow	Amanhã
-Tools	Ferramentas
 Top	Superior
 Touchpad	Touchpad
 Town or city	Cidade ou município
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	Quais guias a ilha aberta tem e s
 While something plays	Enquanto algo toca
 Wi-Fi	Wi-Fi
 Wi-Fi is off	O Wi-Fi está desativado
-Widgets	Widgets
 Windows	Windows
 Windows Security	Segurança do Windows
 Windows Update	Windows Update
@@ -689,27 +671,22 @@ Add your own	Adicionar os seus
 Apps show up here once they play something.	Os apps aparecem aqui quando tocam algo.
 Assistants	Assistentes
 Automatic	Automático
-Click one to show or hide it in the AI tab	Clique em um assistente para exibi-lo ou ocultá-lo na guia IA
 Click to add	Clique para adicionar
-It is in the AI tab already.	Este assistente já está na guia IA.
 Looking for apps on this PC…	Procurando apps neste PC…
 No AI apps found on this PC.	Nenhum app de IA encontrado neste PC.
 Nothing to do	Nada a fazer
 Or copy a website's link or a program's path, then press Paste link.	Ou copie o link de um site ou o caminho de um programa e pressione Colar link.
 Other screen	Outra tela
 Player to follow	Player preferido
-The AI tab is full: hide one to add another.	A guia IA está cheia. Oculte um assistente para adicionar outro.
 The clipboard has no link or program path.	A área de transferência não tem um link nem caminho de programa.
 The one playing	Player ativo
 Website	Site
 Weekday	Dia da semana
 When several apps have music, the island shows this one	Quando vários apps tocam música, a ilha mostra o player escolhido
-Which assistants the AI tab shows	Quais assistentes a guia IA mostra
 Pop up when Windows' banners are off	Mostrar avisos mesmo sem banners do Windows
 Turn off an app's banners in Windows to see it only here	Desative os banners do app no Windows para ver os avisos só na ilha
 Start on the dock	Iniciar no dock
 Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
-Todo	Tarefas
 {} done	{} concluídas
 Clock while music plays	Relógio enquanto toca música
 On the closed island, between the cover and the bars	Na ilha fechada, entre a capa e as barras
@@ -747,10 +724,6 @@ Claude usage on the closed island	Uso do Claude na ilha fechada
 The 5-hour and weekly limits, from Claude Code's status line	Os limites de 5 horas e semanal, da linha de status do Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Só para esta conta. Não inicia com o Windows, a menos que você escolha isso nas Configurações.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Deixe o ponteiro sobre a ilha no topo da tela para abri-la. Todo o resto está nas Configurações, como iniciar com o Windows.
-Controls	Controles
-Alerts	Alertas
-Usage	Uso
-Shelf	Estante
 Floating leaves a gap above; hanging touches the top edge	Flutuante deixa um espaço acima; suspensa toca a borda superior
 Browline's glasses, or the Windows logo	Os óculos do Browline ou o logotipo do Windows
 Licence	Licença
@@ -783,3 +756,70 @@ Update ready	Atualização pronta
 {}: open the island and click Update	{}: abra a ilha e clique em Atualizar
 There is no update	Não há atualização
 The update is being fetched again	A atualização está sendo baixada de novo
+AI assistants	Assistentes de IA
+Add the task “{}”	Adicionar a tarefa “{}”
+Adjust	Ajustar
+Apps listed under Watch	Apps listados em Vigiar
+Apps, processor and memory	Apps, processador e memória
+Apps, settings, files, sums and commands	Apps, configurações, arquivos, contas e comandos
+Ask	Perguntar
+Ask is full: hide one to add another.	Perguntar está cheio: oculte um para adicionar outro.
+Ask {}	Perguntar ao {}
+Ask {}: {}	Perguntar ao {}: {}
+Calendar and reminders	Calendário e lembretes
+Catch up	Pôr em dia
+Click one to show or hide it under Ask	Clique em um para mostrar ou ocultar em Perguntar
+Copied, and kept under Make	Copiado e guardado em Criar
+Copy text	Copiar texto
+Decorate	Decorar
+Do	Fazer
+Do it	Fazer isso
+Files to hand for later	Arquivos à mão para depois
+Find	Encontrar
+Find it, work it out or get it done	Encontre, calcule ou resolva
+Focus	Foco
+Focus for {} min	Focar por {} minutos
+For the weather under Glance	Para o tempo em Olhada
+From the section you switch "Daily" on for under Decorate	Da seção em que você ativa “Diário” em Decorar
+Glance	Olhada
+It is under Ask already.	Já está em Perguntar.
+Jot	Anotar
+Keep	Guardar
+Kept under Make	Guardado em Criar
+Left: memory in use. Right: the battery. A focus session fills them instead.	Esquerda: memória em uso. Direita: a bateria. Uma sessão de foco as preenche no lugar disso.
+Lenses as gauges	Lentes como medidores
+Listen	Ouvir
+Lock the PC	Bloquear o PC
+Look back	Relembrar
+Look up: your focus session is over	Levante os olhos: sua sessão de foco acabou
+Make	Criar
+New task	Nova tarefa
+New window	Nova janela
+Note written	Nota escrita
+Nothing found	Nada encontrado
+Nothing is at that place	Não há nada nesse lugar
+Notifications aren't set up: {}. You can do it later under Catch up.	As notificações não estão configuradas: {}. Você pode fazer isso depois em Pôr em dia.
+Notifications: not set up yet: see Catch up	Notificações: ainda não configuradas: veja Pôr em dia
+Opens Find from any app	Abre Encontrar a partir de qualquer app
+Paste	Colar
+Pictures, sound, videos, documents	Imagens, som, vídeos, documentos
+Plan	Planejar
+Press Enter twice to look it up on Google	Pressione Enter duas vezes para buscar no Google
+Screen time. Off: nothing is counted, and it never leaves your PC.	Tempo de tela. Desativado: nada é contado, e nunca sai do seu PC.
+Screenshots, text from the screen, file converter	Capturas, texto da tela, conversor de arquivos
+Stop focus, {} min left	Parar foco, faltam {} min
+Stop the focus session	Encerrar a sessão de foco
+Take a screenshot of an area	Capturar uma área
+Take a screenshot of the whole screen	Capturar a tela inteira
+Task added	Tarefa adicionada
+Tasks with days	Tarefas com dias
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	Ative para mudar as configurações abaixo. Enquanto isso, a barra de tarefas do Windows fica oculta.
+Volume, brightness, Wi-Fi and more	Volume, brilho, Wi-Fi e mais
+Watch	Vigiar
+Weather, drives and a timer	Tempo, unidades e um timer
+What is playing	O que está tocando
+What you copied	O que você copiou
+Which assistants show under Ask	Quais assistentes aparecem em Perguntar
+Work it out	Calcular
+Write the note “{}”	Escrever a nota “{}”
+{} min. Rest your eyes for a moment.	{} minutos. Descanse os olhos um momento.

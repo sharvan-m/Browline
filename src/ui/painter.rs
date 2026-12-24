@@ -654,11 +654,27 @@ impl Painter<'_> {
 
     /// Browline glasses, `w` wide: heavy brows over fine rims. 
     pub fn glasses(&mut self, x: f32, y: f32, w: f32, brow: Rgba, rim: Rgba) {
-        let u = w / 40.0;
-        for lens in [x, x + 22.0 * u] {
+        self.glasses_filled(RectF { x, y, w, h: w * 0.4 }, brow, rim, [(0.0, rim); 2]);
+    }
+
+    /// The same with each lens filled from its bottom up, so far (0 to 1) and
+    /// in that colour.
+    pub fn glasses_filled(&mut self, at: RectF, brow: Rgba, rim: Rgba, lenses: [(f32, Rgba); 2]) {
+        let (x, y) = (at.x, at.y);
+        let u = at.w / 40.0;
+        for (lens, (full, colour)) in [x, x + 22.0 * u].into_iter().zip(lenses) {
             let r = RectF { x: lens + 1.0 * u, y: y + 2.0 * u, w: 16.0 * u, h: 14.0 * u };
-            self.set(rim);
             let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: 6.0 * u, radiusY: 6.0 * u };
+            // What can be seen of a lens is what is under the brow.
+            let (top, bottom) = (y + 5.6 * u, r.y + r.h);
+            let h = (bottom - top) * full.clamp(0.0, 1.0);
+            if h > 0.0 {
+                self.push_clip(RectF { y: bottom - h, h, ..r });
+                self.set(colour);
+                unsafe { self.ctx.FillRoundedRectangle(&rr, &self.brush) }
+                self.pop_clip();
+            }
+            self.set(rim);
             unsafe { self.ctx.DrawRoundedRectangle(&rr, &self.brush, (1.3 * u).max(1.0), None) }
             self.fill_polygon(
                 &[(0.0, 0.0), (18.0, 0.0), (18.0, 4.0), (15.0, 5.6), (3.0, 5.6), (0.0, 4.0)].map(|(dx, dy)| Vector2 { x: lens + dx * u, y: y + dy * u }),

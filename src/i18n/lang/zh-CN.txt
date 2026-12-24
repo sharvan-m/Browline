@@ -29,9 +29,7 @@ Animation speed	动画速度
 Anime	动漫
 App	应用
 Appearance	外观
-Apps listed in the Task Manager tab	任务管理器标签页中显示的应用数
 Apps on each screen	每个屏幕上的应用
-Apps, Windows settings and your files, by name	按名称查找应用、Windows 设置和文件
 Area	区域
 Auto	自动
 Auto-hide	自动隐藏
@@ -108,7 +106,6 @@ Connected, secured	已连接，安全
 Convert	转换
 Convert files	转换文件
 Converted	已转换
-Copied, and kept in the Tools tab	已复制，并保存在“工具”标签页中
 Copy	复制
 Copy screenshots	复制屏幕截图
 Copy text, links, pictures or files and they show up here	复制文本、链接、图片或文件后，它们会显示在这里
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	拖动
 Drives	驱动器
 Drizzle	毛毛雨
 Drop files here	将文件拖放到此处
-Drop pictures, videos or documents here	将图片、视频或文档拖放到此处
 Duplicate	复制
 Dynamic Island and dock	灵动岛和程序坞
 End	结束
 Energy saver	节能模式
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter 打开  ·  Ctrl+Enter 显示所在文件夹  ·  Esc 关闭
 Events from the calendars you use	来自你所用日历的日程
 Every screen	所有屏幕
 Extend	扩展
 Fetched from LRCLIB using only the song title and artist	仅凭歌曲名和歌手从 LRCLIB 获取
-File shelf	文件架
 Files	文件
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	找到“日历订阅 URL”（或项目的“项目日历源”）。
 Floating	悬浮
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	文件夹（10,000 个或更多项目）
 Folder with {} items	文件夹（{} 个项目）
 Follow mouse	跟随鼠标
 Fonts	字体
-For the weather in the Widgets tab	用于“小组件”标签页中的天气
 Force end	强制结束
 Forest	森林
 Found 1 event in {} ✓	在 {} 中找到 1 个日程 ✓
 Found {} events in {} ✓	在 {1} 中找到 {0} 个日程 ✓
-From the section you switch "Daily" on for in the Wallpapers tab	来自你在“壁纸”标签页中开启了“每日”的分类
 GPU	GPU
 Game Mode	游戏模式
 Games and videos get the whole screen	让游戏和视频占满整个屏幕
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	已隐藏（密码）。单击可再�
 Hidden on screen and encrypted for your Windows account	在屏幕上隐藏，并针对你的 Windows 帐户加密
 Hide in fullscreen	全屏时隐藏
 Hide the dock	隐藏程序坞
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	开启后会隐藏 Windows 任务栏。右键单击程序坞可选择“显示 Windows 任务栏”。
 Hold it down and drag	按住并拖动
 How fast the dock moves	程序坞的移动速度
 How large the app icons are	应用图标的大小
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	其设置已保留，供下次使用。
 Keep on the shelf	放到文件架
 Keep password copies	保留复制的密码
 Keep what you copy	保留复制的内容
-Kept in the Tools tab	已保存在“工具”标签页中
 Language	语言
 Language and region	语言和区域
 Last: {}	上次：{}
@@ -322,16 +312,13 @@ Nothing on this day	这一天没有日程
 Nothing playing	未在播放
 Notification access is off	通知访问权限已关闭
 Notifications	通知
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	通知未设置：{}。你可以稍后在“通知”标签页中设置。
 Notifications couldn't be set up: {}	无法设置通知：{}
 Notifications in the island	灵动岛中的通知
 Notifications need your permission	通知需要你的许可
-Notifications: not set up yet: see the Notifications tab	通知：尚未设置，请查看“通知”标签页
 Notifications: set up	通知：已设置
 Ocean	海洋
 Of the words in the island, the dock and Settings	灵动岛、程序坞和设置中的文字
 Off	关
-Off: nothing is counted. It never leaves your PC.	关闭此标签页后将停止统计屏幕使用时间。数据仅保存在本机。
 Office couldn't be started	无法启动 Office
 Office couldn't convert that file	Office 无法转换该文件
 Office took too long	Office 耗时过长
@@ -357,7 +344,6 @@ Open height	展开时高度
 Open width	展开时宽度
 Open {}	打开 {}
 Opens Windows' search	打开 Windows 搜索
-Opens the Search tab from any app	在任何应用中打开“搜索”标签页
 Over maximised windows	窗口最大化时
 PC screen only	仅电脑屏幕
 Paired	已配对
@@ -392,7 +378,6 @@ Project	投影
 Project page	项目主页
 Push the pointer against the edge to bring the dock back	将指针推向边缘即可唤回程序坞
 Quick	快速
-Quick Controls	快捷控制
 Quit	退出
 RAM	RAM
 Rain	雨
@@ -413,7 +398,6 @@ Saved just now	刚刚已保存
 Saved {} ago	{}前已保存
 Say Yes when Windows asks	Windows 询问时，请选择“是”
 Screen	屏幕
-Screen time	屏幕使用时间
 Screens	多个屏幕
 Screenshot	屏幕截图
 Screenshot key	截图快捷键
@@ -521,7 +505,6 @@ Today	今天
 Today {} to {}	今天 {} 至 {}
 Today's	今日
 Tomorrow	明天
-Tools	工具
 Top	顶部
 Touchpad	触摸板
 Town or city	城镇或城市
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	灵动岛展开后的标签页及
 While something plays	播放时
 Wi-Fi	WLAN
 Wi-Fi is off	WLAN 已关闭
-Widgets	小组件
 Windows	Windows
 Windows Security	Windows 安全中心
 Windows Update	Windows 更新
@@ -689,27 +671,22 @@ Add your own	添加你自己的
 Apps show up here once they play something.	应用播放内容后会显示在这里。
 Assistants	助手
 Automatic	自动
-Click one to show or hide it in the AI tab	点击助手即可在 AI 标签页中显示或隐藏该助手
 Click to add	点击添加
-It is in the AI tab already.	该助手已在 AI 标签页中。
 Looking for apps on this PC…	正在查找此电脑上的应用…
 No AI apps found on this PC.	此电脑上未找到 AI 应用。
 Nothing to do	没有待办
 Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
 Other screen	其他屏幕
 Player to follow	优先显示的播放器
-The AI tab is full: hide one to add another.	AI 标签页已满。请先隐藏一个助手，再添加新助手。
 The clipboard has no link or program path.	剪贴板中没有链接或程序路径。
 The one playing	正在播放的应用
 Website	网站
 Weekday	星期
 When several apps have music, the island shows this one	多个应用同时播放音乐时，灵动岛会显示所选播放器
-Which assistants the AI tab shows	AI 标签页显示哪些助手
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
 Turn off an app's banners in Windows to see it only here	在 Windows 中关闭该应用的通知横幅，即可只在灵动岛查看提醒
 Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
-Todo	待办
 {} done	已完成 {} 项
 Clock while music plays	播放音乐时显示时钟
 On the closed island, between the cover and the bars	在收起的灵动岛上，位于封面和音柱之间
@@ -747,10 +724,6 @@ Claude usage on the closed island	在收起的岛上显示 Claude 用量
 The 5-hour and weekly limits, from Claude Code's status line	5 小时和每周限额，来自 Claude Code 的状态行
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	仅用于此帐户。除非在设置中选择，否则不会随 Windows 启动。
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	将指针停在屏幕顶部的岛上即可打开。其他选项都在它的设置中，例如随 Windows 启动。
-Controls	控制
-Alerts	通知
-Usage	使用
-Shelf	搁架
 Floating leaves a gap above; hanging touches the top edge	悬浮会在上方留出空隙；悬挂则贴住顶部边缘
 Browline's glasses, or the Windows logo	Browline 的眼镜或 Windows 徽标
 Licence	许可证
@@ -783,3 +756,70 @@ Update ready	更新已就绪
 {}: open the island and click Update	{}：打开灵动岛并单击“更新”
 There is no update	没有可用更新
 The update is being fetched again	正在重新下载更新
+AI assistants	AI 助手
+Add the task “{}”	添加任务“{}”
+Adjust	调节
+Apps listed under Watch	“观察”中列出的应用
+Apps, processor and memory	应用、处理器和内存
+Apps, settings, files, sums and commands	应用、设置、文件、计算和命令
+Ask	提问
+Ask is full: hide one to add another.	“提问”已满:先隐藏一个再添加。
+Ask {}	问 {}
+Ask {}: {}	问 {}:{}
+Calendar and reminders	日历和提醒
+Catch up	补看
+Click one to show or hide it under Ask	点击可在“提问”中显示或隐藏
+Copied, and kept under Make	已复制,并保存在“制作”中
+Copy text	复制文字
+Decorate	装扮
+Do	去做
+Do it	执行
+Files to hand for later	留待稍后使用的文件
+Find	查找
+Find it, work it out or get it done	查找、计算,或直接办好
+Focus	专注
+Focus for {} min	专注 {} 分钟
+For the weather under Glance	用于“速览”中的天气
+From the section you switch "Daily" on for under Decorate	来自你在“装扮”中开启“每日”的分类
+Glance	速览
+It is under Ask already.	已经在“提问”中了。
+Jot	速记
+Keep	留存
+Kept under Make	已保存在“制作”中
+Left: memory in use. Right: the battery. A focus session fills them instead.	左:已用内存。右:电池。专注时改为显示进度。
+Lenses as gauges	镜片作为仪表
+Listen	聆听
+Lock the PC	锁定电脑
+Look back	回顾
+Look up: your focus session is over	抬头看看:专注时间结束了
+Make	制作
+New task	新任务
+New window	新窗口
+Note written	笔记已写好
+Nothing found	没有找到
+Nothing is at that place	那个位置什么也没有
+Notifications aren't set up: {}. You can do it later under Catch up.	通知尚未设置:{}。你可以稍后在“补看”中设置。
+Notifications: not set up yet: see Catch up	通知:尚未设置,请看“补看”
+Opens Find from any app	从任何应用打开“查找”
+Paste	粘贴
+Pictures, sound, videos, documents	图片、声音、视频、文档
+Plan	计划
+Press Enter twice to look it up on Google	按两次 Enter 在 Google 上搜索
+Screen time. Off: nothing is counted, and it never leaves your PC.	屏幕时间。关闭后不计数,数据也不会离开你的电脑。
+Screenshots, text from the screen, file converter	截图、屏幕文字、文件转换
+Stop focus, {} min left	停止专注,还剩 {} 分钟
+Stop the focus session	停止专注
+Take a screenshot of an area	截取一个区域
+Take a screenshot of the whole screen	截取整个屏幕
+Task added	任务已添加
+Tasks with days	带日期的任务
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	开启后才能更改下面的设置。其间 Windows 任务栏会隐藏。
+Volume, brightness, Wi-Fi and more	音量、亮度、Wi-Fi 等
+Watch	观察
+Weather, drives and a timer	天气、磁盘和计时器
+What is playing	正在播放的内容
+What you copied	你复制的内容
+Which assistants show under Ask	哪些助手显示在“提问”中
+Work it out	算一算
+Write the note “{}”	写笔记“{}”
+{} min. Rest your eyes for a moment.	{} 分钟。让眼睛休息一下吧。

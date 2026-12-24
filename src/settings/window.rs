@@ -54,6 +54,8 @@ const MIN_W: f32 = 780.0;
 const MIN_H: f32 = 520.0;
 const PAD: f32 = 28.0;
 /// The colour of what went wrong.
+/// Over a setting that waits for another one: the window's ground, half there.
+const LOCKED: Rgba = Rgba(0x1C, 0x13, 0x0D, 0xA8);
 const TROUBLE: Rgba = Rgba(0xFF, 0x8A, 0x8A, 0xFF);
 /// Pages get no wider than this, however wide the window.
 const CONTENT_MAX_W: f32 = 1400.0;
@@ -637,7 +639,7 @@ impl Win {
                 w.write("ai", "apps", &crate::ai::apps_toml(&list));
                 w.view.apps_said = None;
             }
-            None => w.view.apps_said = Some(k!("It is in the AI tab already.")),
+            None => w.view.apps_said = Some(k!("It is under Ask already.")),
         };
         match h {
             AppsHit::Show(id, show) => {
@@ -814,7 +816,7 @@ impl View {
                 if i > first {
                     widgets::hairline(p, r.x + INSET, r.y, r.w - 2.0 * INSET);
                 }
-                if page.rows[i].control.flips() {
+                if page.rows[i].control.flips() && !page.rows[i].locked(&self.cfg) {
                     widgets::card_lit(p, r, self.ptr.look(r));
                 }
                 self.draw_row(p, r, i, &page.rows[i], hits);
@@ -901,8 +903,11 @@ impl View {
     }
 
     fn draw_row(&self, p: &mut Painter, r: RectF, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
+        let locked = row.locked(&self.cfg);
+        // Nothing of a locked row lights up, and nothing in it can be pressed.
+        let (ptr, live) = (&if locked { Pointer::default() } else { self.ptr }, hits.len());
         // A switch's whole card is pressed to flip it, so the whole card lights up.
-        let look = if row.control.flips() { self.ptr.look(r) } else { Look::Idle };
+        let look = if row.control.flips() { ptr.look(r) } else { Look::Idle };
         self.draw_label(p, r, row);
         let cy = r.y + r.h / 2.0;
         let right = r.x + r.w - INSET;
@@ -922,10 +927,10 @@ impl View {
                 let cur = get(&self.cfg);
                 let chosen = options.iter().position(|(v, _)| *v == cur);
                 let x = right - widgets::segments_width(p, &names);
-                let segs = widgets::segments(p, &self.ptr, x, cy, &names, chosen);
+                let segs = widgets::segments(p, ptr, x, cy, &names, chosen);
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
-            Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::Slider { .. } => self.draw_slider(p, ptr, right, cy, i, row, hits),
             Control::Themes => self.draw_themes(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
@@ -935,24 +940,29 @@ impl View {
                 let hint = tr("None. Use the button on a clipboard item to skip its app.");
                 self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
             }
-            Control::DataFolder => draw_data(p, &self.ptr, r, hits),
-            Control::Backup => draw_backup(p, &self.ptr, r, &backup::state(), hits),
-            Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
+            Control::DataFolder => draw_data(p, ptr, r, hits),
+            Control::Backup => draw_backup(p, ptr, r, &backup::state(), hits),
+            Control::Updates => draw_updates(p, ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
                 let mut cal = Vec::new();
-                calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
+                calendars::draw(p, ptr, r, self.provider, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
             }
             Control::AiAssistants | Control::AiAdd | Control::Player => {
                 let mut got = Vec::new();
                 match row.control {
-                    Control::AiAssistants => apps::draw_assistants(p, &self.ptr, r, &self.cfg, &mut got),
-                    Control::AiAdd => apps::draw_add(p, &self.ptr, r, &self.cfg, self.apps_said.map(tr), &mut got),
-                    _ => apps::draw_player(p, &self.ptr, r, &self.cfg, &mut got),
+                    Control::AiAssistants => apps::draw_assistants(p, ptr, r, &self.cfg, &mut got),
+                    Control::AiAdd => apps::draw_add(p, ptr, r, &self.cfg, self.apps_said.map(tr), &mut got),
+                    _ => apps::draw_player(p, ptr, r, &self.cfg, &mut got),
                 }
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Apps(h))));
             }
+        }
+        if locked {
+            hits.truncate(live);
+            // The window's own colour over it, to fade it.
+            p.block(RectF { x: r.x + 1.0, y: r.y + 1.0, w: r.w - 2.0, h: r.h - 2.0 }, LOCKED);
         }
     }
 
@@ -970,7 +980,7 @@ impl View {
         }
     }
 
-    fn draw_slider(&self, p: &mut Painter, right: f32, cy: f32, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
+    fn draw_slider(&self, p: &mut Painter, ptr: &Pointer, right: f32, cy: f32, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
         let Control::Slider { min, max, step, unit, get, .. } = &row.control else { return };
         let dragged = matches!(self.drag, Some((di, _, _)) if di == i);
         let v = match self.drag {
@@ -979,7 +989,7 @@ impl View {
         };
         let track = RectF { x: right - SLIDER_W, y: cy - 10.0, w: SLIDER_W, h: 20.0 };
         let hit = RectF { x: track.x - 10.0, y: cy - 14.0, w: track.w + 20.0, h: 28.0 };
-        let look = if dragged { Look::Pressed } else { self.ptr.look(hit) };
+        let look = if dragged { Look::Pressed } else { ptr.look(hit) };
         widgets::slider(p, track, (v - min) / (max - min), look);
         let st = TextStyle { size: 12.0, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{}{unit}", slider_toml(v, *step)), RectF { x: track.x - VALUE_W, y: cy - 9.0, w: VALUE_W - 16.0, h: 18.0 }, &st);
@@ -1177,7 +1187,7 @@ fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hi
     let dir = config::data_dir();
     p.text(&dir.to_string_lossy(), RectF { x: r.x + INSET, y: r.y + 58.0, w: r.w - 2.0 * INSET, h: 18.0 }, &mono);
     draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
-    let ident = if crate::notifications::listener::has_package_identity() { tr("Notifications: set up") } else { tr("Notifications: not set up yet: see the Notifications tab") };
+    let ident = if crate::notifications::listener::has_package_identity() { tr("Notifications: set up") } else { tr("Notifications: not set up yet: see Catch up") };
     let st = TextStyle { size: 11.5, color: faint(0x88), ..TextStyle::default() };
     p.text(ident, RectF { x: r.x + INSET, y: r.y + 124.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
 }
@@ -1403,6 +1413,16 @@ mod tests {
         assert_eq!(v.slid("general", "start_with_windows", false), 0.0, "the change did not take: no slide");
         v.flip = Some(("general", "start_with_windows", false, Instant::now() - Duration::from_secs(1)));
         assert_eq!(v.slid("general", "start_with_windows", false), 0.0, "settled off");
+    }
+
+    #[test]
+    fn the_docks_settings_wait_until_it_is_on() {
+        let mut v = view("Taskbar", Pointer::default());
+        let on_page = |h: &Vec<(RectF, Hit)>| h.iter().filter(|(_, h)| !matches!(h, Hit::Nav(_))).count();
+        let off = drawn("settings-taskbar-off", &v);
+        assert!(on_page(&off) == 1 && off.iter().any(|(_, h)| matches!(h, Hit::Toggle("taskbar", "enabled", true))), "only its own switch");
+        v.cfg.taskbar.enabled = true;
+        assert!(on_page(&drawn("settings-taskbar-on", &v)) > 8);
     }
 
     #[test]

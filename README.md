@@ -15,7 +15,7 @@
 · [Portable zip](https://github.com/sharvan-m/Browline/releases/latest/download/Browline-portable-x64.zip)
 · [All releases](https://github.com/sharvan-m/Browline/releases)
 
-![Browline open on the Music tab](docs/pictures/hero.png)
+![Browline open on the Listen tab](docs/pictures/hero.png)
 
 </div>
 
@@ -68,13 +68,29 @@ These seven tabs are on at first:
 
 | | |
 |---|---|
-| **Music**: what plays on your PC, with a seek bar, volume and optional synced lyrics.<br>![Music tab](docs/pictures/music.png) | **Search**: apps, Windows settings and files, by name.<br>![Search tab](docs/pictures/search.png) |
-| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI tab](docs/pictures/ai.png) | **Tools**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Tools tab](docs/pictures/tools.png) |
-| **Task Manager**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Task Manager tab](docs/pictures/taskmgr.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard tab](docs/pictures/clipboard.png) |
-| **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Quick Controls tab](docs/pictures/controls.png) | **Widgets**: weather, free space on your drives and a timer. Off at first.<br>![Widgets tab](docs/pictures/widgets.png) |
-| **Calendar**: the month, your day and reminders. Off at first.<br>![Calendar tab](docs/pictures/calendar.png) | **Todo**: tasks with days, typed as you say them. Off at first.<br>![Todo tab](docs/pictures/todo.png) |
+| **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
+| **Ask**: your AI assistants as logos, one click away in your browser.<br>![Ask tab](docs/pictures/ai.png) | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) |
+| **Watch**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Watch tab](docs/pictures/taskmgr.png) | **Paste**: what you copied, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) |
+| **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) | **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) |
+| **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) | **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) |
 
-Notes, Wallpapers, File shelf and Screen time are in **Settings, Tabs** as well.
+Jot (notes), Decorate (wallpapers), Keep (files for later) and Look back (screen
+time) are in **Settings, Tabs** as well.
+
+### Type it, and it is done
+
+| In Find, type | and it |
+|---|---|
+| `focus 25` or `focus 1h30` | starts a focus session; the glasses on the notch fill as it passes |
+| `10 km in miles`, `72 f to c`, `12*7+3` | works it out, ready to copy |
+| `ask why is the sky blue` | opens your first assistant that takes a question (ChatGPT, Claude, Perplexity or Grok) with it |
+| `todo pay rent friday`, `note …` | adds a task or a note, if those tabs are on |
+| `shot`, `copy text`, `lock` | takes a screenshot, copies words from the screen, locks the PC |
+
+![The glasses during a focus session](docs/pictures/focus.png)
+
+With **Settings, General, Lenses as gauges** on, the left lens shows the memory in
+use and the right one the battery.
 
 The notch can show the **time and date** instead of the glasses (**Settings,
 General, When nothing is playing**). A running timer and unread notifications
@@ -98,11 +114,11 @@ and 13 **languages**.
 
 | Key | What it does |
 |---|---|
-| Alt+Space | Search |
+| Alt+Space | Find |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc cancels |
 | Space on a file in Explorer | Preview |
 
-You can change or switch off the search and screenshot keys in Settings.
+You can change or switch off the Find and screenshot keys in Settings.
 
 ## Claude usage on the notch
 

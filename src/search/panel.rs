@@ -1,4 +1,5 @@
-//! The Search tab: a field, and what it finds below.
+//! The Find tab: a field; below it things to do and what was opened before,
+//! or what is found, with the chosen one large beside the list.
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,12 +11,15 @@ use super::index::Files;
 use super::recent::Recent;
 use super::shell::{Shell, show_in_folder};
 use super::running::{Open, Opening, app_keys, launch_in_background, opening, windows_of};
+use super::command::{self, Can, Do};
 use super::{AppItem, Found, News, Target, pages, rank, with_windows};
 use crate::clipboard::watch::{Payload, read_text, write};
 use crate::config::{Rgba, data_dir};
 use crate::controls::system;
 use crate::events::AppEvent;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
+use crate::focus;
+use crate::tools::Take;
 use crate::layout::RectF;
 use crate::log;
 use crate::net::url_encode;
@@ -26,21 +30,30 @@ use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-const FIELD_H: f32 = 34.0;
-const FIELD_GAP: f32 = 8.0;
+const FIELD_H: f32 = 36.0;
+const FIELD_GAP: f32 = 10.0;
 const ROW_H: f32 = 30.0;
-/// What was opened before, in two columns.
-const RECENT_HEAD: f32 = 22.0;
-/// The shortest a recent row gets; rows grow from it to fill the list.
-const RECENT_ROW: f32 = 26.0;
-const COLUMNS: usize = 2;
-const COLUMN_GAP: f32 = 12.0;
-const FORGET_W: f32 = 24.0;
+/// Things to do, while nothing is typed.
+const START_COLUMNS: usize = 3;
+const START_H: f32 = 42.0;
+const START_GAP: f32 = 6.0;
+/// What was opened before, as tiles under its name.
+const RECENT_HEAD: f32 = 24.0;
+const RECENT_COLUMNS: usize = 5;
+/// The least a recent tile is high; they grow to fill the tab.
+const RECENT_TILE: f32 = 46.0;
+const FORGET: f32 = 20.0;
 const ICON: f32 = 18.0;
+/// The chosen result beside the list, and how much of the width it takes.
+const CARD_PART: f32 = 0.42;
+const CARD_ICON: f32 = 38.0;
+const CARD_PAD: f32 = 16.0;
+const BUTTON_H: f32 = 32.0;
+/// On the accent colour.
+const INK: Rgba = Rgba(0x1E, 0x13, 0x0C, 0xFF);
 /// Icons are kept at this size (px) and drawn smaller.
-const ICON_PX: i32 = 32;
+const ICON_PX: i32 = 48;
 const MOST_ICONS: usize = 300;
-const DETAIL_W: f32 = 190.0;
 const SHOW_W: f32 = 26.0;
 /// Room in the field for a long path.
 const MOST_TYPED: usize = 1024;
@@ -58,6 +71,14 @@ const GLYPH_FOLDER: char = '\u{E838}';
 const GLYPH_SUM: char = '\u{E8EF}';
 const GLYPH_WINDOW: char = '\u{E737}';
 const GLYPH_NEW: char = '\u{E710}';
+const GLYPH_FOCUS: char = '\u{E7B3}';
+const GLYPH_STOP: char = '\u{E71A}';
+const GLYPH_SHOT: char = '\u{EF20}';
+const GLYPH_TEXT: char = '\u{E8D2}';
+const GLYPH_TASK: char = '\u{E73A}';
+const GLYPH_NOTE: char = '\u{E70B}';
+const GLYPH_ASK: char = '\u{E99A}';
+const GLYPH_LOCK: char = '\u{E72E}';
 /// An app's windows stand in from it.
 const WINDOW_IN: f32 = 28.0;
 
@@ -71,6 +92,18 @@ pub enum SearchAction {
     /// Take one, or all, off what was opened before.
     Forget(usize),
     ForgetAll,
+    /// One of the things to do.
+    Start(usize),
+}
+
+/// A thing to do while nothing is typed.
+struct Start {
+    glyph: char,
+    label: String,
+    /// What to type for it.
+    typed: &'static str,
+    /// None: its first words go into the field, and the rest is typed.
+    does: Option<Do>,
 }
 
 #[derive(Default)]
@@ -103,6 +136,8 @@ pub struct SearchPanel {
     windows_asked: HashSet<String>,
     /// Programs the settings file adds to those with many windows.
     many: Vec<String>,
+    /// What the commands have to do it with.
+    can: Can,
     shell: Option<Shell>,
     index: Option<Files>,
 }
@@ -111,11 +146,17 @@ fn faint(c: Rgba, a: u8) -> Rgba {
     Rgba(c.0, c.1, c.2, a)
 }
 
-/// How many recent rows fit in `room`, and how tall each is so that
-/// they fill it with no gap under the last one.
+/// How many rows of recent tiles fit in `room`, and how tall each is so that
+/// they fill it; no taller than looks right.
 fn recent_fit(room: f32) -> (usize, f32) {
-    let rows = ((room / RECENT_ROW).floor() as usize).max(1);
-    (rows, room.max(RECENT_ROW) / rows as f32)
+    let rows = ((room / RECENT_TILE).floor() as usize).min(2);
+    (rows, if rows == 0 { 0.0 } else { (room / rows as f32).min(64.0) })
+}
+
+/// How many rows of things to do there are in a list `h` high: one leaves
+/// room for what was opened before.
+fn start_rows(h: f32) -> usize {
+    if h < 2.0 * (START_H + START_GAP) + RECENT_HEAD + RECENT_TILE { 1 } else { 2 }
 }
 
 /// A notch of the wheel: two rows.
@@ -153,13 +194,16 @@ fn moved(selected: usize, key: VIRTUAL_KEY, rows: usize, count: usize) -> Option
     })
 }
 
-/// The same among columns of `rows`, with the keys for left and right.
-fn moved_across(selected: usize, key: VIRTUAL_KEY, rows: usize, count: usize) -> Option<usize> {
-    match key {
-        VK_RIGHT => Some(if selected + rows < count { selected + rows } else { selected }),
-        VK_LEFT => Some(if selected >= rows { selected - rows } else { selected }),
-        _ => moved(selected, key, rows, count),
-    }
+/// The same among tiles, `columns` to a line.
+fn moved_across(selected: usize, key: VIRTUAL_KEY, columns: usize, count: usize) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    Some(match key {
+        VK_RIGHT => (selected + 1).min(last),
+        VK_LEFT => selected.saturating_sub(1),
+        VK_DOWN => if selected + columns <= last { selected + columns } else { selected },
+        VK_UP => if selected >= columns { selected - columns } else { selected },
+        _ => return None,
+    })
 }
 
 /// Whose icon a result shows; settings and the web have a glyph.
@@ -167,7 +211,7 @@ fn icon_of(t: &Target) -> Option<String> {
     match t {
         Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
         Target::File(path) => Some(path.clone()),
-        Target::Page(_) | Target::Web(_) | Target::Answer(_) | Target::Window(_) => None,
+        Target::Page(_) | Target::Web(_) | Target::Answer(_) | Target::Window(_) | Target::Do(_) => None,
     }
 }
 
@@ -179,6 +223,16 @@ fn glyph_of(t: &Target) -> char {
         Target::Web(_) => GLYPH_WEB,
         Target::Answer(_) => GLYPH_SUM,
         Target::Window(_) => GLYPH_WINDOW,
+        Target::Do(what) => match what {
+            Do::Focus(_) => GLYPH_FOCUS,
+            Do::StopFocus => GLYPH_STOP,
+            Do::Task(_) => GLYPH_TASK,
+            Do::Note(_) => GLYPH_NOTE,
+            Do::Ask(_) => GLYPH_ASK,
+            Do::Shot(Take::Text) => GLYPH_TEXT,
+            Do::Shot(_) => GLYPH_SHOT,
+            Do::Lock => GLYPH_LOCK,
+        },
     }
 }
 
@@ -218,8 +272,9 @@ fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
         Target::File(path) => return pins::launch(path),
         Target::Page(address) => system::open(&pages::tool_path(address).unwrap_or_else(|| address.to_string())),
         Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
-        // Copied by `run`, which has the window the clipboard needs.
-        Target::Answer(_) => return false,
+        // Copied, or done, by `run`: it has the window the clipboard needs,
+        // and tells the app.
+        Target::Answer(_) | Target::Do(_) => return false,
     }
     true
 }
@@ -257,7 +312,14 @@ impl SearchPanel {
         self.failed = false;
         // The same result stays selected when better ones come in above it.
         let was = self.found.get(self.selected).filter(|_| self.selected > 0).cloned();
-        self.found = if self.shows_recent() { self.recent.list().to_vec() } else { with_windows(rank(&self.apps, &self.files, &self.field.text), &self.windows) };
+        self.can.focused = focus::minutes_left().is_some();
+        self.found = if self.shows_recent() {
+            self.recent.list().to_vec()
+        } else {
+            let mut found = command::read(&self.field.text, &self.can);
+            found.extend(with_windows(rank(&self.apps, &self.files, &self.field.text), &self.windows));
+            found
+        };
         self.selected = was.and_then(|w| self.found.iter().position(|f| *f == w)).unwrap_or(0);
         // Draw brings the selected one into view.
         self.seen = usize::MAX;
@@ -317,6 +379,13 @@ impl SearchPanel {
                 true
             }
             Target::Answer(answer) => copy_answer(answer, ctx.hwnd),
+            Target::Do(what) => {
+                self.field.let_go();
+                // Closed first: what follows may show on the closed island.
+                ctx.tx.send(AppEvent::CloseIsland);
+                ctx.tx.send(AppEvent::Do(what.clone()));
+                return;
+            }
             t => open(t, &f.name, show, &self.many),
         };
         self.selected = i;
@@ -370,14 +439,126 @@ impl SearchPanel {
             hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Show(i)), drag: false });
             right = b.x - 4.0;
         }
-        let name_st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
-        let name_w = if f.detail.is_empty() { right - x } else { (right - x - DETAIL_W).max(120.0).max((p.text_width(f.shown_name(), &name_st) + 2.0).min(right - x - 60.0)) };
-        p.text(f.shown_name(), RectF { x, y: r.y, w: name_w, h: r.h }, &name_st);
-        let dx = x + name_w + 10.0;
-        let detail = if here && self.failed { tr("Couldn't be opened") } else { f.shown_detail() };
-        if !detail.is_empty() && right > dx {
-            let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-            p.text(detail, RectF { x: dx, y: r.y, w: right - dx, h: r.h }, &st);
+        let st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
+        p.text(f.shown_name(), RectF { x, y: r.y, w: (right - x).max(0.0), h: r.h }, &st);
+    }
+
+    /// The things to do while nothing is typed, the likeliest first.
+    fn starts(&self) -> Vec<Start> {
+        let start = |glyph, label: String, typed, does| Start { glyph, label, typed, does };
+        let mut out = Vec::new();
+        out.push(match focus::minutes_left() {
+            Some(m) => start(GLYPH_STOP, trf("Stop focus, {} min left", &[&m]), "focus stop", Some(Do::StopFocus)),
+            None => start(GLYPH_FOCUS, tr("Focus").into(), "focus 25", Some(Do::Focus(focus::USUAL))),
+        });
+        out.push(start(GLYPH_SHOT, tr("Screenshot").into(), "shot", Some(Do::Shot(Take::Area))));
+        out.push(start(GLYPH_TEXT, tr("Copy text").into(), "copy text", Some(Do::Shot(Take::Text))));
+        if self.can.task {
+            out.push(start(GLYPH_TASK, tr("New task").into(), "todo ", None));
+        }
+        if self.can.note {
+            out.push(start(GLYPH_NOTE, tr("New note").into(), "note ", None));
+        }
+        if let Some((name, _)) = self.can.ask {
+            out.push(start(GLYPH_ASK, trf("Ask {}", &[&name]), "ask ", None));
+        }
+        out.push(start(GLYPH_SUM, tr("Work it out").into(), "10 km in miles", None));
+        out.push(start(GLYPH_LOCK, tr("Lock the PC").into(), "lock", Some(Do::Lock)));
+        out
+    }
+
+    fn draw_starts(&self, p: &mut Painter, list: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        let w = (list.w - START_GAP * (START_COLUMNS - 1) as f32) / START_COLUMNS as f32;
+        for (i, s) in self.starts().iter().take(START_COLUMNS * start_rows(list.h)).enumerate() {
+            let (column, row) = ((i % START_COLUMNS) as f32, (i / START_COLUMNS) as f32);
+            let r = RectF { x: list.x + column * (w + START_GAP), y: list.y + row * (START_H + START_GAP), w, h: START_H };
+            p.card(r);
+            p.light_as(r, 9.0);
+            p.icon(s.glyph, RectF { x: r.x + 8.0, w: 26.0, ..r }, 16.0, theme.accent);
+            let words = RectF { x: r.x + 42.0, w: r.w - 48.0, ..r };
+            let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+            p.text(&s.label, RectF { y: r.y + 5.0, h: 17.0, ..words }, &st);
+            let typed = if s.typed.ends_with(' ') { format!("{}…", s.typed) } else { s.typed.to_string() };
+            p.text(&typed, RectF { y: r.y + 22.0, h: 14.0, ..words }, &TextStyle { size: 10.5, weight: 400, color: theme.subtext, ..st });
+            hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Start(i)), drag: false });
+        }
+    }
+
+    /// The chosen result, large, with what can be done with it.
+    fn draw_card(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        let Some(f) = self.found.get(self.selected) else { return };
+        p.card(r);
+        let inner = RectF { x: r.x + CARD_PAD, y: r.y + CARD_PAD, w: r.w - 2.0 * CARD_PAD, h: r.h - 2.0 * CARD_PAD };
+        let icon = RectF { w: CARD_ICON, h: CARD_ICON, ..inner };
+        match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
+            Some(bmp) => p.scaled_image(bmp, icon),
+            None => {
+                p.round_rect(icon, 10.0, faint(theme.accent, 0x2A));
+                p.icon(glyph_of(&f.target), icon, 20.0, theme.accent);
+            }
+        }
+        let foot = RectF { y: inner.y + inner.h - BUTTON_H, h: BUTTON_H, ..inner };
+        // The name on as many lines as there is room for, up to three.
+        let big = TextStyle { size: 15.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let top = icon.y + CARD_ICON + 10.0;
+        let detail = if self.failed {
+            tr("Couldn't be opened")
+        } else if self.waits_for_word() {
+            tr("Press Enter twice to look it up on Google")
+        } else {
+            f.shown_detail()
+        };
+        let said = if detail.is_empty() { 0.0 } else { 18.0 };
+        let room = (foot.y - 10.0 - said - top).max(0.0);
+        let line = 20.0;
+        let lines = ((room / line).floor()).min(3.0);
+        let mut y = top;
+        if lines >= 1.0 {
+            if let Some(l) = p.lines(f.shown_name(), inner.w, &big) {
+                p.push_clip(RectF { y: top, h: lines * line, ..inner });
+                p.draw_lines(&l, inner.x, top, theme.text);
+                p.pop_clip();
+                let used = (p.text_width(f.shown_name(), &big) / inner.w).ceil().clamp(1.0, lines);
+                y = top + used * line + 2.0;
+            }
+        }
+        if !detail.is_empty() && y + said <= foot.y {
+            let st = TextStyle { size: 11.5, color: if self.failed { theme.accent } else { theme.subtext }, ..TextStyle::default() };
+            // A longer hint than a line takes two.
+            match p.lines(detail, inner.w, &st) {
+                Some(l) => {
+                    p.push_clip(RectF { y, h: (foot.y - 4.0 - y).min(32.0), ..inner });
+                    p.draw_lines(&l, inner.x, y, st.color);
+                    p.pop_clip();
+                }
+                None => p.text(detail, RectF { y, h: 16.0, ..inner }, &st),
+            }
+        }
+        let first = match &f.target {
+            Target::Answer(_) => tr("Copy"),
+            Target::Do(_) => tr("Do it"),
+            _ => tr("Open"),
+        };
+        let second = match &f.target {
+            Target::File(_) => Some(tr("Folder")),
+            t if self.is_running(t) => Some(tr("New window")),
+            _ => None,
+        };
+        let st = TextStyle { size: 12.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() };
+        let w = if second.is_some() { (foot.w - 6.0) / 2.0 } else { foot.w };
+        let b = RectF { w, ..foot };
+        p.round_rect(b, 9.0, theme.accent);
+        p.light_as(b, 9.0);
+        p.text(first, b, &st);
+        hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Open(self.selected)), drag: false });
+        if let Some(label) = second {
+            let b = RectF { x: foot.x + w + 6.0, w, ..foot };
+            p.round_rect(b, 9.0, faint(theme.text, 0x1C));
+            p.light_as(b, 9.0);
+            p.text(label, b, &TextStyle { weight: 600, color: theme.text, ..st });
+            hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Show(self.selected)), drag: false });
         }
     }
 
@@ -390,30 +571,37 @@ impl SearchPanel {
         let clear_w = p.text_width(tr("Clear"), &st).ceil() + 18.0;
         let clear = RectF { x: head.x + head.w - clear_w + 9.0, w: clear_w, ..head };
         hits.push(HitRegion { rect: clear, action: Action::Search(SearchAction::ForgetAll), drag: false });
-        let w = (list.w - COLUMN_GAP * (COLUMNS - 1) as f32) / COLUMNS as f32;
-        let (_, row_h) = recent_fit(list.h - RECENT_HEAD);
-        for i in 0..self.found.len().min(self.rows * COLUMNS) {
-            let (column, row) = (i / self.rows, i % self.rows);
-            let r = RectF { x: list.x + column as f32 * (w + COLUMN_GAP), y: list.y + RECENT_HEAD + row as f32 * row_h, w, h: row_h };
-            self.draw_recent_row(p, r, i, hits);
+        let w = (list.w - START_GAP * (RECENT_COLUMNS - 1) as f32) / RECENT_COLUMNS as f32;
+        let (rows, row_h) = recent_fit(list.h - RECENT_HEAD);
+        for i in 0..self.found.len().min(rows * RECENT_COLUMNS) {
+            let (column, row) = ((i % RECENT_COLUMNS) as f32, (i / RECENT_COLUMNS) as f32);
+            let r = RectF { x: list.x + column * (w + START_GAP), y: list.y + RECENT_HEAD + row * row_h, w, h: row_h - 4.0 };
+            self.draw_recent_tile(p, r, i, hits);
         }
     }
 
-    fn draw_recent_row(&self, p: &mut Painter, r: RectF, i: usize, hits: &mut Vec<HitRegion>) {
+    fn draw_recent_tile(&self, p: &mut Painter, r: RectF, i: usize, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let f = &self.found[i];
-        let here = i == self.selected && !self.waits_for_word();
+        let here = i == self.selected;
         if here {
             p.round_rect(r, 9.0, faint(theme.accent, 0x2A));
-            p.block(RectF { w: 3.0, ..r }, theme.accent);
+            p.block(RectF { h: 2.0, ..r }, theme.accent);
         }
-        let x = self.draw_icon(p, r, f);
-        let forget = RectF { x: r.x + r.w - FORGET_W - 4.0, w: FORGET_W, ..r };
-        p.icon(GLYPH_FORGET, forget, 9.0, theme.subtext);
-        let st = TextStyle { size: 13.0, color: theme.text, ..TextStyle::default() };
+        p.light_as(r, 9.0);
+        let k = 22.0;
+        let top = r.y + (r.h - k - 17.0) / 2.0;
+        let icon = RectF { x: r.x + (r.w - k) / 2.0, y: top, w: k, h: k };
+        match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
+            Some(bmp) => p.scaled_image(bmp, icon),
+            None => p.icon(glyph_of(&f.target), icon, 18.0, theme.subtext),
+        }
+        let st = TextStyle { size: 11.0, color: theme.text, align: Align::Center, ..TextStyle::default() };
         let name = if here && self.failed { tr("Couldn't be opened") } else { f.shown_name() };
-        p.text(name, RectF { x, w: forget.x - x - 4.0, ..r }, &st);
+        p.text(name, RectF { x: r.x + 5.0, y: top + k + 3.0, w: r.w - 10.0, h: 15.0 }, &st);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
+        let forget = RectF { x: r.x + r.w - FORGET, y: r.y + 1.0, w: FORGET, h: FORGET };
+        p.icon(GLYPH_FORGET, forget, 7.5, faint(theme.subtext, 0x90));
         hits.push(HitRegion { rect: forget, action: Action::Search(SearchAction::Forget(i)), drag: false });
     }
 
@@ -427,15 +615,6 @@ impl SearchPanel {
         }
         icon.x + ICON + 10.0
     }
-
-    fn draw_hint(&self, p: &mut Painter, r: RectF) {
-        let theme = p.theme.clone();
-        let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-        let y = r.y + r.h / 2.0 - 22.0;
-        p.text(tr("Apps, Windows settings and your files, by name"), RectF { y, h: 20.0, ..r }, &st);
-        let keys = if self.no_files { tr("Windows' search isn't running, so files are left out") } else { tr("Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes") };
-        p.text(keys, RectF { y: y + 22.0, h: 20.0, ..r }, &TextStyle { size: 11.5, ..st });
-    }
 }
 
 impl Panel for SearchPanel {
@@ -448,6 +627,8 @@ impl Panel for SearchPanel {
         // Apps may have been installed since; the old list serves meanwhile.
         shell.apps();
         self.many = ctx.cfg.search.new_window.clone();
+        let has = |id: PanelId| ctx.cfg.panels.iter().any(|p| p == id.config_name());
+        self.can = Can { task: has(PanelId::Todo), note: has(PanelId::Notes), ask: command::assistant(&ctx.cfg.ai), focused: false };
         self.forget_windows();
         self.index.get_or_insert_with(|| Files::start(ctx.tx.clone()));
         if !self.recent.is_loaded() {
@@ -472,24 +653,35 @@ impl Panel for SearchPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let bar = RectF { h: FIELD_H, ..area };
-        // Large words on a line, not in a box.
-        let line = if self.field.active() { theme.accent } else { faint(theme.text, 0x50) };
-        p.block(RectF { y: bar.y + bar.h - 2.0, h: 2.0, ..bar }, line);
-        p.light_as(RectF { h: bar.h - 2.0, ..bar }, 8.0);
-        p.icon(GLYPH_SEARCH, RectF { x: bar.x + bar.w - 30.0, w: 28.0, ..bar }, 17.0, theme.accent);
-        self.field.draw(p, RectF { x: bar.x + 4.0, w: bar.w - 44.0, ..bar }, tr("Search"), 20.0);
+        p.card(bar);
+        p.light_as(bar, 9.0);
+        let mark = RectF { w: FIELD_H, ..bar };
+        p.round_rect(mark, 10.0, if self.field.active() { theme.accent } else { faint(theme.accent, 0x2A) });
+        p.icon(GLYPH_SEARCH, mark, 16.0, if self.field.active() { INK } else { theme.accent });
+        self.field.draw(p, RectF { x: bar.x + FIELD_H + 12.0, w: bar.w - FIELD_H - 22.0, ..bar }, tr("Find it, work it out or get it done"), 15.0);
         hits.push(HitRegion { rect: bar, action: Action::Search(SearchAction::Focus), drag: false });
         let list = RectF { y: area.y + FIELD_H + FIELD_GAP, h: area.h - FIELD_H - FIELD_GAP, ..area };
-        if self.shows_recent() && !self.found.is_empty() {
-            self.rows = recent_fit(list.h - RECENT_HEAD).0;
-            self.draw_recent(p, list, hits);
+        if self.shows_recent() {
+            self.draw_starts(p, list, hits);
+            let taken = start_rows(list.h) as f32 * (START_H + START_GAP) + 4.0;
+            let rest = RectF { y: list.y + taken, h: (list.h - taken).max(0.0), ..list };
+            if self.no_files {
+                let st = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
+                p.text(tr("Windows' search isn't running, so files are left out"), RectF { h: RECENT_HEAD, ..rest }, &st);
+            } else if !self.found.is_empty() && recent_fit(rest.h - RECENT_HEAD).0 > 0 {
+                self.draw_recent(p, rest, hits);
+            }
             return;
         }
         self.rows = ((list.h / ROW_H).floor() as usize).max(1);
         if self.found.is_empty() {
-            self.draw_hint(p, list);
+            let about = if self.no_files { tr("Windows' search isn't running, so files are left out") } else { tr("Nothing is at that place") };
+            p.empty(list, tr("Nothing found"), about);
             return;
         }
+        let card = (list.w * CARD_PART).floor();
+        self.draw_card(p, RectF { x: list.x + list.w - card, w: card, ..list }, hits);
+        let list = RectF { w: list.w - card - 10.0, ..list };
         let content = self.found.len() as f32 * ROW_H;
         self.room = list.h;
         if self.seen != self.selected {
@@ -526,6 +718,21 @@ impl Panel for SearchPanel {
                     self.refresh();
                 }
             }
+            SearchAction::Start(i) => {
+                let Some(s) = self.starts().into_iter().nth(*i) else { return false };
+                match s.does {
+                    Some(what) => {
+                        self.field.let_go();
+                        ctx.tx.send(AppEvent::CloseIsland);
+                        ctx.tx.send(AppEvent::Do(what));
+                    }
+                    None => {
+                        self.field.focus(ctx.hwnd);
+                        self.field.text = s.typed.into();
+                        self.look();
+                    }
+                }
+            }
             SearchAction::ForgetAll => {
                 self.recent.clear();
                 self.refresh();
@@ -560,7 +767,7 @@ impl Panel for SearchPanel {
     }
 
     fn on_key(&mut self, key: VIRTUAL_KEY, _ctx: &mut Ctx) -> bool {
-        let to = if self.shows_recent() { moved_across(self.selected, key, self.rows, self.found.len()) } else { moved(self.selected, key, self.rows, self.found.len()) };
+        let to = if self.shows_recent() { moved_across(self.selected, key, RECENT_COLUMNS, self.found.len()) } else { moved(self.selected, key, self.rows, self.found.len()) };
         let Some(to) = to else { return false };
         self.selected = to;
         (self.web_meant, self.failed) = (true, false);
@@ -646,14 +853,10 @@ mod tests {
     }
 
     #[test]
-    fn recent_fits_five_rows_at_the_default_height_and_fills_the_list() {
-        // The island's default open height (260) less the tabs, margins,
-        // search field and the "Recent" line.
-        let room = 260.0 - 40.0 - 6.0 - 16.0 - FIELD_H - FIELD_GAP - RECENT_HEAD;
-        let (rows, h) = recent_fit(room);
-        assert_eq!(rows, 5);
-        assert!((rows as f32 * h - room).abs() < 0.01, "no gap under the last row");
-        assert_eq!(recent_fit(10.0).0, 1, "always one row");
+    fn a_small_island_keeps_one_row_of_things_to_do_and_no_half_tiles() {
+        assert_eq!((start_rows(218.0), start_rows(150.0)), (2, 1));
+        assert_eq!(recent_fit(94.0).0, 2);
+        assert_eq!((recent_fit(60.0).0, recent_fit(20.0).0), (1, 0));
     }
 
     #[test]
@@ -679,12 +882,33 @@ mod tests {
     }
 
     #[test]
-    fn left_and_right_go_to_the_other_column_if_there_is_a_row() {
-        assert_eq!(moved_across(1, VK_RIGHT, 5, 10), Some(6));
-        assert_eq!(moved_across(6, VK_LEFT, 5, 10), Some(1));
-        assert_eq!(moved_across(3, VK_RIGHT, 5, 7), Some(3));
-        assert_eq!(moved_across(1, VK_LEFT, 5, 7), Some(1));
-        assert_eq!(moved_across(4, VK_DOWN, 5, 7), Some(5));
+    fn arrows_move_among_the_tiles_and_stop_at_the_edges() {
+        assert_eq!(moved_across(1, VK_RIGHT, 5, 10), Some(2));
+        assert_eq!(moved_across(0, VK_LEFT, 5, 10), Some(0));
+        assert_eq!(moved_across(1, VK_DOWN, 5, 10), Some(6));
+        assert_eq!(moved_across(3, VK_DOWN, 5, 7), Some(3));
+        assert_eq!(moved_across(6, VK_UP, 5, 7), Some(1));
+        assert_eq!(moved_across(9, VK_RIGHT, 5, 10), Some(9));
+        assert_eq!(moved_across(0, VK_DOWN, 5, 0), None);
+    }
+
+    #[test]
+    fn a_typed_command_comes_first_and_the_measure_is_worked_out() {
+        let mut s = SearchPanel::new();
+        s.field.text = "focus 45".into();
+        s.look();
+        assert_eq!(s.found[0].target, Target::Do(Do::Focus(45)));
+        s.field.text = "5 ft to cm".into();
+        s.look();
+        assert!(s.found[0].name == "= 152.4 cm" && s.found[0].target == Target::Answer("152.4".into()));
+    }
+
+    #[test]
+    fn only_what_there_is_a_tab_for_is_offered() {
+        let mut s = SearchPanel::new();
+        assert!(s.starts().iter().all(|t| !t.typed.starts_with("todo") && !t.typed.starts_with("ask")));
+        s.can = Can { task: true, note: true, ask: Some(("Claude", "https://claude.ai/new?q=")), focused: false };
+        assert_eq!(s.starts().iter().filter(|t| t.does.is_none()).count(), 4);
     }
 
     fn opened(names: &[&str]) -> SearchPanel {
@@ -714,10 +938,10 @@ mod tests {
         let names = ["Holiday plan.docx", "A file with quite a long name that has to be cut somewhere.pdf", "Budget.xlsx", "Photos", "Song.mp3", "Notes.txt", "Invoice.pdf", "Report.docx", "Slides.pptx", "Plan.png"];
         let mut s = opened(&names);
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("search-recent", 528, 198, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 198.0 }, &mut hits));
+        crate::ui::painter::shot::take("search-recent", 520, 264, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 520.0, h: 264.0 }, &mut hits));
         let has = |a: SearchAction| hits.iter().any(|h| matches!(&h.action, Action::Search(b) if *b == a));
         assert!(has(SearchAction::Open(9)) && has(SearchAction::Forget(9)) && has(SearchAction::ForgetAll));
-        assert!(hits.iter().all(|h| h.rect.y + h.rect.h <= 198.0));
+        assert!(hits.iter().all(|h| h.rect.y + h.rect.h <= 264.0));
     }
 
     #[test]
@@ -770,6 +994,14 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_search() {
         let mut s = opened(&["Holiday plan.docx", "Budget.xlsx", "Photos", "Evening.mp3", "Notes.txt", "Invoice.pdf", "Report.docx", "Slides.pptx"]);
+        s.can = Can { ask: command::assistant(&crate::config::AiCfg::default()), ..Can::default() };
         crate::ui::painter::shot::tab(PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        s.files = vec!["D:\\Trip\\Holiday plan.docx".into(), "D:\\Trip\\Old\\Holiday photos.zip".into(), "D:\\Family\\Holiday budget.xlsx".into()];
+        s.field.text = "holiday".into();
+        s.refresh();
+        crate::ui::painter::shot::tab_as("tab-search-found", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        s.field.text = "focus 45".into();
+        s.look();
+        crate::ui::painter::shot::tab_as("tab-search-focus", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
     }
 }

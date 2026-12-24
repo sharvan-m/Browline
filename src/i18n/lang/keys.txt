@@ -7,6 +7,7 @@ A note before events
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
+AI assistants
 About Browline
 About this PC
 Accessibility
@@ -14,9 +15,10 @@ Activation
 Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
+Add the task “{}”
 Add your own
+Adjust
 Airplane mode
-Alerts
 All
 All apps
 All day
@@ -29,12 +31,17 @@ Animation speed
 Anime
 App
 Appearance
-Apps listed in the Task Manager tab
+Apps listed under Watch
 Apps not kept
 Apps on each screen
 Apps show up here once they play something.
-Apps, Windows settings and your files, by name
+Apps, processor and memory
+Apps, settings, files, sums and commands
 Area
+Ask
+Ask is full: hide one to add another.
+Ask {}
+Ask {}: {}
 Assistants
 Auto
 Auto-hide
@@ -67,12 +74,14 @@ Built-in screen
 Busy
 CPU
 Calendar
+Calendar and reminders
 Calm
 Camera
 Can't be read
 Cancel
 Caps Lock
 Cast
+Catch up
 Centred
 Change
 Changing…
@@ -88,7 +97,7 @@ Clear sky
 Clear unpinned?
 Clear?
 Click
-Click one to show or hide it in the AI tab
+Click one to show or hide it under Ask
 Click to add
 Clicking an item also pastes it where you were typing
 Clipboard
@@ -114,13 +123,13 @@ Colours of the island
 Connect
 Connected
 Connected, secured
-Controls
 Convert
 Convert files
 Converted
-Copied, and kept in the Tools tab
+Copied, and kept under Make
 Copy
 Copy screenshots
+Copy text
 Copy text from the screen
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
@@ -143,6 +152,7 @@ Data usage
 Date and time
 Date on the island's clock
 Day and month
+Decorate
 Default apps
 Delete it?
 Delete settings and history too
@@ -152,35 +162,39 @@ Disconnect
 Disconnected
 Disk Management
 Display
+Do
+Do it
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
 Drives
 Drizzle
 Drop files here
-Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
 Empty
 End
 End task
 Energy saver
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Environment variables
 Events from the calendars you use
 Every screen
 Export
 Extend
 Fetched from LRCLIB using only the song title and artist
-File shelf
 Files
+Files to hand for later
+Find
 Find an app
+Find it, work it out or get it done
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
 Fit
 Fitted to its apps, or along the whole edge like Windows' taskbar
 Floating
 Floating leaves a gap above; hanging touches the top edge
 Floating shape only
+Focus
+Focus for {} min
 Fog
 Folder
 Folder with 1 item
@@ -188,13 +202,13 @@ Folder with 10,000 items or more
 Folder with {} items
 Follow mouse
 Fonts
-For the weather in the Widgets tab
+For the weather under Glance
 Force end
 Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
-From the section you switch "Daily" on for in the Wallpapers tab
+From the section you switch "Daily" on for under Decorate
 From the top
 Full over maximised windows
 Full width
@@ -208,6 +222,7 @@ Get LibreOffice
 Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
+Glance
 Glass
 Glasses
 Google Calendar, Outlook or Todoist, by their secret link
@@ -221,7 +236,6 @@ Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
 Hover
 How fast the dock moves
@@ -252,28 +266,32 @@ Island in the music's colour
 It couldn't be put in that folder: {}
 It couldn't be saved
 It couldn't be started: {}
-It is in the AI tab already.
 It is in {}
 It is only for this account and doesn't start with Windows unless you choose so in Settings.
+It is under Ask already.
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Jot
+Keep
 Keep it
 Keep on the shelf
 Keep password copies
 Keep room for the island
 Keep what you copy
 Keeps the time in view even when a fullscreen app is open
-Kept in the Tools tab
+Kept under Make
 Keyboard language
 Language
 Language and region
 Last: {}
 Last: {} · {}
 Left
+Left: memory in use. Right: the battery. A focus session fills them instead.
 Length
+Lenses as gauges
 LibreOffice couldn't convert that file
 LibreOffice isn't there any more
 LibreOffice took too long
@@ -281,11 +299,15 @@ Licence
 Light
 Line on Show desktop
 Links
+Listen
 Live captions
 Loading controls…
 Local Security Policy
 Location
 Lock screen
+Lock the PC
+Look back
+Look up: your focus session is over
 Looking for apps on this PC…
 Looking outside…
 Looking…
@@ -295,6 +317,7 @@ Lyrics and colours while something plays
 Lyrics on closed island
 Magnifier
 Main screen
+Make
 Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
@@ -341,8 +364,10 @@ Never
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
+New task
 New versions from GitHub go in while you are away from the PC
 New wallpaper every day
+New window
 Next to the original, which is unchanged
 Next: {}
 Night light
@@ -379,25 +404,27 @@ Not set up
 Not supported on this Windows build
 Not there now
 Notch
+Note written
 Notes
 Nothing came out of that file
 Nothing copied yet
 Nothing counted here yet
+Nothing found
+Nothing is at that place
 Nothing on this day
 Nothing playing
 Nothing to do
 Notification access is off
 Notifications
-Notifications aren't set up: {}. You can do it later in the Notifications tab.
+Notifications aren't set up: {}. You can do it later under Catch up.
 Notifications couldn't be set up: {}
 Notifications in the island
 Notifications need your permission
-Notifications: not set up yet: see the Notifications tab
+Notifications: not set up yet: see Catch up
 Notifications: set up
 Ocean
 Of the words in the island, the dock and Settings
 Off
-Off: nothing is counted. It never leaves your PC.
 Off: the Windows key still opens Start
 Office couldn't be started
 Office couldn't convert that file
@@ -427,15 +454,16 @@ Open island key
 Open network
 Open width
 Open {}
+Opens Find from any app
 Opens Windows' search
 Opens or closes the island from any app
-Opens the Search tab from any app
 Or copy a website's link or a program's path, then press Paste link.
 Other screen
 Over maximised windows
 PC screen only
 Paired
 Partly cloudy
+Paste
 Paste link
 Paste on click
 Pause notch
@@ -444,9 +472,11 @@ Permission wasn't given
 Photos
 Pick an area or a window, from any app
 Picture
+Pictures, sound, videos, documents
 Pin to taskbar
 Pinned
 Pinned items are always kept
+Plan
 Player doesn't report progress
 Player to follow
 Point at the closed island, or click it
@@ -456,6 +486,7 @@ Popups
 Power and battery
 Power plans
 Press Enter to save
+Press Enter twice to look it up on Google
 Preview files with Space
 Printers and scanners
 Privacy and security
@@ -464,7 +495,6 @@ Project
 Project page
 Push the pointer against the edge to bring the dock back
 Quick
-Quick Controls
 Quick settings
 Quick settings button
 Quit
@@ -492,12 +522,13 @@ Saved {} ago
 Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
 Screen
-Screen time
+Screen time. Off: nothing is counted, and it never leaves your PC.
 Screen {}
 Screens
 Screenshot
 Screenshot key
 Screenshot taken
+Screenshots, text from the screen, file converter
 Scroll over the dock to turn the volume
 Search
 Search key
@@ -512,7 +543,6 @@ Settings and clipboard history live here
 Settings error
 Settings, notes, tasks and reminders in one file
 Shape
-Shelf
 Show Windows taskbar
 Show Windows' taskbar
 Show desktop
@@ -551,18 +581,24 @@ Startup and where the island shows
 Startup apps
 Sticky keys
 Sticky keys aren't available
+Stop focus, {} min left
+Stop the focus session
 Stopped; the rest wasn't converted
 Storage
 Sunset
 Synced lyrics
 System properties
 Tabs
+Take a screenshot of an area
+Take a screenshot of the whole screen
 Task Manager
 Task Manager order
 Task Manager rows
+Task added
 Taskbar
 Taskbar settings
 Tasks
+Tasks with days
 Temperature
 Text
 Text copied
@@ -582,7 +618,6 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
 The 5-hour and weekly limits, from Claude Code's status line
-The AI tab is full: hide one to add another.
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The clipboard has no link or program path.
@@ -629,9 +664,7 @@ To {}  ·  {}%
 Today
 Today {} to {}
 Today's
-Todo
 Tomorrow
-Tools
 Top
 Touchpad
 Town or city
@@ -642,6 +675,7 @@ Try again
 Try another word, or another tab
 Turn auto-hide off
 Turn auto-hide on
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.
 Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
@@ -659,7 +693,6 @@ Update
 Update by itself
 Update ready
 Updated
-Usage
 Use Browline's taskbar
 VPN
 Version {}
@@ -670,14 +703,19 @@ Volume mixer
 Volume per app
 Volume with the wheel
 Volume, Wi-Fi and more in one click
+Volume, brightness, Wi-Fi and more
 Wait for this one first
 Wallpaper
 Wallpapers
+Watch
 Weather
+Weather, drives and a timer
 Website
 Weekday
 What drops down from the island
+What is playing
 What the closed island shows
+What you copied
 What you copy, kept for later
 Whatever you start shows up here
 When a network connects or disconnects
@@ -686,7 +724,7 @@ When several apps have music, the island shows this one
 Where Browline goes
 Where things are kept, and the version
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English
-Which assistants the AI tab shows
+Which assistants show under Ask
 Which monitor shows the island
 Which one?
 Which tabs the open island has, and their keys
@@ -695,7 +733,6 @@ Wi-Fi
 Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
-Widgets
 Windows
 Windows Security
 Windows Update
@@ -731,8 +768,10 @@ With more than one screen
 With the app that uses the most of it
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
+Work it out
 Working on it…
 Write something down…
+Write the note “{}”
 W{}
 Yesterday
 You're all caught up
@@ -762,6 +801,7 @@ under 1 min
 {} is ready
 {} is taken by another app. Pick other keys in Settings.
 {} min
+{} min. Rest your eyes for a moment.
 {} more, scroll here
 {} on the shelf
 {} pictures

@@ -1,4 +1,5 @@
-//! A tile for every assistant the user keeps, with drag-to-reorder.
+//! The logo of every assistant the user keeps, nothing else, with
+//! drag-to-reorder.
 
 use std::collections::HashMap;
 use std::time::Instant;
@@ -11,18 +12,18 @@ use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::ui::brand::Brands;
 use crate::ui::hit::{Action, HitRegion};
-use crate::ui::painter::{Painter, TextStyle};
+use crate::ui::painter::{Align, Painter, TextStyle};
 
-const COLUMNS: usize = 3;
-const GAP: f32 = 6.0;
+/// The most logos side by side.
+const MOST_COLUMNS: usize = 7;
+const GAP: f32 = 8.0;
 const RADIUS: f32 = 10.0;
 const TILE_ALPHA: u8 = 0x12;
-const LOGO: f32 = 22.0;
-/// Between a logo and its name.
-const SPACE: f32 = 10.0;
+/// A logo's part of its tile, and the largest it gets.
+const LOGO_PART: f32 = 0.46;
+const LOGO_MAX: f32 = 46.0;
 
-/// A website's tile and an app's until its icon is read.
-const GLYPH_SITE: char = '\u{E774}';
+/// An app's tile until its icon is read.
 const GLYPH_APP: char = '\u{E71D}';
 
 /// Pointer travel (DIP) before a press turns into a reorder drag.
@@ -123,15 +124,22 @@ impl Default for AiPanel {
     }
 }
 
-/// The tallest a tile gets.
-const TILE_MAX: f32 = 52.0;
+/// How many logos of `n` go side by side in `area`: as many as leave each
+/// the most room.
+fn columns(n: usize, area: RectF) -> usize {
+    let room = |c: usize| {
+        let rows = n.div_ceil(c).max(1);
+        ((area.w - GAP * (c - 1) as f32) / c as f32).min((area.h - GAP * (rows - 1) as f32) / rows as f32)
+    };
+    (1..=n.clamp(1, MOST_COLUMNS)).max_by(|&a, &b| room(a).total_cmp(&room(b))).unwrap_or(1)
+}
 
-/// Tile number `i` of `n`: three to a row, or two while there are few.
+/// Tile number `i` of `n`; together they fill `area`.
 fn tile(i: usize, n: usize, area: RectF) -> RectF {
-    let cols = if n <= 8 { n.clamp(1, 2) } else { COLUMNS };
+    let cols = columns(n, area);
     let rows = n.div_ceil(cols).max(1);
     let w = (area.w - GAP * (cols - 1) as f32) / cols as f32;
-    let h = ((area.h - GAP * (rows - 1) as f32) / rows as f32).min(TILE_MAX);
+    let h = (area.h - GAP * (rows - 1) as f32) / rows as f32;
     RectF { x: area.x + (i % cols) as f32 * (w + GAP), y: area.y + (i / cols) as f32 * (h + GAP), w, h }
 }
 
@@ -280,20 +288,22 @@ impl AiPanel {
             p.card(rect);
         }
 
-        // The logo beside the name, on tiles as low as there are many.
-        let logo_size = (LOGO + 2.0 * lift).min(rect.h - 8.0);
-        let logo = RectF { x: rect.x + 14.0, y: rect.y + (rect.h - logo_size) / 2.0, w: logo_size, h: logo_size };
+        let size = (rect.w.min(rect.h) * LOGO_PART).min(LOGO_MAX) + 3.0 * lift;
+        let logo = RectF { x: rect.x + (rect.w - size) / 2.0, y: rect.y + (rect.h - size) / 2.0, w: size, h: size };
         match &item.face {
             Face::Brand(brand) => self.brands.draw(p, *brand, logo),
             Face::App(source) => match crate::ui::app_icons::get(source) {
                 Some(bmp) => p.scaled_image(&bmp, logo),
-                None => p.icon(GLYPH_APP, logo, 18.0 + lift, theme.subtext),
+                None => p.icon(GLYPH_APP, logo, size * 0.8, theme.subtext),
             },
-            Face::Site => p.icon(GLYPH_SITE, logo, 18.0 + lift, theme.text),
+            // A website has no logo here: its first letter is its mark.
+            Face::Site => {
+                p.round_rect(logo, 10.0, theme.accent);
+                let letter: String = item.name.chars().take(1).flat_map(char::to_uppercase).collect();
+                let st = TextStyle { size: size * 0.56, weight: 700, color: Rgba(0x1E, 0x13, 0x0C, 0xFF), align: Align::Center, ..TextStyle::default() };
+                p.text(&letter, logo, &st);
+            }
         }
-        let name = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
-        let x = logo.x + logo_size + SPACE;
-        p.text(&item.name, RectF { x, w: rect.x + rect.w - 8.0 - x, ..rect }, &name);
     }
 }
 
@@ -467,19 +477,18 @@ mod tests {
     const AREA: RectF = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
 
     #[test]
-    fn every_assistant_has_a_tile_of_its_own_with_room_for_its_name() {
+    fn every_assistant_has_a_logo_of_its_own_and_they_fill_the_tab() {
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("ai", 528, 202, |p| {
-            AiPanel::default().draw(p, AREA, &mut hits);
-            let st = TextStyle { size: 11.0, weight: 600, ..TextStyle::default() };
-            for link in &super::super::LINKS {
-                assert!(p.text_width(link.name, &st) <= tile(0, super::super::LINKS.len(), AREA).w, "{}", link.name);
-                assert!(link.url.starts_with("https://"));
-            }
-        });
+        crate::ui::painter::shot::take("ai", 528, 202, |p| AiPanel::default().draw(p, AREA, &mut hits));
         assert_eq!(hits.len(), super::super::LINKS.len());
-        let last = hits.last().unwrap().rect;
-        assert!(last.x + last.w <= AREA.w + 0.01 && last.y + last.h <= AREA.h + 0.01);
+        assert!(super::super::LINKS.iter().all(|l| l.url.starts_with("https://")));
+        let bottom = hits.iter().map(|h| h.rect.y + h.rect.h).fold(0.0, f32::max);
+        assert!((bottom - AREA.h).abs() < 0.01);
+        assert!(hits.iter().all(|h| h.rect.x + h.rect.w <= AREA.w + 0.01));
+        for n in 1..=super::super::MAX_TILES {
+            let t = tile(n - 1, n, AREA);
+            assert!(t.w.min(t.h) > 50.0 && t.y + t.h <= AREA.h + 0.01, "{n}: {t:?}");
+        }
     }
 
     #[test]
@@ -492,10 +501,11 @@ mod tests {
         assert_eq!(target_slot(gap_x, mid_y, 0, count, AREA), 0);
         assert_eq!(target_slot(second.x + second.w / 2.0, mid_y, 0, count, AREA), 1);
 
-        let second_row = tile(COLUMNS + 2, count, AREA);
+        let below = columns(count, AREA) + 2;
+        let second_row = tile(below, count, AREA);
         assert_eq!(
             target_slot(second_row.x + second_row.w / 2.0, second_row.y + second_row.h / 2.0, 0, count, AREA),
-            COLUMNS + 2
+            below
         );
         assert_eq!(target_slot(AREA.w + 40.0, AREA.h + 40.0, 0, count, AREA), count - 1);
         let last_partial = tile(14, 15, AREA);

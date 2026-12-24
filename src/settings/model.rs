@@ -9,14 +9,6 @@ use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
 use crate::window::hotkeys::Hotkey;
 
-/// What to say about a tab besides its name.
-fn panel_words(id: PanelId) -> &'static str {
-    match id {
-        PanelId::ScreenTime => k!("Off: nothing is counted. It never leaves your PC."),
-        _ => "",
-    }
-}
-
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
@@ -62,12 +54,23 @@ pub struct Row {
     pub control: Control,
     /// Starts a new card, apart from the rows above.
     pub apart: bool,
+    /// When it can be changed; always without one.
+    pub needs: Option<fn(&Config) -> bool>,
 }
 
 impl Row {
     /// The same row, at the top of a card of its own.
     fn apart(self) -> Row {
         Row { apart: true, ..self }
+    }
+
+    /// The same row, which can only be changed while `on` says so.
+    fn needs(self, on: fn(&Config) -> bool) -> Row {
+        Row { needs: Some(on), ..self }
+    }
+
+    pub fn locked(&self, cfg: &Config) -> bool {
+        self.needs.is_some_and(|on| !on(cfg))
     }
 }
 
@@ -107,7 +110,12 @@ pub struct Page {
 }
 
 fn row(label: &'static str, desc: &'static str, control: Control) -> Row {
-    Row { label, desc, control, apart: false }
+    Row { label, desc, control, apart: false, needs: None }
+}
+
+/// The dock's settings: all but its own switch wait until that is on.
+fn on_the_dock(rows: Vec<Row>) -> Vec<Row> {
+    rows.into_iter().enumerate().map(|(i, r)| if i > 0 && r.needs.is_none() { r.needs(|c| c.taskbar.enabled) } else { r }).collect()
 }
 
 /// Which rows share a card: a block control has one to itself, the tabs
@@ -197,6 +205,11 @@ pub fn pages() -> Vec<Page> {
                     },
                 ).apart(),
                 row(
+                    k!("Lenses as gauges"),
+                    k!("Left: memory in use. Right: the battery. A focus session fills them instead."),
+                    toggle("island", "gauges", |c| c.island.gauges),
+                ).needs(|c| c.island.idle == Idle::Logo),
+                row(
                     k!("Date on the island's clock"),
                     k!("Shown beside the time; Windows means your short date"),
                     Control::Choice {
@@ -217,7 +230,7 @@ pub fn pages() -> Vec<Page> {
                             ClockDate::Iso => "iso",
                         },
                     },
-                ),
+                ).needs(|c| c.island.idle == Idle::Clock || c.island.fullscreen_clock || c.music.clock),
                 row(
                     k!("Thin line while music plays"),
                     k!("The closed island stays a thin line; hover it to see the music"),
@@ -330,10 +343,10 @@ pub fn pages() -> Vec<Page> {
             glyph: '\u{E75B}',
             subtitle: k!("Browline's own dock"),
             colour: Rgba(0x2F, 0x7F, 0xEA, 0xFF),
-            rows: vec![
+            rows: on_the_dock(vec![
                 row(
                     k!("Use Browline's taskbar"),
-                    k!("Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar."),
+                    k!("Turn it on to change the settings below. Windows' own taskbar hides meanwhile."),
                     toggle("taskbar", "enabled", |c| c.taskbar.enabled),
                 ),
                 row(
@@ -409,8 +422,8 @@ pub fn pages() -> Vec<Page> {
                             BarHide::Maximized | BarHide::Off => "maximized",
                         },
                     },
-                ),
-                row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)),
+                ).needs(|c| c.taskbar.enabled && c.taskbar.hiding() != BarHide::Off),
+                row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)).needs(|c| c.taskbar.enabled && c.taskbar.hiding() == BarHide::Off),
                 row(
                     k!("Screens"),
                     "",
@@ -516,7 +529,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Size"), k!("How thick the dock is"), slider("taskbar", "height", 32.0, 72.0, 2.0, "", |c| c.taskbar.height_dip())),
                 row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, 150.0, 10.0, "%", |c| c.taskbar.icons.clamp(100.0, 150.0))),
                 row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 24.0, 1.0, "", |c| c.taskbar.gap.clamp(0.0, 24.0))),
-            ],
+            ]),
         },
         Page {
             title: k!("Tabs"),
@@ -525,11 +538,11 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x13, 0xAF, 0xA8, 0xFF),
             rows: PANELS
                 .iter()
-                .filter_map(|name| PanelId::from_config_name(name).map(|id| row(id.title(), panel_words(id), Control::Panel(name))))
+                .filter_map(|name| PanelId::from_config_name(name).map(|id| row(id.title(), id.about(), Control::Panel(name))))
                 .chain([
                     row(
                         k!("Search key"),
-                        k!("Opens the Search tab from any app"),
+                        k!("Opens Find from any app"),
                         Control::Choice {
                             table: "search",
                             key: "key",
@@ -549,10 +562,10 @@ pub fn pages() -> Vec<Page> {
                     ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
-                    row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
+                    row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for under Decorate"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
                     row(
                         k!("Temperature"),
-                        k!("For the weather in the Widgets tab"),
+                        k!("For the weather under Glance"),
                         Control::Choice {
                             table: "widgets",
                             key: "units",
@@ -560,7 +573,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| c.widgets.units.name(),
                         },
                     ),
-                    row(k!("Task Manager rows"), k!("Apps listed in the Task Manager tab"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
+                    row(k!("Task Manager rows"), k!("Apps listed under Watch"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
                     row(
                         k!("Task Manager order"),
                         "",
@@ -577,10 +590,10 @@ pub fn pages() -> Vec<Page> {
         Page {
             title: k!("AI"),
             glyph: '\u{E99A}',
-            subtitle: k!("Which assistants the AI tab shows"),
+            subtitle: k!("Which assistants show under Ask"),
             colour: Rgba(0x6E, 0x5B, 0xF0, 0xFF),
             rows: vec![
-                row(k!("Assistants"), k!("Click one to show or hide it in the AI tab"), Control::AiAssistants),
+                row(k!("Assistants"), k!("Click one to show or hide it under Ask"), Control::AiAssistants),
                 row(k!("Add your own"), k!("AI apps on this PC, a website, or any program"), Control::AiAdd),
             ],
         },
@@ -781,7 +794,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..9, 9..14, 14..15]);
+        assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

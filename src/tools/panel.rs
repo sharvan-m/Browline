@@ -1,4 +1,5 @@
-//! The Tools tab: screenshots in a band at the top, the file converter under it.
+//! The Make tab: pictures of the screen at the left, new files out of old
+//! ones at the right.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,11 +27,11 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 const GAP: f32 = 8.0;
 const PAD: f32 = 14.0;
 const RADIUS: f32 = 16.0;
-const SHOT_W: f32 = 228.0;
-/// The band with the screenshots.
-const SHOTS_H: f32 = 116.0;
-/// Its buttons, in two rows.
-const SHOT_BUTTON_H: f32 = 29.0;
+/// The screen's half of the tab.
+const SHOT_W: f32 = 212.0;
+const SHOT_BUTTON_H: f32 = 34.0;
+/// The least the last screenshots need under the buttons.
+const SHOTS_LEAST: f32 = 34.0;
 const HEAD: f32 = 20.0;
 const BUTTON_H: f32 = 32.0;
 const CHIP_H: f32 = 28.0;
@@ -206,23 +207,23 @@ impl ToolsPanel {
         let theme = p.theme.clone();
         head(p, r, tr("Screenshot"));
         let inner = r.inset(PAD);
-        let left = RectF { w: SHOT_W, ..inner };
-        // The key beside the title, then the two buttons, and the one for text.
-        let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-        let said = p.text_width(tr("Screenshot"), &TextStyle { size: 12.5, weight: 600, ..TextStyle::default() }).ceil() + 10.0;
-        p.text(&self.key, RectF { x: left.x + said, w: (left.w - said).max(0.0), h: HEAD, ..left }, &st);
-        let h = SHOT_BUTTON_H;
-        let y = inner.y + HEAD + 5.0;
-        let w = (left.w - GAP) / 2.0;
-        button(p, RectF { x: left.x, y, w, h }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
-        button(p, RectF { x: left.x + w + GAP, y, w, h }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
-        button(p, RectF { y: y + h + 5.0, h, ..left }, Some(GLYPH_TEXT), tr("Copy text from the screen"), ToolAction::Text, hits);
-        // The last ones, and the folder they are in.
-        let x = left.x + left.w + 18.0;
-        let row = RectF { x, w: inner.x + inner.w - 34.0 - x, ..inner };
         corner(p, r, GLYPH_FOLDER, 13.0, ToolAction::Folder, hits);
+        // A button to a line, the key on the first one's.
+        let top = inner.y + HEAD + 8.0;
+        let mut y = top;
+        for (glyph, label, a) in [(GLYPH_AREA, tr("Area"), ToolAction::Area), (GLYPH_SCREEN, tr("Screen"), ToolAction::Screen), (GLYPH_TEXT, tr("Copy text"), ToolAction::Text)] {
+            let b = RectF { y, h: SHOT_BUTTON_H, ..inner };
+            let key = if a == ToolAction::Area { self.key.as_str() } else { "" };
+            action_row(p, b, glyph, label, key, a, hits);
+            y += SHOT_BUTTON_H + 6.0;
+        }
+        // The last ones, if there is room.
+        let row = RectF { y: y + 4.0, h: inner.y + inner.h - y - 4.0, ..inner };
+        if row.h < SHOTS_LEAST {
+            return;
+        }
         if self.shots.is_empty() {
-            let st = TextStyle { size: 12.0, align: Align::Center, ..st };
+            let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("The last ones show here"), row, &st);
             return;
         }
@@ -248,12 +249,21 @@ impl ToolsPanel {
         let trouble = self.trouble.as_deref();
         match &self.work {
             Work::Empty => {
-                p.icon(GLYPH_FILES, RectF { h: 34.0, ..inner }, 24.0, theme.accent);
-                let mid = TextStyle { align: Align::Center, ..soft };
-                p.text(trouble.unwrap_or(tr("Drop pictures, videos or documents here")), line(38.0), &mid);
+                // One group in the middle: the picture, the words, the button,
+                // each with room of its own.
+                let st = TextStyle { size: 13.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+                let kinds = tr("Pictures, sound, videos, documents");
+                let all = 34.0 + 12.0 + 20.0 + 18.0 + 16.0 + BUTTON_H;
+                let mut y = inner.y + ((inner.h - all) / 2.0).max(0.0);
+                p.icon(GLYPH_FILES, RectF { y, h: 34.0, ..inner }, 28.0, theme.accent);
+                y += 34.0 + 12.0;
+                p.text(trouble.unwrap_or(tr("Drop files here")), RectF { y, h: 20.0, ..inner }, &st);
+                y += 20.0;
+                p.text(kinds, RectF { y, h: 18.0, ..inner }, &TextStyle { align: Align::Center, size: 11.5, ..soft });
+                y += 18.0 + 16.0;
                 let label = tr("Choose files");
-                let w = fit(p, label, 124.0).min(foot.w);
-                button(p, RectF { x: foot.x + (foot.w - w) / 2.0, w, ..foot }, None, label, ToolAction::Choose, hits);
+                let w = fit(p, label, 136.0).min(foot.w);
+                button(p, RectF { x: foot.x + (foot.w - w) / 2.0, y, w, h: BUTTON_H }, None, label, ToolAction::Choose, hits);
             }
             Work::Ready { kind, files } => {
                 corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::Clear, hits);
@@ -266,7 +276,7 @@ impl ToolsPanel {
                     _ => tr("Make it…"),
                 };
                 p.text(trouble.unwrap_or(hint), line(20.0), &soft);
-                let (mut x, mut y) = (inner.x, inner.y + 42.0);
+                let (mut x, mut y) = (inner.x, inner.y + 50.0);
                 let offers = convert::offers(*kind, files, self.engine).into_iter().map(|to| (to.label(), ToolAction::Convert(to)));
                 for (label, action) in offers.chain(missing.then_some((tr("Get LibreOffice"), ToolAction::GetLibre))) {
                     let w = p.text_width(label, &name).ceil() + 2.0 * CHIP_PAD;
@@ -327,6 +337,21 @@ fn corner(p: &mut Painter, r: RectF, glyph: char, size: f32, a: ToolAction, hits
     hits.push(HitRegion { rect: b, action: Action::Tool(a), drag: false });
 }
 
+/// A whole line to press: its picture, its name and its key.
+fn action_row(p: &mut Painter, r: RectF, glyph: char, label: &str, key: &str, a: ToolAction, hits: &mut Vec<HitRegion>) {
+    let theme = p.theme.clone();
+    p.round_rect(r, 9.0, faint(theme.text, BUTTON_ALPHA));
+    p.light_as(r, 9.0);
+    p.icon(glyph, RectF { x: r.x + 6.0, w: 26.0, ..r }, 15.0, theme.accent);
+    let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+    let used = p.text_width(label, &st).ceil() + 2.0;
+    p.text(label, RectF { x: r.x + 38.0, w: used.min(r.w - 44.0), ..r }, &st);
+    let x = r.x + 38.0 + used + 8.0;
+    let soft = TextStyle { size: 10.0, weight: 400, color: theme.subtext, align: Align::Right, ..st };
+    p.text(key, RectF { x, w: (r.x + r.w - 9.0 - x).max(0.0), ..r }, &soft);
+    hits.push(HitRegion { rect: r, action: Action::Tool(a), drag: false });
+}
+
 fn button(p: &mut Painter, r: RectF, glyph: Option<char>, label: &str, a: ToolAction, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     p.round_rect(r, r.h / 2.0, faint(theme.text, BUTTON_ALPHA));
@@ -363,8 +388,9 @@ impl Panel for ToolsPanel {
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
-        self.draw_shots(p, RectF { h: SHOTS_H, ..area }, hits);
-        self.draw_convert(p, RectF { y: area.y + SHOTS_H + GAP, h: area.h - SHOTS_H - GAP, ..area }, hits);
+        let w = SHOT_W.min(area.w * 0.45);
+        self.draw_shots(p, RectF { w, ..area }, hits);
+        self.draw_convert(p, RectF { x: area.x + w + GAP, w: area.w - w - GAP, ..area }, hits);
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -496,6 +522,16 @@ mod tests {
     }
 
     #[test]
+    fn nothing_in_the_converter_touches_its_button() {
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("tools-empty", 520, 264, |p| ToolsPanel::new().draw(p, RectF { x: 0.0, y: 0.0, w: 520.0, h: 264.0 }, &mut hits));
+        let choose = hits.iter().find(|h| h.action == Action::Tool(ToolAction::Choose)).expect("the button").rect;
+        // Middle of its half, and clear of the frame.
+        assert!((choose.x + choose.w / 2.0 - (212.0 + GAP + 520.0) / 2.0).abs() < 1.0 && choose.y + choose.h < 264.0 - PAD);
+        assert!(hits.iter().all(|a| hits.iter().all(|b| a.action == b.action || a.rect.x + a.rect.w <= b.rect.x || b.rect.x + b.rect.w <= a.rect.x || a.rect.y + a.rect.h <= b.rect.y || b.rect.y + b.rect.h <= a.rect.y)), "nothing lies over another");
+    }
+
+    #[test]
     #[ignore = "a picture for the README"]
     fn picture_tools() {
         let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), engine: Some(Engine::Office), ..ToolsPanel::new() };
@@ -505,5 +541,7 @@ mod tests {
             t.shots = (1..3).map(|i| (PathBuf::from(format!("{i}.png")), shot::landscape(p, 320, 180, i), (1920, 1080))).collect();
             t.draw(p, area, hits);
         });
+        t.work = Work::Empty;
+        shot::tab_as("tab-tools-empty", PanelId::Tools, |p, area, hits| t.draw(p, area, hits));
     }
 }

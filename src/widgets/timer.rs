@@ -80,8 +80,8 @@ pub fn now_ms() -> u64 {
     unsafe { GetTickCount64() }
 }
 
-/// Sends `TimerEnded` when the running `t` runs out.
-pub fn wait(t: Timer, tx: EventSender) {
+/// Sends `ended` of this run when the running `t` runs out.
+pub fn wait(t: Timer, tx: EventSender, ended: fn(u64) -> AppEvent) {
     let State::Running { end } = t.state else { return };
     crate::net::spawn("timer", move || {
         loop {
@@ -91,7 +91,7 @@ pub fn wait(t: Timer, tx: EventSender) {
             }
             std::thread::sleep(Duration::from_millis(left.min(LOOK_MS)));
         }
-        tx.send(AppEvent::TimerEnded(t.run));
+        tx.send(ended(t.run));
     });
 }
 

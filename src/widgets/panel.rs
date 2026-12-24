@@ -388,11 +388,11 @@ impl Panel for WidgetsPanel {
             }
             WidgetAction::Start(m) => {
                 self.timer = self.timer.start(*m, now_ms());
-                timer::wait(self.timer, ctx.tx.clone());
+                timer::wait(self.timer, ctx.tx.clone(), AppEvent::TimerEnded);
             }
             WidgetAction::PauseOrGoOn => {
                 self.timer = self.timer.pause_or_go_on(now_ms());
-                timer::wait(self.timer, ctx.tx.clone());
+                timer::wait(self.timer, ctx.tx.clone(), AppEvent::TimerEnded);
             }
             WidgetAction::Stop => self.timer = self.timer.stop(),
             WidgetAction::OpenDrive(letter) => {

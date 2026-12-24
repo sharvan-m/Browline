@@ -29,9 +29,7 @@ Animation speed	एनिमेशन गति
 Anime	एनीमे
 App	ऐप
 Appearance	रूप
-Apps listed in the Task Manager tab	कार्य प्रबंधक टैब में दिखने वाले ऐप्स
 Apps on each screen	हर स्क्रीन पर ऐप्स
-Apps, Windows settings and your files, by name	ऐप्स, Windows सेटिंग्स और आपकी फ़ाइलें, नाम से
 Area	क्षेत्र
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
@@ -108,7 +106,6 @@ Connected, secured	कनेक्ट है, सुरक्षित
 Convert	कन्वर्ट करें
 Convert files	फ़ाइलें कन्वर्ट करें
 Converted	कन्वर्ट हो गया
-Copied, and kept in the Tools tab	कॉपी हुआ और टूल्स टैब में रखा गया
 Copy	कॉपी करें
 Copy screenshots	स्क्रीनशॉट कॉपी करें
 Copy text, links, pictures or files and they show up here	टेक्स्ट, लिंक, चित्र या फ़ाइलें कॉपी करें, वे यहाँ दिखेंगे
@@ -141,17 +138,14 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	कि
 Drives	ड्राइव
 Drizzle	बूँदाबाँदी
 Drop files here	फ़ाइलें यहाँ छोड़ें
-Drop pictures, videos or documents here	चित्र, वीडियो या दस्तावेज़ यहाँ छोड़ें
 Duplicate	डुप्लिकेट
 Dynamic Island and dock	डायनामिक आइलैंड और डॉक
 End	समाप्त करें
 Energy saver	ऊर्जा बचतकर्ता
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: खोलें  ·  Ctrl+Enter: फ़ोल्डर दिखाएँ  ·  Esc: बंद करें
 Events from the calendars you use	आपके कैलेंडर के इवेंट
 Every screen	हर स्क्रीन
 Extend	विस्तारित करें
 Fetched from LRCLIB using only the song title and artist	केवल गाने के शीर्षक और कलाकार से LRCLIB से लाए गए
-File shelf	फ़ाइल शेल्फ़
 Files	फ़ाइलें
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” (या किसी प्रोजेक्ट का “Project calendar feed”) ढूँढें।
 Floating	तैरता हुआ
@@ -163,12 +157,10 @@ Folder with 10,000 items or more	10,000 या अधिक आइटम वा�
 Folder with {} items	{} आइटम वाला फ़ोल्डर
 Follow mouse	माउस के साथ
 Fonts	फ़ॉन्ट
-For the weather in the Widgets tab	विजेट टैब में मौसम के लिए
 Force end	ज़बरदस्ती बंद करें
 Forest	वन
 Found 1 event in {} ✓	{} में 1 इवेंट मिला ✓
 Found {} events in {} ✓	{1} में {0} इवेंट मिले ✓
-From the section you switch "Daily" on for in the Wallpapers tab	वॉलपेपर टैब में जिस अनुभाग के लिए आप "रोज़ाना" चालू करते हैं, उससे
 GPU	GPU
 Game Mode	गेम मोड
 Games and videos get the whole screen	गेम और वीडियो को पूरी स्क्रीन मिलती है
@@ -188,7 +180,6 @@ Hidden (password). Click to copy it again.	छिपा है (पासवर�
 Hidden on screen and encrypted for your Windows account	स्क्रीन पर छिपा और आपके Windows खाते के लिए एन्क्रिप्ट किया हुआ
 Hide in fullscreen	फ़ुल स्क्रीन में छिपाएँ
 Hide the dock	डॉक छिपाएँ
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	चालू होने पर Windows का टास्कबार छिपाता है। Windows टास्कबार दिखाएँ के लिए डॉक पर राइट-क्लिक करें।
 Hold it down and drag	दबाए रखें और खींचें
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
@@ -223,7 +214,6 @@ Its settings are kept for the next time.	इसकी सेटिंग्स �
 Keep on the shelf	शेल्फ़ पर रखें
 Keep password copies	पासवर्ड की कॉपी रखें
 Keep what you copy	कॉपी की गई चीज़ें रखें
-Kept in the Tools tab	टूल्स टैब में रखा गया
 Language	भाषा
 Language and region	भाषा और क्षेत्र
 Last: {}	पिछला: {}
@@ -322,16 +312,13 @@ Nothing on this day	इस दिन कुछ नहीं
 Nothing playing	कुछ नहीं चल रहा
 Notification access is off	सूचना पहुँच बंद है
 Notifications	सूचनाएँ
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	सूचनाएँ सेट अप नहीं हैं: {}। आप इसे बाद में सूचनाएँ टैब में कर सकते हैं।
 Notifications couldn't be set up: {}	सूचनाएँ सेट अप नहीं की जा सकीं: {}
 Notifications in the island	आइलैंड में सूचनाएँ
 Notifications need your permission	सूचनाओं के लिए आपकी अनुमति चाहिए
-Notifications: not set up yet: see the Notifications tab	सूचनाएँ: अभी सेट अप नहीं: सूचनाएँ टैब देखें
 Notifications: set up	सूचनाएँ: सेट अप हैं
 Ocean	समुद्र
 Of the words in the island, the dock and Settings	आइलैंड, डॉक और सेटिंग्स में दिखने वाले शब्दों की
 Off	बंद
-Off: nothing is counted. It never leaves your PC.	टैब बंद होने पर स्क्रीन टाइम दर्ज नहीं होता। डेटा आपके PC पर ही रहता है।
 Office couldn't be started	Office प्रारंभ नहीं हो सका
 Office couldn't convert that file	Office वह फ़ाइल कन्वर्ट नहीं कर सका
 Office took too long	Office ने बहुत समय लिया
@@ -357,7 +344,6 @@ Open height	खुलने पर ऊँचाई
 Open width	खुलने पर चौड़ाई
 Open {}	{} खोलें
 Opens Windows' search	Windows खोज खोलता है
-Opens the Search tab from any app	किसी भी ऐप से खोज टैब खोलता है
 Over maximised windows	अधिकतम विंडो पर
 PC screen only	केवल PC स्क्रीन
 Paired	युग्मित
@@ -392,7 +378,6 @@ Project	प्रोजेक्ट
 Project page	प्रोजेक्ट पेज
 Push the pointer against the edge to bring the dock back	डॉक वापस लाने के लिए पॉइंटर को किनारे पर ले जाएँ
 Quick	तेज़
-Quick Controls	त्वरित नियंत्रण
 Quit	बाहर निकलें
 RAM	RAM
 Rain	बारिश
@@ -413,7 +398,6 @@ Saved just now	अभी सहेजा गया
 Saved {} ago	{} पहले सहेजा गया
 Say Yes when Windows asks	Windows पूछे तो हाँ चुनें
 Screen	स्क्रीन
-Screen time	स्क्रीन टाइम
 Screens	स्क्रीन
 Screenshot	स्क्रीनशॉट
 Screenshot key	स्क्रीनशॉट कुंजी
@@ -521,7 +505,6 @@ Today	आज
 Today {} to {}	आज {} से {}
 Today's	आज का
 Tomorrow	कल
-Tools	टूल्स
 Top	ऊपर
 Touchpad	टचपैड
 Town or city	कस्बा या शहर
@@ -566,7 +549,6 @@ Which tabs the open island has, and their keys	खुले आइलैंड �
 While something plays	कुछ चलने के दौरान
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi बंद है
-Widgets	विजेट
 Windows	Windows
 Windows Security	Windows सुरक्षा
 Windows Update	Windows अपडेट
@@ -689,27 +671,22 @@ Add your own	अपने जोड़ें
 Apps show up here once they play something.	कुछ चलाते ही ऐप यहाँ दिखते हैं।
 Assistants	असिस्टेंट
 Automatic	अपने-आप
-Click one to show or hide it in the AI tab	AI टैब में किसी असिस्टेंट को दिखाने या छिपाने के लिए उस पर क्लिक करें
 Click to add	जोड़ने के लिए क्लिक करें
-It is in the AI tab already.	यह असिस्टेंट पहले से AI टैब में है।
 Looking for apps on this PC…	इस पीसी पर ऐप खोजे जा रहे हैं…
 No AI apps found on this PC.	इस पीसी पर कोई AI ऐप नहीं मिला।
 Nothing to do	कोई कार्य नहीं
 Or copy a website's link or a program's path, then press Paste link.	या किसी वेबसाइट का लिंक या किसी प्रोग्राम का पाथ कॉपी करें, फिर लिंक पेस्ट करें दबाएँ।
 Other screen	दूसरी स्क्रीन
 Player to follow	पसंदीदा प्लेयर
-The AI tab is full: hide one to add another.	AI टैब भरा हुआ है। नया असिस्टेंट जोड़ने के लिए पहले किसी असिस्टेंट को छिपाएँ।
 The clipboard has no link or program path.	क्लिपबोर्ड में कोई लिंक या प्रोग्राम पाथ नहीं है।
 The one playing	सक्रिय प्लेयर
 Website	वेबसाइट
 Weekday	वार
 When several apps have music, the island shows this one	कई ऐप में संगीत चलने पर आइलैंड में चुना हुआ प्लेयर दिखता है
-Which assistants the AI tab shows	AI टैब कौन से असिस्टेंट दिखाता है
 Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
 Turn off an app's banners in Windows to see it only here	सूचनाएँ सिर्फ़ आइलैंड पर देखने के लिए Windows में उस ऐप के बैनर बंद करें
 Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
-Todo	कार्य सूची
 {} done	{} पूरे
 Clock while music plays	संगीत चलते समय घड़ी
 On the closed island, between the cover and the bars	बंद आइलैंड पर, कवर और बार के बीच
@@ -747,10 +724,6 @@ Claude usage on the closed island	बंद आइलैंड पर Claude क
 The 5-hour and weekly limits, from Claude Code's status line	5 घंटे और साप्ताहिक सीमाएँ, Claude Code की स्टेटस लाइन से
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	केवल इस खाते के लिए। जब तक आप सेटिंग्स में न चुनें, यह Windows के साथ शुरू नहीं होता।
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	खोलने के लिए पॉइंटर को स्क्रीन के ऊपर आइलैंड पर रखें। बाकी सब इसकी सेटिंग्स में है, जैसे Windows के साथ शुरू होना।
-Controls	कंट्रोल
-Alerts	सूचनाएँ
-Usage	उपयोग
-Shelf	शेल्फ़
 Floating leaves a gap above; hanging touches the top edge	तैरता हुआ ऊपर जगह छोड़ता है; लटकता हुआ ऊपरी किनारे को छूता है
 Browline's glasses, or the Windows logo	Browline का चश्मा या Windows का लोगो
 Licence	लाइसेंस
@@ -783,3 +756,70 @@ Update ready	अपडेट तैयार है
 {}: open the island and click Update	{}: आइलैंड खोलें और अपडेट पर क्लिक करें
 There is no update	कोई अपडेट नहीं है
 The update is being fetched again	अपडेट फिर से लाया जा रहा है
+AI assistants	AI सहायक
+Add the task “{}”	कार्य “{}” जोड़ें
+Adjust	समायोजित करें
+Apps listed under Watch	“नज़र रखें” में दिखने वाले ऐप
+Apps, processor and memory	ऐप, प्रोसेसर और मेमोरी
+Apps, settings, files, sums and commands	ऐप, सेटिंग, फ़ाइलें, हिसाब और आदेश
+Ask	पूछें
+Ask is full: hide one to add another.	“पूछें” भरा है: दूसरा जोड़ने के लिए एक छिपाएँ।
+Ask {}	{} से पूछें
+Ask {}: {}	{} से पूछें: {}
+Calendar and reminders	कैलेंडर और रिमाइंडर
+Catch up	छूटा हुआ देखें
+Click one to show or hide it under Ask	“पूछें” में दिखाने या छिपाने के लिए किसी पर क्लिक करें
+Copied, and kept under Make	कॉपी हुआ और “बनाएँ” में रखा गया
+Copy text	टेक्स्ट कॉपी करें
+Decorate	सजाएँ
+Do	करें
+Do it	कर दें
+Files to hand for later	बाद के लिए पास रखी फ़ाइलें
+Find	ढूँढें
+Find it, work it out or get it done	ढूँढें, हिसाब लगाएँ या काम करवाएँ
+Focus	फ़ोकस
+Focus for {} min	{} मिनट फ़ोकस करें
+For the weather under Glance	“झलक” में मौसम के लिए
+From the section you switch "Daily" on for under Decorate	उस अनुभाग से जिसके लिए आप “सजाएँ” में “रोज़ाना” चालू करते हैं
+Glance	झलक
+It is under Ask already.	यह पहले से “पूछें” में है।
+Jot	लिख लें
+Keep	पास रखें
+Kept under Make	“बनाएँ” में रखा गया
+Left: memory in use. Right: the battery. A focus session fills them instead.	बायाँ: इस्तेमाल हो रही मेमोरी। दायाँ: बैटरी। फ़ोकस सत्र में ये उसी से भरते हैं।
+Lenses as gauges	लेंस मीटर की तरह
+Listen	सुनें
+Lock the PC	पीसी लॉक करें
+Look back	पीछे देखें
+Look up: your focus session is over	ऊपर देखें: आपका फ़ोकस सत्र पूरा हुआ
+Make	बनाएँ
+New task	नया कार्य
+New window	नई विंडो
+Note written	नोट लिख दिया
+Nothing found	कुछ नहीं मिला
+Nothing is at that place	उस जगह कुछ नहीं है
+Notifications aren't set up: {}. You can do it later under Catch up.	सूचनाएँ सेट नहीं हैं: {}। आप इसे बाद में “छूटा हुआ देखें” में कर सकते हैं।
+Notifications: not set up yet: see Catch up	सूचनाएँ: अभी सेट नहीं: “छूटा हुआ देखें” देखें
+Opens Find from any app	किसी भी ऐप से “ढूँढें” खोलता है
+Paste	चिपकाएँ
+Pictures, sound, videos, documents	तस्वीरें, ध्वनि, वीडियो, दस्तावेज़
+Plan	योजना बनाएँ
+Press Enter twice to look it up on Google	Google पर खोजने के लिए दो बार Enter दबाएँ
+Screen time. Off: nothing is counted, and it never leaves your PC.	स्क्रीन समय। बंद: कुछ नहीं गिना जाता, और यह आपके पीसी से बाहर नहीं जाता।
+Screenshots, text from the screen, file converter	स्क्रीनशॉट, स्क्रीन का टेक्स्ट, फ़ाइल बदलना
+Stop focus, {} min left	फ़ोकस रोकें, {} मिनट बाकी
+Stop the focus session	फ़ोकस सत्र रोकें
+Take a screenshot of an area	किसी हिस्से का स्क्रीनशॉट लें
+Take a screenshot of the whole screen	पूरी स्क्रीन का स्क्रीनशॉट लें
+Task added	कार्य जोड़ा गया
+Tasks with days	दिनों वाले कार्य
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	नीचे की सेटिंग बदलने के लिए इसे चालू करें। तब तक Windows का टास्कबार छिपा रहता है।
+Volume, brightness, Wi-Fi and more	आवाज़, चमक, वाई-फ़ाई और बहुत कुछ
+Watch	नज़र रखें
+Weather, drives and a timer	मौसम, ड्राइव और टाइमर
+What is playing	क्या चल रहा है
+What you copied	जो आपने कॉपी किया
+Which assistants show under Ask	“पूछें” में कौन से सहायक दिखें
+Work it out	हिसाब लगाएँ
+Write the note “{}”	नोट “{}” लिखें
+{} min. Rest your eyes for a moment.	{} मिनट। अपनी आँखों को थोड़ा आराम दें।

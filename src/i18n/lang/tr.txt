@@ -30,9 +30,7 @@ Animation speed	Animasyon hızı
 Anime	Anime
 App	Uygulama
 Appearance	Görünüm
-Apps listed in the Task Manager tab	Görev Yöneticisi sekmesinde listelenen uygulamalar
 Apps on each screen	Her ekrandaki uygulamalar
-Apps, Windows settings and your files, by name	Uygulamalar, Windows ayarları ve dosyalarınız, ada göre
 Area	Alan
 Auto	Otomatik
 Auto-hide	Otomatik gizle
@@ -110,7 +108,6 @@ Connected, secured	Bağlı, güvenli
 Convert	Dönüştür
 Convert files	Dosyaları dönüştür
 Converted	Dönüştürüldü
-Copied, and kept in the Tools tab	Kopyalandı ve Araçlar sekmesinde saklandı
 Copy	Kopyala
 Copy screenshots	Ekran görüntülerini kopyala
 Copy text, links, pictures or files and they show up here	Metin, bağlantı, resim veya dosya kopyalayın; burada görünürler
@@ -144,18 +141,15 @@ Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Alan s
 Drives	Sürücüler
 Drizzle	Çisenti
 Drop files here	Dosyaları buraya bırakın
-Drop pictures, videos or documents here	Resim, video veya belgeleri buraya bırakın
 Duplicate	Çoğalt
 Dynamic Island and dock	Dynamic Island ve dock
 End	Sonlandır
 End task	Görevi sonlandır
 Energy saver	Enerji tasarrufu
-Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter açar  ·  Ctrl+Enter klasörü gösterir  ·  Esc kapatır
 Events from the calendars you use	Kullandığınız takvimlerdeki etkinlikler
 Every screen	Her ekran
 Extend	Genişlet
 Fetched from LRCLIB using only the song title and artist	Yalnızca şarkı adı ve sanatçı kullanılarak LRCLIB'den alındı
-File shelf	Dosya rafı
 Files	Dosyalar
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” öğesini (veya bir projedeki “Project calendar feed” öğesini) bulun.
 Fit	Sığdır
@@ -169,12 +163,10 @@ Folder with 10,000 items or more	10.000 veya daha fazla öğe içeren klasör
 Folder with {} items	{} öğe içeren klasör
 Follow mouse	Fareyi izle
 Fonts	Yazı tipleri
-For the weather in the Widgets tab	Pencere öğeleri sekmesindeki hava durumu için
 Force end	Zorla sonlandır
 Forest	Orman
 Found 1 event in {} ✓	{} içinde 1 etkinlik bulundu ✓
 Found {} events in {} ✓	{1} içinde {0} etkinlik bulundu ✓
-From the section you switch "Daily" on for in the Wallpapers tab	Duvar kağıtları sekmesinde “Günlük” seçeneğini açtığınız bölümden
 Full over maximised windows	Ekranı kaplayan pencerelerde tam
 Full width	Tam genişlik
 GPU	GPU
@@ -196,7 +188,6 @@ Hidden (password). Click to copy it again.	Gizli (parola). Yeniden kopyalamak i�
 Hidden on screen and encrypted for your Windows account	Ekranda gizlenir ve Windows hesabınız için şifrelenir
 Hide in fullscreen	Tam ekranda gizle
 Hide the dock	Dock'u gizle
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Açıkken Windows görev çubuğunu gizler. Geri getirmek için dock’a sağ tıklayıp “Windows görev çubuğunu göster”i seçin.
 Hold it down and drag	Basılı tutup sürükleyin
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
@@ -232,7 +223,6 @@ Keep on the shelf	Rafta tut
 Keep password copies	Parola kopyalarını sakla
 Keep room for the island	Ada için yer ayır
 Keep what you copy	Kopyaladıklarınızı saklayın
-Kept in the Tools tab	Araçlar sekmesinde saklandı
 Keyboard language	Klavye dili
 Language	Dil
 Language and region	Dil ve bölge
@@ -340,16 +330,13 @@ Nothing on this day	Bu günde bir şey yok
 Nothing playing	Çalan bir şey yok
 Notification access is off	Bildirim erişimi kapalı
 Notifications	Bildirimler
-Notifications aren't set up: {}. You can do it later in the Notifications tab.	Bildirimler ayarlanmadı: {}. Bunu daha sonra Bildirimler sekmesinde yapabilirsiniz.
 Notifications couldn't be set up: {}	Bildirimler ayarlanamadı: {}
 Notifications in the island	Adada bildirimler
 Notifications need your permission	Bildirimler için izniniz gerekiyor
-Notifications: not set up yet: see the Notifications tab	Bildirimler: henüz ayarlanmadı: Bildirimler sekmesine bakın
 Notifications: set up	Bildirimler: ayarlandı
 Ocean	Okyanus
 Of the words in the island, the dock and Settings	Ada, dock ve Ayarlar'daki metinlerin dili
 Off	Kapalı
-Off: nothing is counted. It never leaves your PC.	Kapalıyken süre kaydedilmez. Veriler yalnızca bilgisayarınızda kalır.
 Office couldn't be started	Office başlatılamadı
 Office couldn't convert that file	Office bu dosyayı dönüştüremedi
 Office took too long	Office çok uzun sürdü
@@ -375,7 +362,6 @@ Open height	Yükseklik (açık)
 Open network	Açık ağ
 Open width	Genişlik (açık)
 Open {}	{} sayfasını aç
-Opens the Search tab from any app	Arama sekmesini her uygulamadan açar
 Over maximised windows	Ekranı kaplayan pencerelerin üstünde
 PC screen only	Yalnızca bilgisayar ekranı
 Paired	Eşleştirildi
@@ -410,7 +396,6 @@ Project	Yansıt
 Project page	Proje sayfası
 Push the pointer against the edge to bring the dock back	Dock'u geri getirmek için işaretçiyi kenara doğru itin
 Quick	Hızlı
-Quick Controls	Hızlı Denetimler
 Quick settings	Hızlı ayarlar
 Quick settings button	Hızlı ayarlar düğmesi
 Quit	Çıkış
@@ -433,7 +418,6 @@ Saved just now	Az önce kaydedildi
 Saved {} ago	{} önce kaydedildi
 Say Yes when Windows asks	Windows sorduğunda Evet deyin
 Screen	Ekran
-Screen time	Ekran süresi
 Screens	Ekranlar
 Screenshot	Ekran görüntüsü
 Screenshot key	Ekran görüntüsü tuşu
@@ -547,7 +531,6 @@ Today	Bugün
 Today {} to {}	Bugün {} / {}
 Today's	Bugünün
 Tomorrow	Yarın
-Tools	Araçlar
 Top	Üst
 Touchpad	Dokunmatik yüzey
 Town or city	İlçe veya şehir
@@ -600,7 +583,6 @@ Network speed always shown	Ağ hızını her zaman göster
 Down and up beside the icon, every second	İndirme ve yükleme hızları simgenin yanında her saniye güncellenir
 Sound on the dock	Görev çubuğunda ses
 Its level; a click opens the volume, the wheel over it turns it	Ses düzeyini gösterir; tıklayınca açılır, üzerinde tekerlek çevirince değişir
-Widgets	Pencere öğeleri
 Windows	Windows
 Windows Security	Windows Güvenliği
 Windows Update	Windows Update
@@ -687,29 +669,24 @@ Add your own	Kendininkini ekle
 Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
 Assistants	Asistanlar
 Automatic	Otomatik
-Click one to show or hide it in the AI tab	Asistanı Yapay zekâ sekmesinde göstermek veya gizlemek için üzerine tıklayın
 Click to add	Eklemek için tıklayın
-It is in the AI tab already.	Zaten yapay zekâ sekmesinde.
 Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
 No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
 Nothing to do	Yapılacak bir şey yok
 Or copy a website's link or a program's path, then press Paste link.	Bir site bağlantısı veya program yolu da kopyalayabilirsiniz. Ardından “Bağlantıyı yapıştır” düğmesine basın.
 Other screen	Diğer ekran
 Player to follow	İzlenecek oynatıcı
-The AI tab is full: hide one to add another.	Yapay zekâ sekmesi dolu. Yeni asistan eklemek için mevcut asistanlardan birini gizleyin.
 The clipboard has no link or program path.	Panoda bağlantı veya program yolu yok.
 The one playing	Çalan
 Website	Web sitesi
 Weekday	Gün
 When several apps have music, the island shows this one	Birden çok uygulamada müzik varken ada bunu gösterir
-Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Search on the dock	Görev çubuğunda arama
 Opens Windows' search	Windows aramasını açar
 Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
-Todo	Yapılacaklar
 {} done	{} tamamlandı
 Clock while music plays	Müzik çalarken saat
 On the closed island, between the cover and the bars	Kapalı adada, kapak ile çubukların arasında
@@ -747,10 +724,6 @@ Claude usage on the closed island	Kapalı adada Claude kullanımı
 The 5-hour and weekly limits, from Claude Code's status line	5 saatlik ve haftalık sınırlar, Claude Code durum satırından
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Yalnızca bu hesap için. Ayarlar'da seçmediğiniz sürece Windows ile başlamaz.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde tutun. Windows ile başlatma gibi diğer her şey Ayarlar'dadır.
-Controls	Denetimler
-Alerts	Uyarılar
-Usage	Kullanım
-Shelf	Raf
 Floating leaves a gap above; hanging touches the top edge	Yüzen üstte boşluk bırakır; asılı üst kenara değer
 Browline's glasses, or the Windows logo	Browline gözlüğü veya Windows logosu
 Licence	Lisans
@@ -783,3 +756,70 @@ Update ready	Güncelleme hazır
 {}: open the island and click Update	{}: adayı açıp Güncelle'ye tıklayın
 There is no update	Güncelleme yok
 The update is being fetched again	Güncelleme yeniden indiriliyor
+AI assistants	Yapay zekâ asistanları
+Add the task “{}”	“{}” görevini ekle
+Adjust	Ayarla
+Apps listed under Watch	İzle bölümünde listelenen uygulamalar
+Apps, processor and memory	Uygulamalar, işlemci ve bellek
+Apps, settings, files, sums and commands	Uygulamalar, ayarlar, dosyalar, hesaplar ve komutlar
+Ask	Sor
+Ask is full: hide one to add another.	Sor bölümü dolu: başka birini eklemek için birini gizleyin.
+Ask {}	{} uygulamasına sor
+Ask {}: {}	{} uygulamasına sor: {}
+Calendar and reminders	Takvim ve anımsatıcılar
+Catch up	Yetiş
+Click one to show or hide it under Ask	Sor bölümünde göstermek veya gizlemek için birine tıklayın
+Copied, and kept under Make	Kopyalandı ve Yap bölümünde saklandı
+Copy text	Metin kopyala
+Decorate	Süsle
+Do	Hallet
+Do it	Uygula
+Files to hand for later	Sonrası için el altında dosyalar
+Find	Bul
+Find it, work it out or get it done	Bulun, hesaplayın veya halledin
+Focus	Odak
+Focus for {} min	{} dakika odaklan
+For the weather under Glance	Göz at bölümündeki hava durumu için
+From the section you switch "Daily" on for under Decorate	Süsle bölümünde “Günlük” seçeneğini açtığınız bölümden
+Glance	Göz at
+It is under Ask already.	Zaten Sor bölümünde.
+Jot	Not al
+Keep	Sakla
+Kept under Make	Yap bölümünde saklandı
+Left: memory in use. Right: the battery. A focus session fills them instead.	Sol: kullanılan bellek. Sağ: pil. Odak süresinde bunun yerine o dolar.
+Lenses as gauges	Gösterge olarak camlar
+Listen	Dinle
+Lock the PC	Bilgisayarı kilitle
+Look back	Geriye bak
+Look up: your focus session is over	Başınızı kaldırın: odak süreniz bitti
+Make	Yap
+New task	Yeni görev
+New window	Yeni pencere
+Note written	Not yazıldı
+Nothing found	Hiçbir şey bulunamadı
+Nothing is at that place	O konumda hiçbir şey yok
+Notifications aren't set up: {}. You can do it later under Catch up.	Bildirimler ayarlanmadı: {}. Bunu sonra Yetiş bölümünden yapabilirsiniz.
+Notifications: not set up yet: see Catch up	Bildirimler: henüz ayarlanmadı: Yetiş bölümüne bakın
+Opens Find from any app	Bul bölümünü her uygulamadan açar
+Paste	Yapıştır
+Pictures, sound, videos, documents	Resimler, ses, videolar, belgeler
+Plan	Planla
+Press Enter twice to look it up on Google	Google'da aramak için Enter'a iki kez basın
+Screen time. Off: nothing is counted, and it never leaves your PC.	Ekran süresi. Kapalı: hiçbir şey sayılmaz ve bilgisayarınızdan çıkmaz.
+Screenshots, text from the screen, file converter	Ekran görüntüleri, ekrandaki metin, dosya dönüştürücü
+Stop focus, {} min left	Odağı durdur, {} dk kaldı
+Stop the focus session	Odak süresini durdur
+Take a screenshot of an area	Bir alanın ekran görüntüsünü al
+Take a screenshot of the whole screen	Tüm ekranın görüntüsünü al
+Task added	Görev eklendi
+Tasks with days	Günlü görevler
+Turn it on to change the settings below. Windows' own taskbar hides meanwhile.	Aşağıdaki ayarları değiştirmek için bunu açın. Bu sırada Windows görev çubuğu gizlenir.
+Volume, brightness, Wi-Fi and more	Ses, parlaklık, Wi-Fi ve dahası
+Watch	İzle
+Weather, drives and a timer	Hava durumu, sürücüler ve zamanlayıcı
+What is playing	Çalan içerik
+What you copied	Kopyaladıklarınız
+Which assistants show under Ask	Sor bölümünde hangi asistanların görüneceği
+Work it out	Hesapla
+Write the note “{}”	“{}” notunu yaz
+{} min. Rest your eyes for a moment.	{} dakika. Gözlerinizi biraz dinlendirin.
