@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use super::capture::{self, SHOWN};
 use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
-use super::{News, choose, libre};
+use super::{News, Take, choose, libre};
 use crate::config::Rgba;
 use crate::controls::system;
 use crate::events::AppEvent;
@@ -28,7 +28,9 @@ const PAD: f32 = 14.0;
 const RADIUS: f32 = 16.0;
 const SHOT_W: f32 = 228.0;
 /// The band with the screenshots.
-const SHOTS_H: f32 = 108.0;
+const SHOTS_H: f32 = 116.0;
+/// Its buttons, in two rows.
+const SHOT_BUTTON_H: f32 = 29.0;
 const HEAD: f32 = 20.0;
 const BUTTON_H: f32 = 32.0;
 const CHIP_H: f32 = 28.0;
@@ -38,6 +40,7 @@ const BUTTON_ALPHA: u8 = 0x1C;
 
 const GLYPH_AREA: char = '\u{EF20}';
 const GLYPH_SCREEN: char = '\u{E7F4}';
+pub const GLYPH_TEXT: char = '\u{E8D2}';
 const GLYPH_FOLDER: char = '\u{E838}';
 const GLYPH_FILES: char = '\u{E896}';
 const GLYPH_CLOSE: char = '\u{E711}';
@@ -50,6 +53,8 @@ pub enum ToolAction {
     /// A screenshot of an area or window, or of the whole screen.
     Area,
     Screen,
+    /// The words in an area, onto the clipboard.
+    Text,
     OpenShot(usize),
     /// The folder the screenshots are in.
     Folder,
@@ -202,13 +207,16 @@ impl ToolsPanel {
         head(p, r, tr("Screenshot"));
         let inner = r.inset(PAD);
         let left = RectF { w: SHOT_W, ..inner };
-        // The two buttons side by side, their key under them.
-        let y = inner.y + HEAD + 6.0;
-        let w = (left.w - GAP) / 2.0;
-        button(p, RectF { x: left.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
-        button(p, RectF { x: left.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
+        // The key beside the title, then the two buttons, and the one for text.
         let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-        p.text(&self.key, RectF { y: y + BUTTON_H + 4.0, h: 16.0, ..left }, &st);
+        let said = p.text_width(tr("Screenshot"), &TextStyle { size: 12.5, weight: 600, ..TextStyle::default() }).ceil() + 10.0;
+        p.text(&self.key, RectF { x: left.x + said, w: (left.w - said).max(0.0), h: HEAD, ..left }, &st);
+        let h = SHOT_BUTTON_H;
+        let y = inner.y + HEAD + 5.0;
+        let w = (left.w - GAP) / 2.0;
+        button(p, RectF { x: left.x, y, w, h }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
+        button(p, RectF { x: left.x + w + GAP, y, w, h }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
+        button(p, RectF { y: y + h + 5.0, h, ..left }, Some(GLYPH_TEXT), tr("Copy text from the screen"), ToolAction::Text, hits);
         // The last ones, and the folder they are in.
         let x = left.x + left.w + 18.0;
         let row = RectF { x, w: inner.x + inner.w - 34.0 - x, ..inner };
@@ -362,8 +370,9 @@ impl Panel for ToolsPanel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         let Action::Tool(a) = a else { return false };
         match a {
-            ToolAction::Area => ctx.tx.send(AppEvent::Screenshot { whole: false }),
-            ToolAction::Screen => ctx.tx.send(AppEvent::Screenshot { whole: true }),
+            ToolAction::Area => ctx.tx.send(AppEvent::Screenshot(Take::Area)),
+            ToolAction::Screen => ctx.tx.send(AppEvent::Screenshot(Take::Screen)),
+            ToolAction::Text => ctx.tx.send(AppEvent::Screenshot(Take::Text)),
             ToolAction::OpenShot(i) => {
                 if let Some((file, ..)) = self.shots.get(*i) {
                     system::open(&file.to_string_lossy());
@@ -403,7 +412,7 @@ impl Panel for ToolsPanel {
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         let AppEvent::Tool(news) = e else { return false };
         match news {
-            News::DragIn => false,
+            News::DragIn | News::Text(_) => false,
             News::Files(files) => {
                 self.take_files(files);
                 true

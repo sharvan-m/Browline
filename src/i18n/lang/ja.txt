@@ -144,7 +144,6 @@ Drop files here	ここにファイルをドロップ
 Drop pictures, videos or documents here	ここに画像、動画、ドキュメントをドロップ
 Duplicate	複製
 Dynamic Island and dock	Dynamic Island とドック
-Empty pill	空のピル
 End	終了
 Energy saver	省エネ機能
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter で開く  ·  Ctrl+Enter でフォルダーを表示  ·  Esc で閉じる
@@ -223,7 +222,6 @@ Its settings and history are gone too.	設定と履歴も削除されました�
 Its settings are kept for the next time.	設定は次回のために残してあります。
 Keep on the shelf	シェルフに置く
 Keep password copies	コピーしたパスワードを保持
-Keep pill	ピルのまま
 Keep what you copy	コピーした内容を保持
 Kept in the Tools tab	ツール タブに保存しました
 Language	言語
@@ -730,7 +728,6 @@ Player doesn't report progress	プレーヤーが再生位置を報告してい�
 Lyrics on closed island	閉じたアイランドに歌詞を表示
 Show the current line on the closed island while playing	再生中に現在の行を閉じたアイランドに表示します
 Always show clock in fullscreen	全画面でも時計を常に表示
-Keeps the clock pill visible even when a fullscreen app is open	全画面アプリ使用中も時計ピルを表示したままにします
 IME mode	IME モード
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	中国語、日本語、韓国語のキーボードが母語の文字と英字のどちらを入力するか
 Which one?	どの場所ですか？
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	フロートは上に�
 Browline's glasses, or the Windows logo	Browline のメガネ、または Windows のロゴ
 Licence	ライセンス
 Picture	画像
+This is Browline {}	Browline {} です
+Glasses	メガネ
+Empty	空
+Keep it	そのまま
+Keeps the time in view even when a fullscreen app is open	全画面のアプリを開いていても時刻を表示します
+Update by itself	自動で更新
+New versions from GitHub go in while you are away from the PC	PC を離れている間に GitHub の新しいバージョンを入れます
+Memory nearly full	メモリがほぼいっぱい
+With the app that uses the most of it	いちばん使っているアプリも表示
+Memory is {}% full	メモリ使用率 {}%
+{} uses the most: {}	最も使用: {} ({})
+Copy text from the screen	画面の文字をコピー
+No text found	文字が見つかりません
+Try a larger area, or zoom in first	範囲を広げるか、先に拡大してください
+Text copied	文字をコピーしました
+Text couldn't be read	文字を読み取れませんでした
+Windows needs a language with text recognition	文字認識に対応した言語が Windows に必要です
+Check for updates	更新の確認
+This is the newest	最新バージョンです
+GitHub couldn't be asked	GitHub に問い合わせできませんでした
+{} is ready	{} の準備ができました
+Install and restart	インストールして再起動
+Updated	更新しました
+The update couldn't be put in place. Nothing has changed.	更新を適用できませんでした。何も変更されていません。
+Update ready	更新の準備ができました
+{}: open the island and click Update	{}：アイランドを開いて [更新] をクリック
+There is no update	更新はありません
+The update is being fetched again	更新を再取得しています

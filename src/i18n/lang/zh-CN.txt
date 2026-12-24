@@ -144,7 +144,6 @@ Drop files here	将文件拖放到此处
 Drop pictures, videos or documents here	将图片、视频或文档拖放到此处
 Duplicate	复制
 Dynamic Island and dock	灵动岛和程序坞
-Empty pill	空胶囊
 End	结束
 Energy saver	节能模式
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter 打开  ·  Ctrl+Enter 显示所在文件夹  ·  Esc 关闭
@@ -223,7 +222,6 @@ Its settings and history are gone too.	其设置和历史记录也已删除。
 Its settings are kept for the next time.	其设置已保留，供下次使用。
 Keep on the shelf	放到文件架
 Keep password copies	保留复制的密码
-Keep pill	保留胶囊
 Keep what you copy	保留复制的内容
 Kept in the Tools tab	已保存在“工具”标签页中
 Language	语言
@@ -730,7 +728,6 @@ Player doesn't report progress	该播放器未向系统上报进度
 Lyrics on closed island	关闭状态的灵动岛显示歌词
 Show the current line on the closed island while playing	播放时在关闭状态的灵动岛上显示当前行
 Always show clock in fullscreen	全屏模式下常驻显示时钟
-Keeps the clock pill visible even when a fullscreen app is open	打开全屏应用或视频时仍保持顶部时钟胶囊可见
 IME mode	输入法模式
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	显示中文、日文或韩文键盘当前输入本国文字还是英文
 Which one?	是哪一个？
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	悬浮会在上方留�
 Browline's glasses, or the Windows logo	Browline 的眼镜或 Windows 徽标
 Licence	许可证
 Picture	图片
+This is Browline {}	这是 Browline {}
+Glasses	眼镜
+Empty	空白
+Keep it	保持
+Keeps the time in view even when a fullscreen app is open	有全屏应用时仍显示时间
+Update by itself	自动更新
+New versions from GitHub go in while you are away from the PC	你离开电脑时安装 GitHub 上的新版本
+Memory nearly full	内存快满了
+With the app that uses the most of it	并显示占用最多的应用
+Memory is {}% full	内存已用 {}%
+{} uses the most: {}	{} 占用最多：{}
+Copy text from the screen	复制屏幕上的文字
+No text found	没有找到文字
+Try a larger area, or zoom in first	请选大一点的区域，或先放大
+Text copied	文字已复制
+Text couldn't be read	无法读取文字
+Windows needs a language with text recognition	Windows 需要带文字识别的语言
+Check for updates	检查更新
+This is the newest	已是最新版本
+GitHub couldn't be asked	无法连接 GitHub
+{} is ready	{} 已就绪
+Install and restart	安装并重启
+Updated	已更新
+The update couldn't be put in place. Nothing has changed.	无法应用更新。未做任何更改。
+Update ready	更新已就绪
+{}: open the island and click Update	{}：打开灵动岛并单击“更新”
+There is no update	没有可用更新
+The update is being fetched again	正在重新下载更新

@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, Result, w};
 
 use crate::i18n::{tr, trf};
-use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode};
+use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, Idle};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
@@ -47,7 +47,7 @@ use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{BROW_SMALL, TabSlide, TabWheel, draw_tabs, draw_update, rail_width, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
-use crate::update::{self, Status};
+use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
@@ -76,6 +76,7 @@ const TIMER_PREVIEW: usize = 8;
 const TIMER_SHOT: usize = 9;
 const SHOT_WAIT_MS: u32 = 450;
 const GLYPH_UPDATE: char = '\u{E896}';
+const GLYPH_MEMORY: char = '\u{E950}';
 const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
 const TIMER_SETTLE: usize = 11;
@@ -101,6 +102,9 @@ const REST_MS: u32 = 15_000;
 const ACCENT_WAIT_MS: u32 = 300;
 /// One-shot timer for the next synced lyric line on the closed island.
 const TIMER_LYRIC: usize = 18;
+/// Now and then: is memory nearly full, may a fetched update go in?
+const TIMER_KEEP: usize = 19;
+const KEEP_MS: u32 = 20_000;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
 const AREA_AGAIN_MS: u32 = 400;
@@ -119,6 +123,8 @@ const IDLE_TEXT: f32 = 12.5;
 const IDLE_GAP: f32 = 20.0;
 /// Room kept at each end of the closed clock.
 const IDLE_PAD: f32 = 8.0;
+/// The closed glasses, this wide.
+const LOGO_W: f32 = 36.0;
 /// The clock gets this much smaller at most before the day is left out.
 const IDLE_MIN_SCALE: f32 = 0.82;
 /// Pointer travel (DIP) with the button down that turns a click into a drag.
@@ -237,7 +243,8 @@ pub struct App {
     preview: Option<Preview>,
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
-    shot_whole: bool,
+    shot_for: tools::Take,
+    memory: crate::taskmgr::memory::MemoryWatch,
     /// The wallpaper section a new picture comes from every day.
     daily_from: Option<crate::wallpaper::sources::Section>,
     /// The calendar was opened for want of music, not picked.
@@ -259,7 +266,8 @@ fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rg
 fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
-    (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+    // On a whole pixel: the pieces meet there without a seam.
+    (corner_radius(island, size, scale), edge, (crate::layout::shoulder_dip(island, size) * scale).round())
 }
 
 /// Whether the island brings its window in front of other topmost windows
@@ -269,7 +277,7 @@ fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
     !game_holds_screen && (size == SizeClass::Expanded || size.is_popup())
 }
 
-/// Draws the closed island's brow along its top; what is left below it.
+/// Draws a floating island's brow along its top; what is left below it.
 pub fn under_brow(p: &mut Painter, r: RectF, c: crate::config::Rgba) -> RectF {
     p.brow(r, BROW_SMALL, c);
     RectF { y: r.y + BROW_SMALL, h: r.h - BROW_SMALL, ..r }
@@ -364,6 +372,29 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
             p.text(n, r, &st);
         }
         None => p.icon(ind.glyph, slot, size, ind.color),
+    }
+}
+
+/// The closed island with nothing going on: the glasses in the middle, what is
+/// left of a running timer beside them, and a mark for unread notifications.
+pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+    let st = TextStyle { size: IDLE_TEXT * scale, weight: 600, color: theme.accent, ..TextStyle::default() };
+    let gap = 7.0 * scale;
+    let time = countdown.map(|t| (p.text_width(&t, &st).ceil() + 1.0, t));
+    let mark = dot.as_ref().map(|d| indicator_width(p, d, 12.0 * scale));
+    let beside = time.as_ref().map_or(0.0, |(w, _)| w + gap) + mark.map_or(0.0, |w| w + gap);
+    // Smaller only when it is crowded.
+    let w = (LOGO_W * scale).min(area.w - beside - 2.0 * IDLE_PAD).max(20.0);
+    let h = w * 0.4;
+    let mut x = area.x + (area.w - w - beside) / 2.0;
+    p.glasses(x, area.y + (area.h - h) / 2.0, w, theme.accent, theme.text);
+    x += w + gap;
+    if let Some((w, t)) = time {
+        p.text(&t, RectF { x, w, ..area }, &st);
+        x += w + gap;
+    }
+    if let (Some(d), Some(w)) = (dot, mark) {
+        draw_indicator(p, &d, RectF { x, w, ..area }, 9.0 * scale, theme.accent);
     }
 }
 
@@ -582,7 +613,8 @@ impl App {
             refused: Refused::default(),
             preview: None,
             picker: None,
-            shot_whole: false,
+            shot_for: tools::Take::default(),
+            memory: Default::default(),
             daily_from: None,
             stood_in: false,
             tray,
@@ -605,7 +637,11 @@ impl App {
         }
         app.apply_autostart();
         app.look_at_wallpaper(false);
-        update::finish();
+        match update::finish() {
+            Some(Finished::New) => app.note(GLYPH_UPDATE, tr("Updated"), &trf("This is Browline {}", &[&env!("CARGO_PKG_VERSION")])),
+            Some(Finished::Not) => app.push_popup(PopupKind::Error(tr("The update couldn't be put in place. Nothing has changed.").into())),
+            None => {}
+        }
         Ok(app)
     }
 
@@ -665,13 +701,63 @@ impl App {
         self.update_volume_keys();
         self.update_daily();
         self.rest_later();
-        update::sync(&self.tx);
+        update::sync(self.cfg.current.general.updates, &self.tx);
+        self.keep_watch();
         self.update_hotkeys();
         if !self.cfg.current.preview.enabled {
             self.preview = None;
         } else if self.preview.is_none() {
             self.preview = Some(Preview::start(self.tx.clone(), TIMER_PREVIEW));
         }
+    }
+
+    /// The timer for what is looked at now and then, only while there is any.
+    fn keep_watch(&self) {
+        let waits = self.cfg.current.general.updates && matches!(update::status(), Status::Ready(_));
+        unsafe {
+            if self.cfg.current.popups.memory || waits {
+                SetTimer(Some(self.hwnd()), TIMER_KEEP, KEEP_MS, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_KEEP);
+            }
+        }
+    }
+
+    fn on_keep(&mut self) {
+        if self.cfg.current.popups.memory {
+            self.memory.look(Self::now_ms(), &self.tx);
+        }
+        // Nothing the user has open or running is lost to an update.
+        let busy = self.size == SizeClass::Expanded
+            || self.picker.is_some()
+            || crate::settings::window::is_open()
+            || self.presence == Presence::Hidden
+            || self.presence == Presence::FullscreenClock
+            || self.panels.iter().any(|p| p.countdown().is_some() || p.live().is_some());
+        if self.cfg.current.general.updates && !busy && update::may_install(crate::screentime::watch::idle_ms()) {
+            self.install_update();
+        }
+    }
+
+    /// The setup takes over, and starts the new version.
+    fn install_update(&mut self) {
+        match update::install() {
+            Ok(()) => self.quit(),
+            Err(e) => self.push_popup(PopupKind::Error(e)),
+        }
+    }
+
+    fn on_update(&mut self, s: Status) {
+        let version = match &s {
+            Status::Ready(o) => o.version.clone(),
+            _ => String::new(),
+        };
+        if update::note(s) {
+            self.note(GLYPH_UPDATE, tr("Update ready"), &trf("{}: open the island and click Update", &[&version]));
+        }
+        self.keep_watch();
+        crate::settings::window::refresh();
+        self.redraw();
     }
 
     /// Asks Windows for the keys in the settings.
@@ -731,7 +817,9 @@ impl App {
     }
 
     /// The screenshot key, or the Tools tab once the island has closed.
-    fn take_shot(&mut self, whole: bool) {
+    fn take_shot(&mut self, what: tools::Take) {
+        self.shot_for = what;
+        let whole = what == tools::Take::Screen;
         // Pressed again: never mind.
         if self.picker.take().is_some() {
             return;
@@ -756,7 +844,10 @@ impl App {
         let Some(end) = p.on_signal(s, lparam, &self.dev, &self.text, self.cfg.current.active_theme()) else { return };
         self.picker = None;
         if let Picked::Part(shot) = end {
-            capture::save(shot, self.tx.clone());
+            match self.shot_for {
+                tools::Take::Text => tools::ocr::read(shot, self.tx.clone()),
+                _ => capture::save(shot, self.tx.clone()),
+            }
         }
     }
 
@@ -785,6 +876,18 @@ impl App {
             News::Shot(Err(e)) => {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
+            }
+            News::Text(Ok(t)) if t.trim().is_empty() => self.note(tools::panel::GLYPH_TROUBLE, tr("No text found"), tr("Try a larger area, or zoom in first")),
+            News::Text(Ok(t)) => {
+                use crate::clipboard::watch::{Payload, write};
+                match write(self.hwnd(), Payload::Text(t)) {
+                    Ok(()) => self.note(tools::panel::GLYPH_TEXT, tr("Text copied"), t.lines().next().unwrap_or_default()),
+                    Err(e) => self.push_popup(PopupKind::Error(e.to_string())),
+                }
+            }
+            News::Text(Err(e)) => {
+                log::debug(&format!("no text read: {e}"));
+                self.note(tools::panel::GLYPH_TROUBLE, tr("Text couldn't be read"), tr("Windows needs a language with text recognition"));
             }
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
@@ -1106,13 +1209,16 @@ impl App {
         let date = self.cfg.current.island.clock_date;
         let clock_scale = self.cfg.current.island.clock_scale();
         let usage_w = crate::layout::usage_width(&self.cfg.current.island);
+        let hanging = self.cfg.current.island.shape == crate::config::Shape::Hanging;
+        let logo = self.shows_logo();
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
 
             // Closed, everything sits under the brow.
-            let full = if matches!(size, SizeClass::Expanded | SizeClass::Slim) { full } else { under_brow(p, full, live.as_ref().map_or(theme.accent, |l| l.color)) };
+            // (A notch hangs from the screen's edge instead.)
+            let full = if hanging || matches!(size, SizeClass::Expanded | SizeClass::Slim) { full } else { under_brow(p, full, live.as_ref().map_or(theme.accent, |l| l.color)) };
             match size {
                 SizeClass::Expanded => {
                     p.keep_shapes();
@@ -1131,7 +1237,12 @@ impl App {
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     let clock = RectF { w: full.w - usage_w, ..full };
-                    draw_idle(p, clock, &theme, date, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    let countdown = panels.iter().find_map(|p| p.countdown());
+                    if logo {
+                        draw_logo(p, clock, &theme, dot, countdown, clock_scale);
+                    } else {
+                        draw_idle(p, clock, &theme, date, dot, countdown, clock_scale);
+                    }
                     if usage_w > 0.0 {
                         crate::usage::draw(p, RectF { x: clock.x + clock.w, w: usage_w - 4.0, ..full }, &theme, crate::usage::now(), clock_scale);
                     }
@@ -1298,11 +1409,19 @@ impl App {
         }
     }
 
+    /// Whether the glasses stand on the closed island. In fullscreen it is
+    /// there for the time.
+    fn shows_logo(&self) -> bool {
+        self.cfg.current.island.idle == Idle::Logo && self.presence != Presence::FullscreenClock
+    }
+
     /// Whether the closed island shows the time, which then moves on each
     /// minute: when idle, or beside the music.
     fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
-        self.size == SizeClass::Idle
+        // The glasses alone stand still: nothing to wake up for.
+        let moves = !self.shows_logo() || self.cfg.current.island.claude_usage || self.panels.iter().any(|p| p.countdown().is_some());
+        (self.size == SizeClass::Idle && moves)
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
 
@@ -1615,7 +1734,7 @@ impl App {
                 *id == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
             }
             Action::Update => {
-                {};
+                self.install_update();
                 false
             }
             #[allow(unreachable_patterns)]
@@ -1652,9 +1771,14 @@ impl App {
                 self.on_shelf(&n);
                 self.route_to_panels(&AppEvent::Shelf(n));
             }
-            AppEvent::Screenshot { whole } => {
+            AppEvent::Update(s) => self.on_update(s),
+            AppEvent::MemoryHigh { percent, app } => {
+                let detail = app.map_or(String::new(), |(name, bytes)| trf("{} uses the most: {}", &[&name, &crate::taskmgr::panel::fmt_mem(bytes)]));
+                self.note(GLYPH_MEMORY, &trf("Memory is {}% full", &[&percent]), &detail);
+            }
+            AppEvent::Screenshot(what) => {
                 self.collapse();
-                self.shot_whole = whole;
+                self.shot_for = what;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
                 }
@@ -2047,7 +2171,7 @@ impl App {
             TrayCommand::TogglePause => self.set_paused(!self.paused),
             TrayCommand::Restart => self.restart(),
             TrayCommand::Quit => self.quit(),
-            TrayCommand::Update => {},
+            TrayCommand::Update => self.install_update(),
             TrayCommand::ShowWindowsTaskbar | TrayCommand::UseBrowlineTaskbar => {
                 let enabled = cmd == TrayCommand::UseBrowlineTaskbar;
                 let value = if enabled { "true" } else { "false" };
@@ -2317,6 +2441,10 @@ impl App {
                 self.redraw();
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_KEEP => {
+                self.on_keep();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_REST => {
                 // Open again: it rests once it is closed.
                 unsafe {
@@ -2429,7 +2557,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
                 }
-                self.take_shot(self.shot_whole);
+                self.take_shot(self.shot_for);
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PREVIEW => {
@@ -2441,7 +2569,7 @@ impl App {
             WM_HOTKEY => {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
-                    Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Screenshot) => self.take_shot(tools::Take::Area),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
                     _ => {}
                 }
@@ -2919,7 +3047,7 @@ mod tests {
         cfg.general.updates = false;
         cfg.general.show_tray_icon = false;
         cfg.popups = crate::config::PopupsCfg {
-            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, duration_ms: 1500,
+            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, memory: false, duration_ms: 1500,
         };
         println!("at first: {}", memory());
         let _queue = crate::ui_thread().unwrap();
@@ -3263,6 +3391,14 @@ mod tests {
     }
 
     #[test]
+    fn the_notch_and_its_slanted_ends_meet_on_a_whole_pixel() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.25] {
+            let (_, edge, sh) = shape_of(&crate::config::IslandCfg::default(), SizeClass::Idle, scale);
+            assert!(edge.is_some() && sh > 0.0 && sh.fract() == 0.0, "{scale}: {sh}");
+        }
+    }
+
+    #[test]
     fn slim_line_redraws_when_the_music_colour_changes() {
         let (a, b) = (Some(Rgba(1, 2, 3, 255)), Some(Rgba(9, 9, 9, 255)));
         assert!(needs_redraw(SizeClass::Slim, true, a, b));
@@ -3276,6 +3412,10 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_closed() {
         let theme = crate::config::Config::default().active_theme().clone();
-        crate::ui::painter::shot::clear("closed", 160, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 160.0, h: 30.0 }, &theme, ClockDate::Day, None, None, 1.0));
+        let dot = || Some(crate::panels::StripIndicator { glyph: '\u{E7E7}', color: theme.accent, badge: Some("3".into()) });
+        for (name, dot, time) in [("closed", None, None), ("closed_unread", dot(), None), ("closed_timer", None, Some("24:59".to_string())), ("closed_both", dot(), Some("24:59".to_string()))] {
+            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, dot, time, 1.0));
+        }
+        crate::ui::painter::shot::clear("closed_clock", 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, None, None, 1.0));
     }
 }

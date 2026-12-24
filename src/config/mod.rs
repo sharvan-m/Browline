@@ -78,8 +78,10 @@ pub enum OpenOn {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Idle {
-    /// A small pill with the time and the day.
+    /// The Browline glasses.
     #[default]
+    Logo,
+    /// The time and the day.
     Clock,
     /// Only the thin line at the top edge.
     Line,
@@ -138,7 +140,8 @@ pub enum SortBy {
 #[serde(default, deny_unknown_fields)]
 pub struct General {
     pub start_with_windows: bool,
-    /// Look for new versions on GitHub.
+    /// Look for new versions on GitHub, and put them in place while nobody
+    /// is at the PC.
     pub updates: bool,
     /// The tray (notification area) icon. Off: the commands it offers stay on
     /// the dock's right-click menu.
@@ -220,12 +223,12 @@ impl IslandCfg {
 impl Default for IslandCfg {
     fn default() -> Self {
         Self {
-            shape: Shape::Floating,
+            shape: Shape::Hanging,
             collapsed_w: 216.0,
             collapsed_h: 36.0,
             expanded_w: 680.0,
             expanded_h: 300.0,
-            radius_collapsed: 6.0,
+            radius_collapsed: 9.0,
             radius_expanded: 10.0,
             top_offset: 6.0,
             collapse_delay_ms: 350,
@@ -235,7 +238,7 @@ impl Default for IslandCfg {
             hide_in_fullscreen: true,
             fullscreen_clock: false,
             dodge: Dodge::Slim,
-            idle: Idle::Clock,
+            idle: Idle::Logo,
             clock_date: ClockDate::Day,
             slim_w: 120.0,
             slim_h: 6.0,
@@ -398,12 +401,14 @@ pub struct PopupsCfg {
     /// A Wi-Fi network joined or left. Off at first: waking from sleep
     /// leaves and joins it again.
     pub wifi: bool,
+    /// The PC's memory is nearly full.
+    pub memory: bool,
     pub duration_ms: u32,
 }
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, memory: true, duration_ms: 1500 }
     }
 }
 
@@ -1312,7 +1317,7 @@ speed = \"quick\"
         assert!(!c.music.lyrics);
         assert_eq!(c.clipboard.max_items, 200);
         assert_eq!(c.island.collapsed_w, 216.0);
-        assert_eq!(c.island.shape, Shape::Floating);
+        assert_eq!((c.island.shape, c.island.idle), (Shape::Hanging, Idle::Logo));
     }
 
     #[test]

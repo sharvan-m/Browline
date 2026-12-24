@@ -2,8 +2,8 @@
 
 Last changed: 24 December 2026.
 
-**In short:** Browline has no account, no advertising, no tracking and no
-updater. Its maker receives nothing about you. What the app keeps stays on your
+**In short:** Browline has no account, no advertising and no
+tracking. Its maker receives nothing about you. What the app keeps stays on your
 PC.
 
 ## What the app uses on your PC
@@ -17,6 +17,8 @@ PC.
 | What plays on your PC | the music tab | not saved |
 | Notes and reminders you write | to show them and remind you | until you delete them; reminders until a week after their time |
 | The link of each calendar you follow | to show its events | until you remove it, always encrypted for your Windows account; the events are not saved |
+| The part of the screen you pick for "Copy text" | Windows reads the words in it, on your PC | only the words, on the clipboard |
+| How full the memory is, and which app uses the most | to warn you | not saved |
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | Claude's 5-hour and weekly usage, if you set it up | to show it on the closed island | two percentages and their reset times; never your sign-in |
@@ -42,6 +44,7 @@ last five restores.
 | [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
+| [GitHub](https://github.com) | a few times a day, to look for a new version, with "Update by itself" on; and when you click "Check for updates" | a request for the newest release; nothing about you |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
 
 As with any website, these services see your internet address, and their own

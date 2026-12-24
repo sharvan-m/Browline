@@ -49,7 +49,7 @@ pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, m
         (Presence::Slim, _, _) | (_, false, Idle::Line | Idle::Hidden) => SizeClass::Slim,
         (_, true, _) if music_line => SizeClass::Slim,
         (_, true, _) if music_title => SizeClass::Music,
-        (_, false, Idle::Clock) => SizeClass::Idle,
+        (_, false, Idle::Logo | Idle::Clock) => SizeClass::Idle,
         _ => SizeClass::Collapsed,
     }
 }
@@ -186,6 +186,7 @@ mod tests {
     #[test]
     fn with_nothing_going_on_the_empty_pill_goes() {
         assert_eq!(rest_size(Presence::Normal, false, Idle::Clock, false, false), SizeClass::Idle);
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Logo, false, false), SizeClass::Idle);
         assert_eq!(rest_size(Presence::Normal, false, Idle::Line, false, false), SizeClass::Slim);
         assert_eq!(rest_size(Presence::Normal, false, Idle::Pill, false, false), SizeClass::Collapsed);
         assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Collapsed);

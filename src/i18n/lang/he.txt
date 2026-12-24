@@ -147,7 +147,6 @@ Drop files here	שחרר קבצים כאן
 Drop pictures, videos or documents here	שחרר כאן תמונות, סרטונים או מסמכים
 Duplicate	שכפל
 Dynamic Island and dock	אי דינמי ותחנת עגינה
-Empty pill	גלולה ריקה
 End	סיים
 End task	סיים משימה
 Energy saver	חיסכון באנרגיה
@@ -239,7 +238,6 @@ Its settings and history are gone too.	גם ההגדרות וההיסטוריה 
 Its settings are kept for the next time.	ההגדרות שלו נשמרות לפעם הבאה.
 Keep on the shelf	שמור על המדף
 Keep password copies	שמור העתקות של סיסמאות
-Keep pill	השאר גלולה
 Keep room for the island	שמור מקום לאי
 Keep what you copy	שמור את מה שאתה מעתיק
 Kept in the Tools tab	נשמר בכרטיסיית הכלים
@@ -731,7 +729,6 @@ Weekday	יום בשבוע
 Lyrics on closed island	מילים באי הסגורה
 Show the current line on the closed island while playing	הצגת השורה הנוכחית באי הסגורה בזמן הניגון
 Always show clock in fullscreen	הצג שעון תמיד במסך מלא
-Keeps the clock pill visible even when a fullscreen app is open	שומר את גלולת השעון גלויה גם כשיישום במסך מלא פתוח
 IME mode	מצב IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	האם מקלדת סינית, יפנית או קוריאנית כותבת באותיות שלה או באנגלית
 Which one?	איזה מהם?
@@ -759,3 +756,31 @@ Floating leaves a gap above; hanging touches the top edge	צף משאיר רוו
 Browline's glasses, or the Windows logo	המשקפיים של Browline או הלוגו של Windows
 Licence	רישיון
 Picture	תמונה
+This is Browline {}	זו Browline {}
+Glasses	משקפיים
+Empty	ריק
+Keep it	להשאיר
+Keeps the time in view even when a fullscreen app is open	השעה נשארת גלויה גם כשאפליקציה במסך מלא
+Update by itself	עדכון עצמי
+New versions from GitHub go in while you are away from the PC	גרסאות חדשות מ-GitHub מותקנות בזמן שאינך ליד המחשב
+Memory nearly full	הזיכרון כמעט מלא
+With the app that uses the most of it	עם האפליקציה שמשתמשת בו הכי הרבה
+Memory is {}% full	הזיכרון מלא ב-{}%
+{} uses the most: {}	{} משתמשת הכי הרבה: {}
+Copy text from the screen	העתקת טקסט מהמסך
+No text found	לא נמצא טקסט
+Try a larger area, or zoom in first	כדאי לנסות אזור גדול יותר או להגדיל קודם
+Text copied	הטקסט הועתק
+Text couldn't be read	לא ניתן לקרוא את הטקסט
+Windows needs a language with text recognition	ל-Windows נדרשת שפה עם זיהוי טקסט
+Check for updates	בדוק אם יש עדכונים
+This is the newest	זו הגרסה העדכנית ביותר
+GitHub couldn't be asked	לא ניתן היה לפנות ל-GitHub
+{} is ready	{} מוכן
+Install and restart	התקן והפעל מחדש
+Updated	עודכן
+The update couldn't be put in place. Nothing has changed.	לא ניתן היה להתקין את העדכון. לא שונה דבר.
+Update ready	העדכון מוכן
+{}: open the island and click Update	{}: פתח את האי ולחץ על "עדכן"
+There is no update	אין עדכון
+The update is being fetched again	העדכון מורד שוב

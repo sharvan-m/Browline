@@ -144,7 +144,6 @@ Drop files here	Перетащите файлы сюда
 Drop pictures, videos or documents here	Перетащите сюда изображения, видео или документы
 Duplicate	Повторяющийся
 Dynamic Island and dock	Динамический остров и док
-Empty pill	Пустая капсула
 End	Завершить
 Energy saver	Экономия энергии
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — открыть  ·  Ctrl+Enter — показать папку  ·  Esc — закрыть
@@ -223,7 +222,6 @@ Its settings and history are gone too.	Его параметры и журнал
 Its settings are kept for the next time.	Его параметры сохранены на будущее.
 Keep on the shelf	Оставить на полке
 Keep password copies	Сохранять скопированные пароли
-Keep pill	Оставить капсулу
 Keep what you copy	Сохранять скопированное
 Kept in the Tools tab	Сохранено на вкладке «Инструменты»
 Language	Язык
@@ -730,7 +728,6 @@ Player doesn't report progress	Плеер не передаёт прогресс
 Lyrics on closed island	Текст песни на закрытом острове
 Show the current line on the closed island while playing	Показывать текущую строку на закрытом острове во время воспроизведения
 Always show clock in fullscreen	Всегда показывать часы в полноэкранном режиме
-Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях
 IME mode	Режим IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Вводит ли китайская, японская или корейская клавиатура свои символы или английские
 Which one?	Какое из них?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	Парящий ост�
 Browline's glasses, or the Windows logo	Очки Browline или логотип Windows
 Licence	Лицензия
 Picture	Изображение
+This is Browline {}	Это Browline {}
+Glasses	Очки
+Empty	Пусто
+Keep it	Оставить
+Keeps the time in view even when a fullscreen app is open	Время видно, даже когда приложение на весь экран
+Update by itself	Обновляться самостоятельно
+New versions from GitHub go in while you are away from the PC	Новые версии с GitHub ставятся, пока вас нет за ПК
+Memory nearly full	Память почти заполнена
+With the app that uses the most of it	С приложением, которое занимает больше всего
+Memory is {}% full	Память заполнена на {}%
+{} uses the most: {}	Больше всего занимает {}: {}
+Copy text from the screen	Скопировать текст с экрана
+No text found	Текст не найден
+Try a larger area, or zoom in first	Возьмите область больше или сначала увеличьте
+Text copied	Текст скопирован
+Text couldn't be read	Не удалось прочитать текст
+Windows needs a language with text recognition	Windows нужен язык с распознаванием текста
+Check for updates	Проверить обновления
+This is the newest	Это последняя версия
+GitHub couldn't be asked	Не удалось связаться с GitHub
+{} is ready	Версия {} готова
+Install and restart	Установить и перезапустить
+Updated	Обновлено
+The update couldn't be put in place. Nothing has changed.	Не удалось установить обновление. Ничего не изменилось.
+Update ready	Обновление готово
+{}: open the island and click Update	{}: откройте остров и нажмите «Обновить»
+There is no update	Обновлений нет
+The update is being fetched again	Обновление загружается повторно

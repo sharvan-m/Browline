@@ -144,7 +144,6 @@ Drop files here	फ़ाइलें यहाँ छोड़ें
 Drop pictures, videos or documents here	चित्र, वीडियो या दस्तावेज़ यहाँ छोड़ें
 Duplicate	डुप्लिकेट
 Dynamic Island and dock	डायनामिक आइलैंड और डॉक
-Empty pill	खाली कैप्सूल
 End	समाप्त करें
 Energy saver	ऊर्जा बचतकर्ता
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: खोलें  ·  Ctrl+Enter: फ़ोल्डर दिखाएँ  ·  Esc: बंद करें
@@ -223,7 +222,6 @@ Its settings and history are gone too.	इसकी सेटिंग्स औ
 Its settings are kept for the next time.	इसकी सेटिंग्स अगली बार के लिए रखी गई हैं।
 Keep on the shelf	शेल्फ़ पर रखें
 Keep password copies	पासवर्ड की कॉपी रखें
-Keep pill	कैप्सूल रखें
 Keep what you copy	कॉपी की गई चीज़ें रखें
 Kept in the Tools tab	टूल्स टैब में रखा गया
 Language	भाषा
@@ -730,7 +728,6 @@ Player doesn't report progress	प्लेयर प्रगति की ज�
 Lyrics on closed island	बंद आइलैंड पर लिरिक्स
 Show the current line on the closed island while playing	प्ले करते समय बंद आइलैंड पर वर्तमान लाइन दिखाएं
 Always show clock in fullscreen	फ़ुलस्क्रीन में घड़ी हमेशा दिखाएँ
-Keeps the clock pill visible even when a fullscreen app is open	फ़ुलस्क्रीन ऐप खुले होने पर भी घड़ी पिल दिखाई देती रहती है
 IME mode	IME मोड
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	चीनी, जापानी या कोरियाई कीबोर्ड अपने अक्षर लिख रहा है या अंग्रेज़ी
 Which one?	इनमें से कौन-सा?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	तैरता हु
 Browline's glasses, or the Windows logo	Browline का चश्मा या Windows का लोगो
 Licence	लाइसेंस
 Picture	चित्र
+This is Browline {}	यह Browline {} है
+Glasses	चश्मा
+Empty	खाली
+Keep it	बनाए रखें
+Keeps the time in view even when a fullscreen app is open	फ़ुलस्क्रीन ऐप खुला होने पर भी समय दिखता रहता है
+Update by itself	अपने आप अपडेट
+New versions from GitHub go in while you are away from the PC	GitHub के नए संस्करण तब लगते हैं जब आप PC पर नहीं होते
+Memory nearly full	मेमोरी लगभग भरी
+With the app that uses the most of it	सबसे ज़्यादा इस्तेमाल करने वाले ऐप के साथ
+Memory is {}% full	मेमोरी {}% भरी है
+{} uses the most: {}	{} सबसे ज़्यादा लेता है: {}
+Copy text from the screen	स्क्रीन से टेक्स्ट कॉपी करें
+No text found	कोई टेक्स्ट नहीं मिला
+Try a larger area, or zoom in first	बड़ा हिस्सा चुनें या पहले ज़ूम करें
+Text copied	टेक्स्ट कॉपी हुआ
+Text couldn't be read	टेक्स्ट पढ़ा नहीं जा सका
+Windows needs a language with text recognition	Windows को टेक्स्ट पहचान वाली भाषा चाहिए
+Check for updates	अपडेट की जाँच करें
+This is the newest	यह नवीनतम है
+GitHub couldn't be asked	GitHub से पूछा नहीं जा सका
+{} is ready	{} तैयार है
+Install and restart	इंस्टॉल करें और पुनः प्रारंभ करें
+Updated	अपडेट हो गया
+The update couldn't be put in place. Nothing has changed.	अपडेट लागू नहीं किया जा सका। कुछ नहीं बदला।
+Update ready	अपडेट तैयार है
+{}: open the island and click Update	{}: आइलैंड खोलें और अपडेट पर क्लिक करें
+There is no update	कोई अपडेट नहीं है
+The update is being fetched again	अपडेट फिर से लाया जा रहा है

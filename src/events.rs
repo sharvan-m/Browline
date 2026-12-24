@@ -108,9 +108,12 @@ pub enum AppEvent {
     /// For the Tools tab.
     Tool(crate::tools::News),
     Shelf(crate::shelf::News),
-    /// Take a screenshot once the island is out of the way: of the whole
-    /// screen, or of what is picked.
-    Screenshot { whole: bool },
+    /// Take a screenshot once the island is out of the way.
+    Screenshot(crate::tools::Take),
+    /// What looking for an update has found.
+    Update(crate::update::Status),
+    /// Memory is nearly full, and the app that has the most of it.
+    MemoryHigh { percent: u32, app: Option<(String, u64)> },
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// Notifications were set up from their tab, or not.

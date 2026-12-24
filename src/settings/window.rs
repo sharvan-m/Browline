@@ -38,9 +38,10 @@ use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, GROUND, faint, lit};
 use crate::backup;
-use crate::config::{self, Config, Rgba, Theme};
+use crate::config::{self, Config, Idle, Rgba, Shape, Theme};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
+use crate::update::Status;
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
@@ -101,6 +102,8 @@ enum Hit {
     Restore,
     ForgetBackup,
     Project,
+    CheckUpdate,
+    InstallUpdate,
     Licence,
     Cal(CalHit),
     Apps(AppsHit),
@@ -171,6 +174,11 @@ pub fn open(dev: &RenderDevice) {
     if let Err(e) = create(dev) {
         log::debug(&format!("settings window failed: {e}"));
     }
+}
+
+/// Whether the window is open.
+pub fn is_open() -> bool {
+    OPEN.get() != 0
 }
 
 /// Something it shows has changed elsewhere.
@@ -601,6 +609,11 @@ impl Win {
                 }
             }
             Hit::ForgetBackup => backup::forget(),
+            Hit::CheckUpdate => {
+                crate::update::check_now();
+                self.redraw();
+            }
+            Hit::InstallUpdate => crate::update::ask_install(),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Licence => show_licence(),
             Hit::Slider(i, track) => {
@@ -818,15 +831,32 @@ impl View {
         let isl = &self.cfg.island;
         let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
         let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
-        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
-        p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
-        p.block(RectF { h: 3.0, ..closed }, theme.accent);
+        let hangs = isl.shape == Shape::Hanging;
         let light = |a: u8| Rgba(theme.text.0, theme.text.1, theme.text.2, a);
-        p.block(RectF { x: closed.x + 14.0, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.25, h: 5.0 }, light(0xD0));
-        p.block(RectF { x: closed.x + closed.w * 0.62, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.3, h: 5.0 }, light(0x70));
+        // A notch hangs from the frame, as from the screen's edge.
+        let cw = if isl.idle == Idle::Logo { cw.min(120.0) } else { cw };
+        let y = if hangs { r.y } else { r.y + r.h / 2.0 - isl.collapsed_h / 2.0 };
+        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y, w: cw, h: isl.collapsed_h };
+        let radius = isl.radius_collapsed.min(closed.h / 2.0);
+        if hangs {
+            let (l, rt, t, s) = (closed.x, closed.x + closed.w, closed.y, crate::layout::SHOULDER_DIP);
+            let b = t + closed.h;
+            p.fill_polygon(&[(l - s, t), (rt + s, t), (rt, t + s), (rt, b - radius), (rt - radius, b), (l + radius, b), (l, b - radius), (l, t + s)].map(|(x, y)| Vector2 { x, y }), fill);
+        } else {
+            p.round_rect(closed, radius, fill);
+            p.block(RectF { h: 3.0, ..closed }, theme.accent);
+        }
+        match isl.idle {
+            Idle::Logo => p.glasses(closed.x + closed.w / 2.0 - 18.0, closed.y + closed.h / 2.0 - 7.0, 36.0, theme.accent, theme.text),
+            Idle::Clock => {
+                p.block(RectF { x: closed.x + 14.0, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.25, h: 5.0 }, light(0xD0));
+                p.block(RectF { x: closed.x + closed.w * 0.62, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.3, h: 5.0 }, light(0x70));
+            }
+            _ => {}
+        }
         // Open: the rail with one tab chosen, and a few lines beside it.
         let k = (r.h - 24.0) / isl.expanded_h;
-        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
+        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: if hangs { r.y } else { r.y + 12.0 } };
         p.round_rect(open, isl.radius_expanded * k, fill);
         p.block(RectF { h: 3.0, ..open }, theme.accent);
         let rail = open.w * 0.2;
@@ -907,7 +937,7 @@ impl View {
             }
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
             Control::Backup => draw_backup(p, &self.ptr, r, &backup::state(), hits),
-            Control::Updates => draw_updates(p, &self.ptr, r, hits),
+            Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
                 let mut cal = Vec::new();
@@ -1127,7 +1157,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::DataFolder => 150.0,
         Control::Backup => if backup_words(&backup::state()).is_some() { 134.0 } else { 108.0 },
         Control::Updates => {
-            let rows = button_rows(&update_buttons().map(|(label, _)| label), w - 2.0 * INSET).last().map_or(0, |last| *last);
+            let rows = button_rows(&update_buttons(&crate::update::status()).map(|(label, _)| label), w - 2.0 * INSET).last().map_or(0, |last| *last);
             112.0 + rows as f32 * BUTTON_ROW
         }
         Control::Calendars => calendars::height(feeds::feeds().len()),
@@ -1182,11 +1212,26 @@ fn draw_backup(p: &mut Painter, ptr: &Pointer, r: RectF, s: &backup::State, hits
     }
 }
 
-fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+/// What to say about updates, and the button for it.
+fn update_words(s: &Status) -> (Option<String>, &'static str, Hit) {
+    let check = |words: &str| ((!words.is_empty()).then(|| words.to_string()), tr("Check for updates"), Hit::CheckUpdate);
+    match s {
+        Status::Unknown => check(""),
+        Status::Looking => check(tr("Looking…")),
+        Status::Latest => check(tr("This is the newest")),
+        Status::Trouble => check(tr("GitHub couldn't be asked")),
+        Status::Ready(o) => (Some(trf("{} is ready", &[&o.version])), tr("Install and restart"), Hit::InstallUpdate),
+    }
+}
+
+fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits: &mut Vec<(RectF, Hit)>) {
     let st = TextStyle { size: 12.0, color: faint(0xD8), ..TextStyle::default() };
-    let line = trf("Version {}", &[&env!("CARGO_PKG_VERSION")]);
+    let mut line = trf("Version {}", &[&env!("CARGO_PKG_VERSION")]);
+    if let Some(words) = update_words(status).0 {
+        line = format!("{line}  ·  {words}");
+    }
     p.text(&line, RectF { x: r.x + INSET, y: r.y + 40.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
-    let all = update_buttons();
+    let all = update_buttons(status);
     let rows = button_rows(&all.each_ref().map(|(label, _)| *label), r.w - 2.0 * INSET);
     let mut x = r.x + INSET;
     for (i, (label, hit)) in all.into_iter().enumerate() {
@@ -1204,8 +1249,9 @@ const BUTTON_GAP: f32 = 10.0;
 const BUTTON_ROW: f32 = 40.0;
 
 /// The buttons under the version.
-fn update_buttons() -> [(&'static str, Hit); 2] {
-    [(tr("Project page"), Hit::Project), (tr("Licence"), Hit::Licence)]
+fn update_buttons(status: &Status) -> [(&'static str, Hit); 3] {
+    let (_, label, hit) = update_words(status);
+    [(label, hit), (tr("Project page"), Hit::Project), (tr("Licence"), Hit::Licence)]
 }
 
 /// Which line each button goes on in a card `w` wide. The widths are

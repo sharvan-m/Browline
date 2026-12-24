@@ -19,20 +19,22 @@
 
 </div>
 
-Browline sits at the top of your screen as a small bar with the time under an
-amber brow. Point at it and it opens, with your tabs named down the left side.
-Move away and it gets out of your way.
+Browline is a small notch at the top of your screen with a pair of browline
+glasses on it. Point at it and it opens, with your tabs named down the left
+side. Move away and it gets out of your way.
+
+![The closed notch](docs/pictures/closed.png)
 
 - **Light.** One file of about 3 MB, with no web view.
-- **Private.** No account, no tracking and no updater. Your data stays in one
-  folder on your PC.
+- **Private.** No account, no tracking. Your data stays in one folder on your PC.
+- **Up to date.** New versions go in by themselves while you are away.
 - **Quiet.** It hides in fullscreen, shrinks to a thin line over maximised
   windows, and starts with Windows only if you ask it to.
 
 ## Contents
 
 [Install](#install) · [Features](#features) · [Keys](#keys) ·
-[Claude usage](#claude-usage-on-the-bar) · [Privacy](#privacy) ·
+[Claude usage](#claude-usage-on-the-notch) · [Updates](#updates) · [Privacy](#privacy) ·
 [Build](#build-from-source) · [Known limits](#known-limits) · [Licence](#licence)
 
 ## Install
@@ -55,7 +57,9 @@ anywhere and open `browline.exe`.
 Get-FileHash .\Browline-Setup.exe -Algorithm SHA256
 ```
 
-**Update:** download the newer setup and run it; your settings stay.
+**Update:** Browline does it by itself (see [Updates](#updates)). From version
+0.2.0 or older, download the newer setup once and run it; your settings stay.
+
 **Uninstall:** Windows Settings, Apps, Installed apps, Browline.
 
 ## Features
@@ -65,12 +69,17 @@ These seven tabs are on at first:
 | | |
 |---|---|
 | **Music**: what plays on your PC, with a seek bar, volume and optional synced lyrics.<br>![Music tab](docs/pictures/music.png) | **Search**: apps, Windows settings and files, by name.<br>![Search tab](docs/pictures/search.png) |
-| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI tab](docs/pictures/ai.png) | **Tools**: area and full screenshots, and a converter for pictures, sound, video and documents.<br>![Tools tab](docs/pictures/tools.png) |
+| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI tab](docs/pictures/ai.png) | **Tools**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Tools tab](docs/pictures/tools.png) |
 | **Task Manager**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Task Manager tab](docs/pictures/taskmgr.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard tab](docs/pictures/clipboard.png) |
 | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Quick Controls tab](docs/pictures/controls.png) | **Widgets**: weather, free space on your drives and a timer. Off at first.<br>![Widgets tab](docs/pictures/widgets.png) |
 | **Calendar**: the month, your day and reminders. Off at first.<br>![Calendar tab](docs/pictures/calendar.png) | **Todo**: tasks with days, typed as you say them. Off at first.<br>![Todo tab](docs/pictures/todo.png) |
 
 Notes, Wallpapers, File shelf and Screen time are in **Settings, Tabs** as well.
+
+The notch can show the **time and date** instead of the glasses (**Settings,
+General, When nothing is playing**). A running timer and unread notifications
+show beside them. Browline also tells you when the PC's **memory is nearly
+full**, and which app uses the most of it.
 
 There is also a **dock** that can take the place of the Windows taskbar (off at
 first), a **file preview** with the space bar in Explorer, several **themes**,
@@ -95,9 +104,9 @@ and 13 **languages**.
 
 You can change or switch off the search and screenshot keys in Settings.
 
-## Claude usage on the bar
+## Claude usage on the notch
 
-![The closed bar with Claude usage](docs/pictures/closed.png)
+![The closed notch with Claude usage](docs/pictures/usage.png)
 
 Browline can show how much of your Claude 5-hour and weekly limits is used. It
 is off at first. The numbers come from
@@ -132,6 +141,15 @@ them, such as weather, wallpapers, lyrics and calendar links. The
 Settings, clipboard history and notes are in the `data` folder beside
 `browline.exe`. The setup puts it in `%LOCALAPPDATA%\Programs\Browline\data`.
 
+## Updates
+
+A few times a day Browline looks at this project's
+[releases](https://github.com/sharvan-m/Browline/releases). It fetches a newer
+version and puts it in place while you are away from the PC, or as soon as you
+click **Update**. It only takes files signed with the project's own key. Switch
+it off in **Settings, General, Update by itself**; **Check for updates** in
+**Data & about** works either way.
+
 ## Build from source
 
 You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools.
@@ -152,8 +170,8 @@ the setup. [CLAUDE.md](CLAUDE.md) explains how the code works.
   Windows 10 or ARM64.
 - **Notifications** can't be shown in the island yet, because Windows allows
   that only for apps with a signed package.
-- **No automatic updates.** Look at the
-  [releases](https://github.com/sharvan-m/Browline/releases) for new versions.
+- **Copying text from the screen** needs a Windows language that has text
+  recognition (most have).
 
 Found a problem? [Open an issue](https://github.com/sharvan-m/Browline/issues)
 and say what you did, what happened, and your Windows version.

@@ -3,7 +3,6 @@
 //! and tint as the island. They sit in the island's outer `s` px columns
 //! (the body is inset by `s`) and follow it while it animates.
 
-use std::f32::consts::FRAC_PI_2;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
@@ -46,18 +45,11 @@ fn polygon(factory: &ID2D1Factory, pts: &[Vector2]) -> Result<ID2D1Geometry> {
     }
 }
 
-/// Points of a shoulder `s` px square: filled along the top and the side
-/// that touches the island, with a quarter-circle hollow facing outward.
+/// Points of a shoulder `s` px square: a straight cut, from the outer end of
+/// the screen edge down to where the island's side begins.
 pub fn shoulder_points(s: f32, left: bool) -> Vec<Vector2> {
-    const ARC_STEPS: usize = 24;
     let mirror = |x: f32| if left { x } else { s - x };
-    let mut pts = vec![Vector2 { x: mirror(0.0), y: 0.0 }, Vector2 { x: mirror(s), y: 0.0 }, Vector2 { x: mirror(s), y: s }];
-    // Arc centred on the outer bottom corner, from the inner bottom corner up to the outer top.
-    for i in 1..ARC_STEPS {
-        let t = -FRAC_PI_2 * i as f32 / ARC_STEPS as f32;
-        pts.push(Vector2 { x: mirror(s * t.cos()), y: s + s * t.sin() });
-    }
-    pts
+    vec![Vector2 { x: mirror(0.0), y: 0.0 }, Vector2 { x: mirror(s), y: 0.0 }, Vector2 { x: mirror(s), y: s }]
 }
 
 /// The screen edge a notch hangs from.
@@ -70,7 +62,7 @@ pub enum Edge {
 }
 
 /// A shoulder piece `s` px square for a notch on `edge`: filled along the
-/// screen edge and the side touching the body, hollowed away from both.
+/// screen edge and the side touching the body, cut away from both.
 /// `first` is the piece at the start of the body (left, or top).
 pub fn shoulder_piece(edge: Edge, s: f32, first: bool) -> Vec<Vector2> {
     let pts = shoulder_points(s, first);
@@ -202,16 +194,7 @@ mod tests {
         let p = shoulder_points(10.0, true);
         assert_eq!((p[0].x, p[0].y), (0.0, 0.0));
         assert_eq!((p[2].x, p[2].y), (10.0, 10.0));
-        // The hollow bows toward the outer bottom corner: its midpoint lies
-        // on the circle around (0, 10).
-        let mid = p[2 + 12];
-        let d = (mid.x * mid.x + (mid.y - 10.0) * (mid.y - 10.0)).sqrt();
-        assert!((d - 10.0).abs() < 0.01, "{d}");
-        assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
-    }
-
-    fn on_circle(p: Vector2, cx: f32, cy: f32, r: f32) -> bool {
-        (((p.x - cx).powi(2) + (p.y - cy).powi(2)).sqrt() - r).abs() < 0.01
+        assert_eq!(p.len(), 3, "straight");
     }
 
     #[test]
@@ -221,19 +204,19 @@ mod tests {
     }
 
     #[test]
-    fn each_edge_fills_along_the_screen_edge_and_hollows_away_from_it() {
-        // (edge, first piece?, the screen-edge side's two corners, the hollow's centre)
+    fn each_edge_fills_along_the_screen_edge_and_is_cut_away_from_it() {
+        // (edge, first piece?, the screen-edge side's two corners, where the body's side begins)
         let cases = [
-            (Edge::Bottom, true, [(0.0, 10.0), (10.0, 10.0)], (0.0, 0.0)),
-            (Edge::Left, true, [(0.0, 0.0), (0.0, 10.0)], (10.0, 0.0)),
-            (Edge::Left, false, [(0.0, 10.0), (0.0, 0.0)], (10.0, 10.0)),
-            (Edge::Right, true, [(10.0, 0.0), (10.0, 10.0)], (0.0, 0.0)),
-            (Edge::Right, false, [(10.0, 10.0), (10.0, 0.0)], (0.0, 10.0)),
+            (Edge::Bottom, true, [(0.0, 10.0), (10.0, 10.0)], (10.0, 0.0)),
+            (Edge::Left, true, [(0.0, 0.0), (0.0, 10.0)], (10.0, 10.0)),
+            (Edge::Left, false, [(0.0, 10.0), (0.0, 0.0)], (10.0, 0.0)),
+            (Edge::Right, true, [(10.0, 0.0), (10.0, 10.0)], (0.0, 10.0)),
+            (Edge::Right, false, [(10.0, 10.0), (10.0, 0.0)], (0.0, 0.0)),
         ];
-        for (edge, first, along, (cx, cy)) in cases {
+        for (edge, first, along, inner) in cases {
             let p = shoulder_piece(edge, 10.0, first);
             assert_eq!([(p[0].x, p[0].y), (p[1].x, p[1].y)], along, "{edge:?} {first}");
-            assert!(on_circle(p[2 + 12], cx, cy, 10.0), "{edge:?} {first}: {:?}", p[14]);
+            assert_eq!((p[2].x, p[2].y), inner, "{edge:?} {first}");
             assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
         }
     }

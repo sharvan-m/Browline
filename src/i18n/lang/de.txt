@@ -144,7 +144,6 @@ Drop files here	Dateien hier ablegen
 Drop pictures, videos or documents here	Bilder, Videos oder Dokumente hier ablegen
 Duplicate	Duplizieren
 Dynamic Island and dock	Dynamic Island und Dock
-Empty pill	Leere Pille
 End	Beenden
 Energy saver	Energiesparmodus
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Eingabe öffnet  ·  Strg+Eingabe zeigt den Ordner  ·  Esc schließt
@@ -223,7 +222,6 @@ Its settings and history are gone too.	Einstellungen und Verlauf wurden ebenfall
 Its settings are kept for the next time.	Die Einstellungen bleiben für das nächste Mal erhalten.
 Keep on the shelf	In der Ablage behalten
 Keep password copies	Kopierte Kennwörter behalten
-Keep pill	Pille behalten
 Keep what you copy	Kopiertes behalten
 Kept in the Tools tab	Im Tab „Tools“ gespeichert
 Language	Sprache
@@ -730,7 +728,6 @@ Player doesn't report progress	Player meldet keinen Fortschritt
 Lyrics on closed island	Songtexte auf geschlossener Insel
 Show the current line on the closed island while playing	Zeige die aktuelle Zeile bei geschlossenem Island während der Wiedergabe an
 Always show clock in fullscreen	Uhr im Vollbild immer anzeigen
-Keeps the clock pill visible even when a fullscreen app is open	Hält die Uhr-Kapsel auch bei geöffneten Vollbild-Apps sichtbar
 IME mode	IME-Modus
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Ob eine chinesische, japanische oder koreanische Tastatur ihre eigenen Zeichen oder Englisch schreibt
 Which one?	Welcher Ort?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	Schwebend lässt oben 
 Browline's glasses, or the Windows logo	Browlines Brille oder das Windows-Logo
 Licence	Lizenz
 Picture	Bild
+This is Browline {}	Das ist Browline {}
+Glasses	Brille
+Empty	Leer
+Keep it	Beibehalten
+Keeps the time in view even when a fullscreen app is open	Die Uhrzeit bleibt auch bei einer Vollbild-App sichtbar
+Update by itself	Selbst aktualisieren
+New versions from GitHub go in while you are away from the PC	Neue Versionen von GitHub werden eingespielt, während du nicht am PC bist
+Memory nearly full	Speicher fast voll
+With the app that uses the most of it	Mit der App, die am meisten davon nutzt
+Memory is {}% full	Speicher zu {} % voll
+{} uses the most: {}	{} nutzt am meisten: {}
+Copy text from the screen	Text vom Bildschirm kopieren
+No text found	Kein Text gefunden
+Try a larger area, or zoom in first	Nimm einen größeren Bereich oder zoome vorher
+Text copied	Text kopiert
+Text couldn't be read	Text konnte nicht gelesen werden
+Windows needs a language with text recognition	Windows braucht eine Sprache mit Texterkennung
+Check for updates	Nach Updates suchen
+This is the newest	Das ist die neueste Version
+GitHub couldn't be asked	GitHub ist nicht erreichbar
+{} is ready	{} ist bereit
+Install and restart	Installieren und neu starten
+Updated	Aktualisiert
+The update couldn't be put in place. Nothing has changed.	Das Update konnte nicht eingespielt werden. Es hat sich nichts geändert.
+Update ready	Update bereit
+{}: open the island and click Update	{}: Öffnen Sie die Insel und klicken Sie auf „Update“
+There is no update	Kein Update vorhanden
+The update is being fetched again	Das Update wird erneut geladen

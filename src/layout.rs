@@ -1,6 +1,6 @@
 //! Pure island geometry: where the island sits on a monitor and its size per state.
 
-use crate::config::{IslandCfg, Shape};
+use crate::config::{Idle, IslandCfg, Shape};
 
 /// Integer rectangle in physical pixels (screen coordinates). Right/bottom exclusive.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -62,7 +62,7 @@ impl RectF {
 pub enum SizeClass {
     /// A thin line at the very top edge (a maximized window is underneath).
     Slim,
-    /// Closed with nothing going on: just the time and the day.
+    /// Closed with nothing going on: the glasses, or the time and the day.
     Idle,
     Collapsed,
     /// Closed while music plays, wider for the song's title and artist.
@@ -88,6 +88,8 @@ const POPUP_SIZE: (f32, f32) = (360.0, 76.0);
 /// The idle island's body, without shoulders.
 const IDLE_WIDTH: f32 = 164.0;
 const IDLE_HEIGHT: f32 = 32.0;
+/// With the glasses: they, and a running timer's time beside them.
+const LOGO_SIZE: (f32, f32) = (112.0, 30.0);
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
 /// Open and narrower than this, the tabs' contents would overlap.
@@ -108,13 +110,14 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
         SizeClass::Idle => {
             let scale = cfg.clock_scale();
             let shoulders = 2.0 * shoulder_dip(cfg, size);
+            let (body_w, body_h) = if cfg.idle == Idle::Logo { LOGO_SIZE } else { (IDLE_WIDTH, IDLE_HEIGHT) };
             if scale <= 1.0 {
-                ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w) + usage_width(cfg), IDLE_HEIGHT.min(cfg.collapsed_h))
+                ((body_w + shoulders).min(cfg.collapsed_w) + usage_width(cfg), body_h.min(cfg.collapsed_h))
             } else {
                 // Scaled idle clock is allowed to grow past the default collapsed size,
                 // while staying within the open island's bounds.
-                let w = (IDLE_WIDTH * scale + shoulders + usage_width(cfg)).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
-                let h = (IDLE_HEIGHT * scale).min(cfg.expanded_h);
+                let w = (body_w * scale + shoulders + usage_width(cfg)).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
+                let h = (body_h * scale).min(cfg.expanded_h);
                 (w, h)
             }
         }
@@ -178,14 +181,14 @@ pub fn frame_rect(monitor: RectI, scale: f32, cfg: &IslandCfg) -> RectI {
     SizeClass::ALL.iter().map(|s| island_rect(monitor, scale, cfg, *s)).reduce(|a, b| a.union(&b)).unwrap_or_default()
 }
 
-/// A hanging island meets the top edge square, without curves beside it.
-pub const SHOULDER_DIP: f32 = 0.0;
+/// How far a closed notch widens where it meets the top edge.
+pub const SHOULDER_DIP: f32 = 9.0;
 
-/// Shoulder width (DIPs) for a state: only a hanging notch has them, and not
-/// as the slim line (too thin to carry a curve).
+/// Shoulder width (DIPs) for a state: only a closed hanging notch has them.
+/// The slim line is too thin for them; open, the brow runs the whole width.
 pub fn shoulder_dip(cfg: &IslandCfg, size: SizeClass) -> f32 {
     match (cfg.shape, size) {
-        (Shape::Hanging, SizeClass::Slim) | (Shape::Floating, _) => 0.0,
+        (Shape::Hanging, SizeClass::Slim | SizeClass::Expanded) | (Shape::Floating, _) => 0.0,
         (Shape::Hanging, _) => SHOULDER_DIP,
     }
 }
@@ -263,9 +266,10 @@ mod tests {
 
     #[test]
     fn the_idle_island_is_never_larger_than_the_closed_one() {
-        let floating = IslandCfg { shape: Shape::Floating, ..IslandCfg::default() };
+        let floating = IslandCfg { shape: Shape::Floating, idle: Idle::Clock, ..IslandCfg::default() };
         assert_eq!(island_size_dip(&floating, SizeClass::Idle), (164.0, 32.0));
-        assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Idle), (164.0, 32.0));
+        assert_eq!(island_size_dip(&IslandCfg { idle: Idle::Logo, ..floating.clone() }, SizeClass::Idle), LOGO_SIZE);
+        assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Idle), (LOGO_SIZE.0 + 2.0 * SHOULDER_DIP, LOGO_SIZE.1));
         let small = IslandCfg { collapsed_w: 140.0, collapsed_h: 26.0, ..floating };
         assert_eq!(island_size_dip(&small, SizeClass::Idle), (140.0, 26.0));
     }
@@ -281,7 +285,7 @@ mod tests {
 
     #[test]
     fn clock_size_scales_the_idle_island_and_clamps_out_of_range_values() {
-        let base = IslandCfg { shape: Shape::Floating, ..IslandCfg::default() };
+        let base = IslandCfg { shape: Shape::Floating, idle: Idle::Clock, ..IslandCfg::default() };
         // Default 100% and values below 100% clamp to 1.0 and keep default identity.
         assert_eq!(IslandCfg { clock_size: 50.0, ..base.clone() }.clock_scale(), 1.0);
         assert_eq!(island_size_dip(&IslandCfg { clock_size: 50.0, ..base.clone() }, SizeClass::Idle), (164.0, 32.0));
@@ -297,7 +301,7 @@ mod tests {
         assert_eq!(IslandCfg { clock_size: 250.0, ..base.clone() }.clock_scale(), 1.5);
         assert_eq!(island_size_dip(&IslandCfg { clock_size: 250.0, ..base }, SizeClass::Idle), (246.0, 48.0));
         // Hanging shape keeps both shoulders on top of the scaled body.
-        let hang150 = IslandCfg { shape: Shape::Hanging, clock_size: 150.0, ..IslandCfg::default() };
+        let hang150 = IslandCfg { shape: Shape::Hanging, idle: Idle::Clock, clock_size: 150.0, ..IslandCfg::default() };
         assert_eq!(island_size_dip(&hang150, SizeClass::Idle), (246.0 + 2.0 * SHOULDER_DIP, 48.0));
     }
 
@@ -367,7 +371,7 @@ mod tests {
     #[test]
     fn radius_scales_and_never_exceeds_half_height() {
         let cfg = IslandCfg::default();
-        assert_eq!(corner_radius(&cfg, SizeClass::Collapsed, 2.0), 12.0);
+        assert_eq!(corner_radius(&cfg, SizeClass::Collapsed, 2.0), 18.0);
         assert_eq!(corner_radius(&cfg, SizeClass::Popup, 1.0), 10.0);
         let tall = IslandCfg { radius_collapsed: 99.0, ..Default::default() };
         assert_eq!(corner_radius(&tall, SizeClass::Collapsed, 1.0), 18.0);
@@ -385,18 +389,18 @@ mod tests {
     }
 
     #[test]
-    fn shoulders_only_on_a_hanging_notch_that_is_not_slim() {
+    fn shoulders_only_on_a_closed_hanging_notch_that_is_not_slim() {
         let hang = IslandCfg { shape: Shape::Hanging, ..Default::default() };
         let float = IslandCfg { shape: Shape::Floating, ..Default::default() };
         assert_eq!(shoulder_dip(&hang, SizeClass::Collapsed), SHOULDER_DIP);
-        assert_eq!(shoulder_dip(&hang, SizeClass::Expanded), SHOULDER_DIP);
+        assert_eq!(shoulder_dip(&hang, SizeClass::Expanded), 0.0);
         assert_eq!(shoulder_dip(&hang, SizeClass::Slim), 0.0);
-        assert_eq!(shoulder_dip(&float, SizeClass::Expanded), 0.0);
+        assert_eq!(shoulder_dip(&float, SizeClass::Collapsed), 0.0);
     }
 
     #[test]
-    fn the_island_floats_at_first() {
-        assert_eq!(IslandCfg::default().shape, Shape::Floating);
+    fn the_island_is_a_notch_at_first() {
+        assert_eq!(IslandCfg::default().shape, Shape::Hanging);
     }
 
     #[test]

@@ -144,7 +144,6 @@ Drop files here	Solte arquivos aqui
 Drop pictures, videos or documents here	Solte imagens, vídeos ou documentos aqui
 Duplicate	Duplicar
 Dynamic Island and dock	Dynamic Island e dock
-Empty pill	Pílula vazia
 End	Finalizar
 Energy saver	Economia de energia
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter abre  ·  Ctrl+Enter mostra a pasta  ·  Esc fecha
@@ -223,7 +222,6 @@ Its settings and history are gone too.	As configurações e o histórico também
 Its settings are kept for the next time.	As configurações ficam guardadas para a próxima vez.
 Keep on the shelf	Manter na prateleira
 Keep password copies	Guardar cópias de senhas
-Keep pill	Manter pílula
 Keep what you copy	Guardar o que você copia
 Kept in the Tools tab	Guardado na guia Ferramentas
 Language	Idioma
@@ -730,7 +728,6 @@ Player doesn't report progress	O player não informa o progresso
 Lyrics on closed island	Letras na ilha fechada
 Show the current line on the closed island while playing	Mostrar a linha atual na ilha fechada durante a reprodução
 Always show clock in fullscreen	Sempre mostrar o relógio em tela cheia
-Keeps the clock pill visible even when a fullscreen app is open	Mantém a pílula do relógio visível mesmo em tela cheia
 IME mode	Modo IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Se um teclado chinês, japonês ou coreano digita seus próprios caracteres ou inglês
 Which one?	Qual deles?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	Flutuante deixa um esp
 Browline's glasses, or the Windows logo	Os óculos do Browline ou o logotipo do Windows
 Licence	Licença
 Picture	Imagem
+This is Browline {}	Este é o Browline {}
+Glasses	Óculos
+Empty	Vazio
+Keep it	Manter
+Keeps the time in view even when a fullscreen app is open	A hora continua visível mesmo com um app em tela cheia
+Update by itself	Atualizar sozinho
+New versions from GitHub go in while you are away from the PC	Novas versões do GitHub entram enquanto você está longe do PC
+Memory nearly full	Memória quase cheia
+With the app that uses the most of it	Com o app que mais a usa
+Memory is {}% full	Memória {}% cheia
+{} uses the most: {}	{} é o que mais usa: {}
+Copy text from the screen	Copiar texto da tela
+No text found	Nenhum texto encontrado
+Try a larger area, or zoom in first	Tente uma área maior ou amplie antes
+Text copied	Texto copiado
+Text couldn't be read	Não foi possível ler o texto
+Windows needs a language with text recognition	O Windows precisa de um idioma com reconhecimento de texto
+Check for updates	Verificar atualizações
+This is the newest	Esta é a versão mais recente
+GitHub couldn't be asked	Não foi possível consultar o GitHub
+{} is ready	{} está pronto
+Install and restart	Instalar e reiniciar
+Updated	Atualizado
+The update couldn't be put in place. Nothing has changed.	Não foi possível aplicar a atualização. Nada foi alterado.
+Update ready	Atualização pronta
+{}: open the island and click Update	{}: abra a ilha e clique em Atualizar
+There is no update	Não há atualização
+The update is being fetched again	A atualização está sendo baixada de novo

@@ -4,8 +4,14 @@ For contributors and coding agents.
 
 - **Defaults:** 7 tabs (`DEFAULT_PANELS` in `config/mod.rs`), the `browline`
   theme, not started with Windows.
-- **No updater and no signed package** yet, so notifications can't be set up
+- **No signed package** yet, so notifications can't be set up
   (`identity::PACKAGED` in `setup/identity.rs`).
+- **Updates** (`update/`): `update.json` in the newest release describes
+  `Browline-Setup.exe` and is signed with the project's key. The key is outside
+  the repository (`..\Browline-Keys`), its public half in `res/update-key.txt`.
+  Without that key, installed copies can't be updated: keep a copy, never
+  publish it. Each release needs both files:
+  `scripts\sign-update.ps1 -File dist\Browline-Setup.exe -Version 1.2.3 -Out dist\update.json`.
 - **Claude usage:** `usage.rs` draws what `scripts/claude-usage.js` writes.
 
 ## The look
@@ -14,6 +20,9 @@ Everything follows the name: browline glasses, dark tortoiseshell, amber.
 
 - **The brow:** a heavy amber line on top of the island, its windows and what is
   chosen (`Painter::brow`).
+- **The notch:** closed, the island hangs from the top edge, cut at an angle
+  where it meets it (`render/shoulder.rs`), with the glasses in the middle
+  (`draw_logo` in `app.rs`) and no brow. A floating island keeps its brow.
 - **The rail:** the tabs are named, in a column at the left (`ui/tabs.rs`), with
   the glasses at its foot.
 - **Close-cut corners:** 5 DIP at most (`cut` in `ui/painter.rs`). No pills, no

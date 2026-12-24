@@ -70,8 +70,20 @@ def drawings(*tests):
         return found
 
 
-def island(img, d):
-    put(img, d, floating(d.width, d.height, 5 * S), ((img.width - d.width) // 2, 8 * S))
+def hanging(w, h, r, cut):
+    """Flush with the top, `cut` wider at each side there."""
+    n = 4
+    big = Image.new("L", ((w + 2 * cut) * n, h * n), 0)
+    draw = ImageDraw.Draw(big)
+    draw.rounded_rectangle([cut * n, -r * 2 * n, (cut + w) * n - 1, h * n - 1], r * n, fill=255)
+    if cut:
+        draw.polygon([(0, 0), (big.width, 0), ((cut + w) * n, cut * n), (cut * n, cut * n)], fill=255)
+    return big.resize((w + 2 * cut, h), Image.LANCZOS)
+
+
+def island(img, d, cut=0):
+    shape = hanging(d.width, d.height, (9 if cut else 10) * S, cut * S)
+    put(img, d, shape, ((img.width - shape.width) // 2, 0))
 
 
 def main():
@@ -93,9 +105,10 @@ def main():
         d = made[name].convert("RGB")
         save(d.resize((d.width * 3 // 4, d.height * 3 // 4), Image.LANCZOS), to)
 
-    strip = back.crop((190 * S, 60 * S, 910 * S, 110 * S))
-    island(strip, made["usage"])
-    save(strip.resize((1008, 70), Image.LANCZOS), "closed")
+    for drawn, to in (("closed", "closed"), ("usage", "usage")):
+        strip = back.crop((190 * S, 60 * S, 910 * S, 110 * S))
+        island(strip, made[drawn], cut=9)
+        save(strip.resize((1008, 70), Image.LANCZOS), to)
 
 
 if __name__ == "__main__":

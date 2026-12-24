@@ -16,9 +16,14 @@ try {
     if (l && Number.isFinite(l.used_percentage) && Number.isFinite(l.resets_at)) out[name] = { used_percentage: l.used_percentage, resets_at: Math.floor(l.resets_at) };
   }
   if (out.five_hour || out.seven_day) {
-    const file = path.join(folder, 'claude-usage.json'), made = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(made, JSON.stringify(out));
-    fs.renameSync(made, file);
+    // The installed copy keeps its data beside itself; it gets them too.
+    const installed = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Browline', 'data');
+    for (const dir of new Set([folder, installed].map((d) => path.resolve(d)))) {
+      if (!fs.existsSync(dir)) continue;
+      const file = path.join(dir, 'claude-usage.json'), made = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(made, JSON.stringify(out));
+      fs.renameSync(made, file);
+    }
   }
 } catch { /* a status line must never fail over this */ }
 if (own) {

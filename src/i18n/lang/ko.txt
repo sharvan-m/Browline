@@ -144,7 +144,6 @@ Drop files here	여기에 파일 놓기
 Drop pictures, videos or documents here	사진, 동영상, 문서를 여기에 놓으세요
 Duplicate	복제
 Dynamic Island and dock	다이내믹 아일랜드와 독
-Empty pill	빈 캡슐
 End	끝내기
 Energy saver	에너지 절약
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: 열기  ·  Ctrl+Enter: 폴더 표시  ·  Esc: 닫기
@@ -223,7 +222,6 @@ Its settings and history are gone too.	설정과 기록도 삭제되었습니다
 Its settings are kept for the next time.	설정은 다음에 사용할 수 있도록 보관됩니다.
 Keep on the shelf	선반에 보관
 Keep password copies	복사한 암호 보관
-Keep pill	캡슐 유지
 Keep what you copy	복사한 항목 보관
 Kept in the Tools tab	도구 탭에 보관됨
 Language	언어
@@ -730,7 +728,6 @@ Player doesn't report progress	플레이어가 재생 진행률을 제공하지 
 Lyrics on closed island	닫힌 아일랜드에 가사 표시
 Show the current line on the closed island while playing	재생 중 닫힌 아일랜드에 현재 가사 줄을 표시합니다
 Always show clock in fullscreen	전체 화면에서도 시계 항상 표시
-Keeps the clock pill visible even when a fullscreen app is open	전체 화면 앱이 열려 있어도 시계 알약을 계속 표시합니다
 IME mode	IME 모드
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	중국어, 일본어, 한국어 키보드가 해당 문자와 영문 중 무엇을 입력하는지
 Which one?	어느 곳인가요?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	떠 있으면 위에 �
 Browline's glasses, or the Windows logo	Browline 안경 또는 Windows 로고
 Licence	라이선스
 Picture	그림
+This is Browline {}	Browline {}입니다
+Glasses	안경
+Empty	비어 있음
+Keep it	유지
+Keeps the time in view even when a fullscreen app is open	전체 화면 앱이 열려 있어도 시간이 보입니다
+Update by itself	자동 업데이트
+New versions from GitHub go in while you are away from the PC	PC를 비운 동안 GitHub의 새 버전을 설치합니다
+Memory nearly full	메모리가 거의 가득 참
+With the app that uses the most of it	가장 많이 쓰는 앱도 표시
+Memory is {}% full	메모리 {}% 사용 중
+{} uses the most: {}	{} 앱이 가장 많이 사용: {}
+Copy text from the screen	화면에서 텍스트 복사
+No text found	텍스트를 찾지 못했습니다
+Try a larger area, or zoom in first	더 넓은 영역을 선택하거나 먼저 확대하세요
+Text copied	텍스트 복사됨
+Text couldn't be read	텍스트를 읽지 못했습니다
+Windows needs a language with text recognition	Windows에 텍스트 인식이 되는 언어가 필요합니다
+Check for updates	업데이트 확인
+This is the newest	최신 버전입니다
+GitHub couldn't be asked	GitHub에 확인할 수 없습니다
+{} is ready	{} 준비됨
+Install and restart	설치 후 다시 시작
+Updated	업데이트됨
+The update couldn't be put in place. Nothing has changed.	업데이트를 적용할 수 없습니다. 변경된 내용은 없습니다.
+Update ready	업데이트 준비됨
+{}: open the island and click Update	{}: 아일랜드를 열고 업데이트를 클릭하세요
+There is no update	업데이트가 없습니다
+The update is being fetched again	업데이트를 다시 받는 중입니다

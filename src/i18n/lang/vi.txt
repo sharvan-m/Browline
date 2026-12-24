@@ -145,7 +145,6 @@ Drop files here	Thả tệp vào đây
 Drop pictures, videos or documents here	Thả ảnh, video hoặc tài liệu vào đây
 Duplicate	Lặp lại
 Dynamic Island and dock	Dynamic Island và dock
-Empty pill	Dạng con nhộng trống
 End	Kết thúc
 End task	Kết thúc tác vụ
 Energy saver	Trình tiết kiệm năng lượng
@@ -225,7 +224,6 @@ Its settings and history are gone too.	Cài đặt và lịch sử của nó cũ
 Its settings are kept for the next time.	Cài đặt của nó được giữ lại cho lần sau.
 Keep on the shelf	Giữ trên ngăn tệp
 Keep password copies	Lưu các bản sao mật khẩu
-Keep pill	Giữ dạng con nhộng
 Keep what you copy	Lưu những gì bạn sao chép
 Kept in the Tools tab	Được lưu trong tab Công cụ
 Language	Ngôn ngữ
@@ -730,7 +728,6 @@ Player doesn't report progress	Trình phát không báo cáo tiến độ
 Lyrics on closed island	Lời bài hát trên đảo đóng
 Show the current line on the closed island while playing	Hiển thị dòng hiện tại trên đảo đóng khi đang phát
 Always show clock in fullscreen	Luôn hiển thị đồng hồ khi toàn màn hình
-Keeps the clock pill visible even when a fullscreen app is open	Giữ viên thuốc đồng hồ luôn hiển thị ngay cả khi mở ứng dụng toàn màn hình
 IME mode	Chế độ IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Bàn phím tiếng Trung, Nhật hoặc Hàn đang gõ chữ của nó hay tiếng Anh
 Which one?	Nơi nào?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	Nổi để lại kho�
 Browline's glasses, or the Windows logo	Cặp kính của Browline hoặc logo Windows
 Licence	Giấy phép
 Picture	Hình ảnh
+This is Browline {}	Đây là Browline {}
+Glasses	Kính
+Empty	Trống
+Keep it	Giữ nguyên
+Keeps the time in view even when a fullscreen app is open	Vẫn thấy giờ khi có ứng dụng toàn màn hình
+Update by itself	Tự cập nhật
+New versions from GitHub go in while you are away from the PC	Bản mới từ GitHub được cài khi bạn không ở máy
+Memory nearly full	Bộ nhớ gần đầy
+With the app that uses the most of it	Kèm ứng dụng dùng nhiều nhất
+Memory is {}% full	Bộ nhớ đã đầy {}%
+{} uses the most: {}	{} dùng nhiều nhất: {}
+Copy text from the screen	Sao chép chữ trên màn hình
+No text found	Không tìm thấy chữ
+Try a larger area, or zoom in first	Thử chọn vùng lớn hơn hoặc phóng to trước
+Text copied	Đã sao chép chữ
+Text couldn't be read	Không đọc được chữ
+Windows needs a language with text recognition	Windows cần một ngôn ngữ có nhận dạng chữ
+Check for updates	Kiểm tra cập nhật
+This is the newest	Bạn đang dùng phiên bản mới nhất
+GitHub couldn't be asked	Không thể kết nối với GitHub
+{} is ready	{} đã sẵn sàng
+Install and restart	Cài đặt và khởi động lại
+Updated	Đã cập nhật
+The update couldn't be put in place. Nothing has changed.	Không thể áp dụng bản cập nhật. Không có gì thay đổi.
+Update ready	Bản cập nhật đã sẵn sàng
+{}: open the island and click Update	{}: mở island và nhấp Cập nhật
+There is no update	Không có bản cập nhật
+The update is being fetched again	Bản cập nhật đang được tải lại

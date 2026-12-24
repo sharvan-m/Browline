@@ -76,6 +76,7 @@ Cast
 Centred
 Change
 Changing…
+Check for updates
 Checking the link…
 Choose files
 City
@@ -120,6 +121,7 @@ Converted
 Copied, and kept in the Tools tab
 Copy
 Copy screenshots
+Copy text from the screen
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
@@ -159,7 +161,7 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
-Empty pill
+Empty
 End
 End task
 Energy saver
@@ -205,7 +207,9 @@ General
 Get LibreOffice
 Getting today's pictures…
 Ghibli
+GitHub couldn't be asked
 Glass
+Glasses
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
@@ -236,6 +240,7 @@ Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
 Install
+Install and restart
 Install update
 Installed apps
 Installing. Windows asks for your permission for notifications…
@@ -255,12 +260,12 @@ Items to keep
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Keep it
 Keep on the shelf
 Keep password copies
-Keep pill
 Keep room for the island
 Keep what you copy
-Keeps the clock pill visible even when a fullscreen app is open
+Keeps the time in view even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
 Language
@@ -295,6 +300,8 @@ Make them… (one PDF for all)
 Maximised and snapped windows stop below it
 Measuring…
 Memory
+Memory is {}% full
+Memory nearly full
 Microphone
 Microphone in use
 Microphone is muted
@@ -334,6 +341,7 @@ Never
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
+New versions from GitHub go in while you are away from the PC
 New wallpaper every day
 Next to the original, which is unchanged
 Next: {}
@@ -352,6 +360,7 @@ No paired devices
 No place by that name
 No screenshot
 No sound device
+No text found
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -556,6 +565,8 @@ Taskbar settings
 Tasks
 Temperature
 Text
+Text copied
+Text couldn't be read
 Text size
 That PDF can't be read
 That calendar is here already.
@@ -583,6 +594,8 @@ The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
 The shelf is full
+The update couldn't be put in place. Nothing has changed.
+The update is being fetched again
 The weather service didn't answer
 The window couldn't be opened.
 Their copies stay out of the history
@@ -593,6 +606,7 @@ Themes without an accent of their own use it, and follow when it changes
 Then go to another folder or app and drag them out again
 There is no room for the pictures
 There is no room to work in
+There is no update
 There is no wallpaper of your own to go back to
 These never pop up
 Thin line
@@ -602,7 +616,9 @@ This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted
 This file isn't whole ({} names)
+This is Browline {}
 This is no Browline backup, or it is damaged.
+This is the newest
 This needs Microsoft Office or LibreOffice
 This replaces your settings, notes, tasks and reminders.
 Thunderstorm
@@ -621,6 +637,7 @@ Touchpad
 Town or city
 Tray icons
 Troubleshoot
+Try a larger area, or zoom in first
 Try again
 Try another word, or another tab
 Turn auto-hide off
@@ -639,6 +656,9 @@ Until {}
 Untitled window
 Up to 8 calendars can be followed.
 Update
+Update by itself
+Update ready
+Updated
 Usage
 Use Browline's taskbar
 VPN
@@ -696,6 +716,7 @@ Windows go under the dock
 Windows has no support for this file's format
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
 Windows kept {} on
+Windows needs a language with text recognition
 Windows notifications in the island
 Windows refused the change
 Windows refused the change ({})
@@ -707,6 +728,7 @@ Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen
+With the app that uses the most of it
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Working on it…
@@ -737,6 +759,7 @@ under 1 min
 {} h
 {} h {} min
 {} is out of range
+{} is ready
 {} is taken by another app. Pick other keys in Settings.
 {} min
 {} more, scroll here
@@ -745,9 +768,11 @@ under 1 min
 {} presentations
 {} sound files
 {} spreadsheets
+{} uses the most: {}
 {} videos
 {} — {} windows
 {}, feels like {}
+{}: open the island and click Update
 {}d
 {}h
 {}m

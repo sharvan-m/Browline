@@ -146,6 +146,7 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x8A, 0x8F, 0x98, 0xFF),
             rows: vec![
                 row(k!("Start with Windows"), k!("Open Browline when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
+                row(k!("Update by itself"), k!("New versions from GitHub go in while you are away from the PC"), toggle("general", "updates", |c| c.general.updates)),
                 row(
                     k!("Show tray icon"),
                     k!("Without it, right-click the island for Settings and Quit"),
@@ -166,14 +167,14 @@ pub fn pages() -> Vec<Page> {
                     },
                 ).apart(),
                 row(k!("Hide in fullscreen"), k!("Games and videos get the whole screen"), toggle("island", "hide_in_fullscreen", |c| c.island.hide_in_fullscreen)),
-                row(k!("Always show clock in fullscreen"), k!("Keeps the clock pill visible even when a fullscreen app is open"), toggle("island", "fullscreen_clock", |c| c.island.fullscreen_clock)),
+                row(k!("Always show clock in fullscreen"), k!("Keeps the time in view even when a fullscreen app is open"), toggle("island", "fullscreen_clock", |c| c.island.fullscreen_clock)),
                 row(
                     k!("Over maximised windows"),
                     k!("Shrink to a thin line so it never covers tabs"),
                     Control::Choice {
                         table: "island",
                         key: "dodge",
-                        options: &[("slim", k!("Thin line")), ("off", k!("Keep pill"))],
+                        options: &[("slim", k!("Thin line")), ("off", k!("Keep it"))],
                         get: |c| if c.island.dodge == Dodge::Slim { "slim" } else { "off" },
                     },
                 ),
@@ -185,8 +186,9 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "island",
                         key: "idle",
-                        options: &[("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty pill")), ("hidden", k!("Hidden"))],
+                        options: &[("logo", k!("Glasses")), ("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty")), ("hidden", k!("Hidden"))],
                         get: |c| match c.island.idle {
+                            Idle::Logo => "logo",
                             Idle::Clock => "clock",
                             Idle::Line => "line",
                             Idle::Pill => "pill",
@@ -319,6 +321,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Bluetooth devices"), "", toggle("popups", "bluetooth", |c| c.popups.bluetooth)),
                 row(k!("Bluetooth devices disconnecting"), "", toggle("popups", "bluetooth_gone", |c| c.popups.bluetooth_gone)),
                 row(k!("Wi-Fi"), k!("When a network connects or disconnects"), toggle("popups", "wifi", |c| c.popups.wifi)),
+                row(k!("Memory nearly full"), k!("With the app that uses the most of it"), toggle("popups", "memory", |c| c.popups.memory)),
                 row(k!("Notifications"), k!("New notifications drop down from the island"), toggle("popups", "notifications", |c| c.popups.notifications)),
             ],
         },
@@ -778,7 +781,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..2, 2..8, 8..13, 13..14]);
+        assert_eq!(cards_of("General"), [0..3, 3..9, 9..14, 14..15]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

@@ -147,7 +147,6 @@ Drop files here	Dosyaları buraya bırakın
 Drop pictures, videos or documents here	Resim, video veya belgeleri buraya bırakın
 Duplicate	Çoğalt
 Dynamic Island and dock	Dynamic Island ve dock
-Empty pill	Boş kapsül
 End	Sonlandır
 End task	Görevi sonlandır
 Energy saver	Enerji tasarrufu
@@ -231,7 +230,6 @@ Its settings and history are gone too.	Ayarları ve geçmişi de silindi.
 Its settings are kept for the next time.	Ayarları bir sonraki sefer için saklandı.
 Keep on the shelf	Rafta tut
 Keep password copies	Parola kopyalarını sakla
-Keep pill	Kapsülü koru
 Keep room for the island	Ada için yer ayır
 Keep what you copy	Kopyaladıklarınızı saklayın
 Kept in the Tools tab	Araçlar sekmesinde saklandı
@@ -730,7 +728,6 @@ Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor
 Lyrics on closed island	Kapalı adada şarkı sözleri
 Show the current line on the closed island while playing	Oynatma sırasında mevcut satırı kapalı adada göster
 Always show clock in fullscreen	Tam ekranda saati her zaman göster
-Keeps the clock pill visible even when a fullscreen app is open	Tam ekran bir uygulama açıkken bile saat kapsülünü görünür tutar
 IME mode	IME modu
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Çince, Japonca veya Korece klavyenin kendi harflerini mi yoksa İngilizce mi yazdığı
 Which one?	Hangisi?
@@ -758,3 +755,31 @@ Floating leaves a gap above; hanging touches the top edge	Yüzen üstte boşluk 
 Browline's glasses, or the Windows logo	Browline gözlüğü veya Windows logosu
 Licence	Lisans
 Picture	Resim
+This is Browline {}	Bu, Browline {}
+Glasses	Gözlük
+Empty	Boş
+Keep it	Olduğu gibi
+Keeps the time in view even when a fullscreen app is open	Tam ekran bir uygulama açıkken de saat görünür
+Update by itself	Kendi kendine güncelle
+New versions from GitHub go in while you are away from the PC	GitHub'daki yeni sürümler siz PC başında değilken kurulur
+Memory nearly full	Bellek neredeyse dolu
+With the app that uses the most of it	En çok kullanan uygulamayla birlikte
+Memory is {}% full	Bellek %{} dolu
+{} uses the most: {}	En çok kullanan {}: {}
+Copy text from the screen	Ekrandan metin kopyala
+No text found	Metin bulunamadı
+Try a larger area, or zoom in first	Daha geniş bir alan deneyin ya da önce yakınlaştırın
+Text copied	Metin kopyalandı
+Text couldn't be read	Metin okunamadı
+Windows needs a language with text recognition	Windows'a metin tanıması olan bir dil gerekiyor
+Check for updates	Güncellemeleri denetle
+This is the newest	En yeni sürümü kullanıyorsunuz
+GitHub couldn't be asked	GitHub'a ulaşılamadı
+{} is ready	{} hazır
+Install and restart	Yükle ve yeniden başlat
+Updated	Güncellendi
+The update couldn't be put in place. Nothing has changed.	Güncelleme uygulanamadı. Hiçbir değişiklik yapılmadı.
+Update ready	Güncelleme hazır
+{}: open the island and click Update	{}: adayı açıp Güncelle'ye tıklayın
+There is no update	Güncelleme yok
+The update is being fetched again	Güncelleme yeniden indiriliyor

@@ -117,10 +117,9 @@ mod tests {
     fn picture_usage() {
         let theme = crate::config::Config::default().active_theme().clone();
         for (name, u) in [("usage", Usage { five_hour: Some(42), week: Some(78) }), ("usage-full", Usage { five_hour: Some(100), week: Some(100) }), ("usage-none", Usage::default())] {
-            crate::ui::painter::shot::clear(name, 282, 32, |p| {
-                crate::app::under_brow(p, RectF { x: 0.0, y: 0.0, w: 282.0, h: 32.0 }, theme.accent);
-                crate::app::draw_idle(p, RectF { x: 0.0, y: 3.0, w: 164.0, h: 29.0 }, &theme, crate::config::ClockDate::Day, None, None, 1.0);
-                draw(p, RectF { x: 164.0, y: 3.0, w: 114.0, h: 29.0 }, &theme, u, 1.0);
+            crate::ui::painter::shot::clear(name, 230, 30, |p| {
+                crate::app::draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, None, None, 1.0);
+                draw(p, RectF { x: 112.0, y: 0.0, w: 114.0, h: 30.0 }, &theme, u, 1.0);
             });
         }
     }
