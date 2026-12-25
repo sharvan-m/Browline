@@ -61,6 +61,9 @@ pub struct IslandVisual {
     edge: ShapeVisual,
     edge_shape: CompositionSpriteShape,
     edge_clip: InsetClip,
+    edge_px: f32,
+    /// Where the body's sides leave the shoulders (px from the top).
+    edge_from: f32,
     surface: CompositionDrawingSurface,
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
@@ -154,6 +157,13 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     a.InsertKeyFrame(1.0, to)?;
     a.SetDuration(TimeSpan { duration: ((ms as f32 * pace) as i64).max(1) * 10_000 })?;
     Ok(a)
+}
+
+/// Where the line down the body's side starts, for shoulders `s` high and a
+/// line `px` wide: as far above their foot as the line along their cut, which
+/// lies inside it, is when it gets there. From the foot itself there is a gap.
+fn side_line_top(s: f32, px: f32) -> f32 {
+    (s - px).max(0.0)
 }
 
 /// The spring's damping from one height to another. It swings about a
@@ -284,6 +294,8 @@ impl IslandVisual {
             edge,
             edge_shape,
             edge_clip,
+            edge_px: 0.0,
+            edge_from: 0.0,
             surface,
             bars,
             bar_sprites: Vec::new(),
@@ -381,12 +393,19 @@ impl IslandVisual {
 
     /// A line `px` wide in `col` round the island, and along the shoulders of
     /// a notch at the top; `None` takes it away.
-    pub fn set_edge(&self, line: Option<(Rgba, f32)>) -> Result<()> {
+    pub fn set_edge(&mut self, line: Option<(Rgba, f32)>) -> Result<()> {
         self.shoulders.set_edge(line)?;
         let Some((col, px)) = line else { return self.edge.SetIsVisible(false) };
         self.edge_shape.SetStrokeBrush(&self.dev_compositor.CreateColorBrushWithColor(color(col))?)?;
         self.edge_shape.SetStrokeThickness(px * 2.0)?;
+        self.edge_px = px;
+        self.join_edge()?;
         self.edge.SetIsVisible(true)
+    }
+
+    /// Beside the shoulders the island goes on: the line starts below them.
+    fn join_edge(&self) -> Result<()> {
+        self.edge_clip.SetTopInset(side_line_top(self.edge_from, self.edge_px))
     }
 
     /// Shows or hides the whole island (fullscreen apps, tray "Pause").
@@ -417,13 +436,15 @@ impl IslandVisual {
     /// With `animate`, the compositor springs to the new values and
     /// `WM_APP_ANIM_DONE` is posted when it settles.
     pub fn set_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool) -> Result<()> {
+        // On whole pixels, or a faint seam shows between shoulders and body.
+        let shoulder = shoulder.round();
         let r = Vector2 { x: radius, y: radius };
         let off3 = Vector3 { x: offset.x, y: offset.y, z: 0.0 };
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
         let sh = if hang.is_some() { shoulder } else { 0.0 };
         self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
-        // Beside the shoulders the island goes on: no line there.
-        self.edge_clip.SetTopInset(if hang == Some(Edge::Top) { sh } else { 0.0 })?;
+        self.edge_from = if hang == Some(Edge::Top) { sh } else { 0.0 };
+        self.join_edge()?;
         let snap = std::mem::take(&mut self.snap_content);
         if self.content_from_island {
             let shrinks = animate && !snap && size.x * size.y < self.shape_size.x * self.shape_size.y;
@@ -736,8 +757,6 @@ mod tests {
         }
     }
 
-    /// Where the memory goes that scrolling takes. Run:
-    /// cargo test live_memory_of_scrolling -- --ignored --nocapture
     #[test]
     fn the_line_neither_blinks_nor_comes_late() {
         // From the open island to the line, thin or thick, at any scale.
@@ -754,6 +773,53 @@ mod tests {
         }
     }
 
+    /// The line round a hanging notch has no break where the shoulders meet
+    /// the body's sides, on either end, at any scale.
+    #[test]
+    #[ignore = "shows a window and reads its pixels"]
+    fn live_the_line_round_the_notch_is_unbroken() {
+        let (stage, mut v) = Stage::new();
+        v.set_theme(&solid(Rgba(0, 0, 0x60, 0xFF))).unwrap();
+        let mut wrong = Vec::new();
+        for scale in [1.0f32, 1.25, 1.5, 1.75] {
+            let (s, h) = (9.0 * scale, 30.0 * scale);
+            v.set_edge(Some((RED, 1.5 * scale))).unwrap();
+            v.set_shape(Vector2 { x: 160.0 * scale, y: h }, Vector2 { x: 20.0, y: 0.0 }, 12.0 * scale, Some(Edge::Top), s, false).unwrap();
+            wait(300);
+            let shot = crate::tools::capture::grab(stage.at).unwrap();
+            if let Ok(dir) = std::env::var("NP_SHOTS") {
+                std::fs::write(format!("{dir}/edge-{scale}-{W}x{H}.raw"), &shot.px).unwrap();
+            }
+            let line = |x: i32, y: i32| shot.px[((y * W + x) * 4 + 2) as usize] > 110;
+            let mid = 20 + (80.0 * scale) as i32;
+            for (name, from, to) in [("left", 0, mid), ("right", mid, W)] {
+                let mut was: Option<(i32, i32)> = None;
+                for y in 0..(s + 6.0) as i32 {
+                    let mut xs = (from..to).filter(|&x| line(x, y));
+                    let Some(a) = xs.next() else {
+                        wrong.push((scale, name, y, "nothing"));
+                        continue;
+                    };
+                    let b = xs.last().unwrap_or(a);
+                    // Side by side with the row above, sharing a column.
+                    if was.is_some_and(|(p, q)| a > q || b < p) {
+                        wrong.push((scale, name, y, "beside"));
+                    }
+                    was = Some((a, b));
+                }
+            }
+            // The fill is one: no seam where a shoulder touches the body.
+            for x in 20 + (s * 0.5) as i32 + 4..mid {
+                if shot.px[((W + x) * 4) as usize] != 0x60 {
+                    wrong.push((scale, "seam", x, "colour"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "(scale, end, row, what): {wrong:?}");
+    }
+
+    /// Where the memory goes that scrolling takes. Run:
+    /// cargo test live_memory_of_scrolling -- --ignored --nocapture
     #[test]
     #[ignore = "measures memory, for a minute"]
     fn live_memory_of_scrolling() {
