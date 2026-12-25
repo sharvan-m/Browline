@@ -344,6 +344,7 @@ Open width	열림 상태 너비
 Open {}	{} 열기
 Opens Windows' search	Windows 검색을 엽니다
 Over maximised windows	최대화된 창 위에서
+When a window is open	창이 열려 있을 때
 PC screen only	PC 화면만
 Paired	페어링됨
 Partly cloudy	구름 조금

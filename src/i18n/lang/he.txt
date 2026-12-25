@@ -382,6 +382,7 @@ Opens or closes the island from any app	פותח או סוגר את האי מכ�
 Opens Windows' search	פותח את החיפוש של Windows
 Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
 Over maximised windows	מעל חלונות מוגדלים
+When a window is open	כשיש חלון פתוח
 PC screen only	מסך המחשב בלבד
 Paired	מותאם
 Partly cloudy	מעונן חלקית

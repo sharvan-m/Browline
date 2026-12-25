@@ -344,6 +344,7 @@ Open width	Largura (aberta)
 Open {}	Abrir {}
 Opens Windows' search	Abre a pesquisa do Windows
 Over maximised windows	Sobre janelas maximizadas
+When a window is open	Com uma janela aberta
 PC screen only	Somente tela do PC
 Paired	Emparelhado
 Partly cloudy	Parcialmente nublado

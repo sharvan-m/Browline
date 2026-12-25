@@ -344,6 +344,7 @@ Open width	खुलने पर चौड़ाई
 Open {}	{} खोलें
 Opens Windows' search	Windows खोज खोलता है
 Over maximised windows	अधिकतम विंडो पर
+When a window is open	जब कोई विंडो खुली हो
 PC screen only	केवल PC स्क्रीन
 Paired	युग्मित
 Partly cloudy	आंशिक बादल

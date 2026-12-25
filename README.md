@@ -28,8 +28,8 @@ bottom. Move away and it gets out of your way.
 - **Light.** One file of about 3 MB, with no web view.
 - **Private.** No account, no tracking. Your data stays in one folder on your PC.
 - **Up to date.** New versions go in by themselves while you are away.
-- **Quiet.** It slides away and leaves a thin line at the top of the screen;
-  point at the line and it comes back. It hides in fullscreen, and starts with
+- **Quiet.** On the desktop you see all of it. Open a window and it slides away
+  to a thin line at the top of the screen; point at the line and it comes back. It hides in fullscreen, and starts with
   Windows only if you ask it to.
 
 ## Contents

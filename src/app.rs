@@ -1284,6 +1284,13 @@ impl App {
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
         let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
+        // Shrinking to the line, the island is that colour before it is there.
+        let line = (!unseen(SizeClass::Slim, live.is_some(), &self.cfg.current.island))
+            .then(|| config::accent::readable_on(glow.unwrap_or(theme.accent), LINE_RIM));
+        let high = |size| island_size_dip(&self.cfg.current.island, size).1 * self.monitor.scale;
+        if let Err(e) = self.visual.set_line(line, high(SizeClass::Slim), high(SizeClass::Idle)) {
+            log::debug(&format!("line failed: {e}"));
+        }
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let clock_on = self.cfg.current.music.clock;
@@ -2170,8 +2177,9 @@ impl App {
     fn compute_presence(&self) -> Presence {
         let cfg = &self.cfg.current.island;
         let screen = self.monitor.rect;
-        let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen), screen);
-        presence(fullscreen, maximized, cfg)
+        let windows = foreground::app_windows(screen);
+        let (fullscreen, maximized) = foreground::screen_state(&windows, screen);
+        presence(fullscreen, maximized, foreground::any_open(&windows), cfg)
     }
 
     fn on_foreground(&mut self) {

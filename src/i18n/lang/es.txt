@@ -344,6 +344,7 @@ Open width	Ancho (abierta)
 Open {}	Abrir {}
 Opens Windows' search	Abre la búsqueda de Windows
 Over maximised windows	Sobre ventanas maximizadas
+When a window is open	Con una ventana abierta
 PC screen only	Solo pantalla de PC
 Paired	Emparejado
 Partly cloudy	Parcialmente nublado

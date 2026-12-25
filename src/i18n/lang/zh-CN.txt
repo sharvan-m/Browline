@@ -344,6 +344,7 @@ Open width	展开时宽度
 Open {}	打开 {}
 Opens Windows' search	打开 Windows 搜索
 Over maximised windows	窗口最大化时
+When a window is open	有窗口打开时
 PC screen only	仅电脑屏幕
 Paired	已配对
 Partly cloudy	多云

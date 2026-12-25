@@ -119,8 +119,10 @@ pub enum ClockDate {
 pub enum Dodge {
     /// Always: only a thin line is left at the top edge; pointing there
     /// brings it back.
-    #[default]
     Always,
+    /// While any window is open on its screen: the desktop shows all of it.
+    #[default]
+    Windows,
     /// Only while a maximized window is under it.
     Slim,
     /// Never: it stays as the normal pill.
@@ -252,7 +254,7 @@ impl Default for IslandCfg {
             hover_delay_ms: 250,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
-            dodge: Dodge::Always,
+            dodge: Dodge::Windows,
             idle: Idle::Logo,
             clock_date: ClockDate::Day,
             slim_w: 120.0,
@@ -1422,7 +1424,7 @@ speed = \"quick\"
     fn island_defaults_include_hover_dwell_and_sliding_away() {
         let i = parse("").unwrap().island;
         assert_eq!(i.hover_delay_ms, 250);
-        assert_eq!(i.dodge, Dodge::Always);
+        assert_eq!(i.dodge, Dodge::Windows);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]
 dodge = \"off\"").unwrap().island.dodge, Dodge::Off);

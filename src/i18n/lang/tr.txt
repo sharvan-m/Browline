@@ -362,6 +362,7 @@ Open network	Açık ağ
 Open width	Genişlik (açık)
 Open {}	{} sayfasını aç
 Over maximised windows	Ekranı kaplayan pencerelerin üstünde
+When a window is open	Bir pencere açıkken
 PC screen only	Yalnızca bilgisayar ekranı
 Paired	Eşleştirildi
 Partly cloudy	Parçalı bulutlu

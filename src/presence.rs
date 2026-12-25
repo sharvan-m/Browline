@@ -10,8 +10,8 @@ pub enum Presence {
     Hidden,
     /// A fullscreen app is open, but `fullscreen_clock` keeps the clock pill visible.
     FullscreenClock,
-    /// A thin line at the top edge: always, or while a maximized window is
-    /// under the island (`Dodge`).
+    /// A thin line at the top edge: always, or while a window is open or a
+    /// maximized one is under the island (`Dodge`).
     Slim,
     Normal,
 }
@@ -24,8 +24,9 @@ impl Presence {
     }
 }
 
-/// Decides how the island shows given what is on its monitor.
-pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence {
+/// Decides how the island shows given what is on its monitor; `open`: any
+/// window at all.
+pub fn presence(fullscreen: bool, maximized: bool, open: bool, cfg: &IslandCfg) -> Presence {
     if fullscreen {
         if cfg.fullscreen_clock {
             return Presence::FullscreenClock;
@@ -36,6 +37,7 @@ pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence 
     }
     match cfg.dodge {
         Dodge::Always => Presence::Slim,
+        Dodge::Windows if fullscreen || maximized || open => Presence::Slim,
         Dodge::Slim if fullscreen || maximized => Presence::Slim,
         _ => Presence::Normal,
     }
@@ -61,7 +63,7 @@ pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, m
 /// line is, so pointing there opens it.
 pub fn unseen(size: SizeClass, live: bool, island: &IslandCfg) -> bool {
     // Asked to slide away to a line, it leaves that line.
-    size == SizeClass::Slim && !live && island.idle == Idle::Hidden && island.dodge != Dodge::Always
+    size == SizeClass::Slim && !live && island.idle == Idle::Hidden && !matches!(island.dodge, Dodge::Always | Dodge::Windows)
 }
 
 /// The line is where browser tabs and window buttons are: the pointer rests
@@ -179,13 +181,13 @@ mod tests {
 
     #[test]
     fn fullscreen_hides_when_enabled() {
-        assert_eq!(presence(true, false, &cfg(true, Dodge::Slim)), Presence::Hidden);
+        assert_eq!(presence(true, false, false, &cfg(true, Dodge::Slim)), Presence::Hidden);
     }
 
     #[test]
     fn fullscreen_clock_keeps_the_clock_pill_even_when_hidden_in_fullscreen() {
         let c = IslandCfg { hide_in_fullscreen: true, fullscreen_clock: true, dodge: Dodge::Slim, ..IslandCfg::default() };
-        assert_eq!(presence(true, false, &c), Presence::FullscreenClock);
+        assert_eq!(presence(true, false, false, &c), Presence::FullscreenClock);
         assert_eq!(rest_size(Presence::FullscreenClock, true, Idle::Hidden, true, true), SizeClass::Idle);
         assert!(Presence::FullscreenClock.blocks_island());
         assert!(Presence::Hidden.blocks_island());
@@ -195,8 +197,8 @@ mod tests {
 
     #[test]
     fn fullscreen_without_hide_falls_back_to_dodge() {
-        assert_eq!(presence(true, false, &cfg(false, Dodge::Slim)), Presence::Slim);
-        assert_eq!(presence(true, false, &cfg(false, Dodge::Off)), Presence::Normal);
+        assert_eq!(presence(true, false, false, &cfg(false, Dodge::Slim)), Presence::Slim);
+        assert_eq!(presence(true, false, false, &cfg(false, Dodge::Off)), Presence::Normal);
     }
 
     #[test]
@@ -248,22 +250,35 @@ mod tests {
 
     #[test]
     fn maximized_goes_slim_unless_dodge_off() {
-        assert_eq!(presence(false, true, &cfg(true, Dodge::Slim)), Presence::Slim);
-        assert_eq!(presence(false, true, &cfg(true, Dodge::Off)), Presence::Normal);
-        assert_eq!(presence(false, false, &cfg(true, Dodge::Slim)), Presence::Normal);
+        assert_eq!(presence(false, true, false, &cfg(true, Dodge::Slim)), Presence::Slim);
+        assert_eq!(presence(false, true, false, &cfg(true, Dodge::Off)), Presence::Normal);
+        assert_eq!(presence(false, false, false, &cfg(true, Dodge::Slim)), Presence::Normal);
     }
 
     #[test]
     fn it_slides_away_everywhere_also_while_music_plays() {
         for (fullscreen, maximized) in [(false, false), (false, true), (true, false)] {
-            let p = presence(fullscreen, maximized, &cfg(false, Dodge::Always));
+            let p = presence(fullscreen, maximized, false, &cfg(false, Dodge::Always));
             assert_eq!(p, Presence::Slim);
             for live in [false, true] {
                 assert_eq!(rest_size(p, live, Idle::Logo, false, true), SizeClass::Slim);
             }
         }
         // Games and videos still get the whole screen.
-        assert_eq!(presence(true, false, &cfg(true, Dodge::Always)), Presence::Hidden);
+        assert_eq!(presence(true, false, false, &cfg(true, Dodge::Always)), Presence::Hidden);
+    }
+
+    #[test]
+    fn the_desktop_shows_all_of_it_and_any_window_only_the_line() {
+        let c = cfg(true, Dodge::Windows);
+        assert_eq!(presence(false, false, false, &c), Presence::Normal);
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Logo, false, false), SizeClass::Idle);
+        assert_eq!(presence(false, false, true, &c), Presence::Slim);
+        assert_eq!(presence(false, true, true, &c), Presence::Slim);
+        assert_eq!(presence(true, true, true, &c), Presence::Hidden);
+        // A window that isn't maximised is nothing to the other choices.
+        assert_eq!(presence(false, false, true, &cfg(true, Dodge::Slim)), Presence::Normal);
+        assert_eq!(presence(false, false, true, &cfg(true, Dodge::Off)), Presence::Normal);
     }
 
     #[test]

@@ -347,6 +347,7 @@ Open network	Mạng mở
 Open width	Chiều rộng khi mở
 Open {}	Mở {}
 Over maximised windows	Trên cửa sổ phóng to
+When a window is open	Khi có cửa sổ đang mở
 PC screen only	Chỉ màn hình PC
 Paired	Đã ghép nối
 Partly cloudy	Có mây rải rác

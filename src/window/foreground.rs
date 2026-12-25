@@ -90,6 +90,12 @@ pub fn screen_state(windows: &[AppWindow], screen: RectI) -> (bool, bool) {
     (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w) || snapped_under_island(w, screen)))
 }
 
+/// Whether any window is open there. Not one that always floats on top (a
+/// widget, picture-in-picture): the desktop is still what one sees.
+pub fn any_open(windows: &[AppWindow]) -> bool {
+    windows.iter().take_while(|w| !is_desktop(&w.class)).any(|w| !w.topmost || w.zoomed)
+}
+
 /// The app windows on the screen at `screen` that can matter to
 /// `screen_state`: the front one, every one covering the screen, and the
 /// desktop.
@@ -301,6 +307,18 @@ mod tests {
         assert_eq!(screen_state(&[small.clone(), max], SCREEN), (false, true));
         assert_eq!(screen_state(&[small], SCREEN), (false, false));
         assert_eq!(screen_state(&[], SCREEN), (false, false));
+    }
+
+    #[test]
+    fn the_desktop_is_bare_until_a_window_is_open() {
+        let small = app(RectI { left: 400, top: 200, right: 900, bottom: 600 }, false);
+        let desktop = AppWindow { class: "Progman".into(), ..app(SCREEN, false) };
+        let floats = AppWindow { topmost: true, ..small.clone() };
+        assert!(!any_open(&[]) && !any_open(std::slice::from_ref(&desktop)));
+        assert!(any_open(&[small.clone(), desktop.clone()]));
+        assert!(!any_open(&[floats.clone(), desktop.clone()]), "a widget on the desktop");
+        assert!(any_open(&[floats, small.clone()]));
+        assert!(!any_open(&[desktop, small]), "Show desktop: the window is behind it");
     }
 
     #[test]

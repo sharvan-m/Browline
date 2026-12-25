@@ -38,9 +38,11 @@ Browline's own: warm charcoal and amber, round, a dock along the bottom.
 - **The notch:** closed, the island hangs from the top edge, cut at an angle
   where it meets it (`render/shoulder.rs`), with the glasses in the middle
   (`draw_logo` in `app.rs`) and no brow. A floating island keeps its brow.
-- **Sliding away:** by default (`Dodge::Always`) only a thin line stays of the
+- **Sliding away:** by default (`Dodge::Windows`), with any window open, only a thin line stays of the
   closed island, also while music plays. It lets every click through, and a
   click on what is under it keeps it closed.
+- **On its way to the line** the island takes the line's colour by its height
+  (`IslandVisual::set_line`), so it arrives in it.
 - **The edge:** an amber line runs round the island (`IslandVisual::set_edge`),
   and the thin line has a dark rim, so both show on dark and on light windows.
   Tests in `config/accent.rs` hold the contrast.

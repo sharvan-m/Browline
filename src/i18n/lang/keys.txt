@@ -719,6 +719,7 @@ What you copied
 What you copy, kept for later
 Whatever you start shows up here
 When a network connects or disconnects
+When a window is open
 When nothing is playing
 When several apps have music, the island shows this one
 Where Browline goes

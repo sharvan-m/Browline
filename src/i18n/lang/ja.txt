@@ -344,6 +344,7 @@ Open width	開いたときの幅
 Open {}	{} を開く
 Opens Windows' search	Windows の検索を開きます
 Over maximised windows	ウィンドウ最大化時
+When a window is open	ウィンドウを開いているとき
 PC screen only	PC 画面のみ
 Paired	ペアリング済み
 Partly cloudy	晴れ時々くもり

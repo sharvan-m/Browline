@@ -344,6 +344,7 @@ Open width	Breite (offen)
 Open {}	{} öffnen
 Opens Windows' search	Öffnet die Windows-Suche
 Over maximised windows	Über maximierten Fenstern
+When a window is open	Wenn ein Fenster offen ist
 PC screen only	Nur PC-Bildschirm
 Paired	Gekoppelt
 Partly cloudy	Teilweise bewölkt

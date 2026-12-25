@@ -44,6 +44,9 @@ pub struct IslandVisual {
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    /// The thin line's colour over the island, as its height nears the line's.
+    line: SpriteVisual,
+    line_is: Option<(Rgba, f32, f32)>,
     content: SpriteVisual,
     /// The glass highlight under the hovered taskbar icon.
     hl: SpriteVisual,
@@ -130,18 +133,18 @@ fn period(pace: f32) -> TimeSpan {
     TimeSpan { duration: (SPRING_PERIOD_100NS as f32 * pace) as i64 }
 }
 
-fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
+fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, damping: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
     let a = c.CreateSpringVector2Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
+    a.SetDampingRatio(damping)?;
     a.SetPeriod(period(pace))?;
     Ok(a)
 }
 
-fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
+fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, damping: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
     let a = c.CreateSpringVector3Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
+    a.SetDampingRatio(damping)?;
     a.SetPeriod(period(pace))?;
     Ok(a)
 }
@@ -151,6 +154,20 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     a.InsertKeyFrame(1.0, to)?;
     a.SetDuration(TimeSpan { duration: ((ms as f32 * pace) as i64).max(1) * 10_000 })?;
     Ok(a)
+}
+
+/// The spring's damping from one height to another. It swings about a
+/// hundredth of the way past its goal: from the open island that is all of the
+/// thin line, which would blink. No swing then.
+fn damping_to(from: f32, to: f32) -> f32 {
+    if (from - to) * 0.012 > to * 0.2 { 1.0 } else { SPRING_DAMPING }
+}
+
+/// The heights at which the island is all in the line's colour, and not at all:
+/// well below the closed island's, which the spring may dip under.
+fn line_heights(low: f32, high: f32) -> (f32, f32) {
+    let all = (high * 0.6).max(low + 1.0);
+    (all, (high * 0.85).max(all + 1.0))
 }
 
 impl IslandVisual {
@@ -184,6 +201,9 @@ impl IslandVisual {
         backdrop.SetRelativeSizeAdjustment(full)?;
         let tint = c.CreateSpriteVisual()?;
         tint.SetRelativeSizeAdjustment(full)?;
+        let line = c.CreateSpriteVisual()?;
+        line.SetRelativeSizeAdjustment(full)?;
+        line.SetOpacity(0.0)?;
         let content = c.CreateSpriteVisual()?;
         let hl_layer = c.CreateContainerVisual()?;
         let hl = c.CreateSpriteVisual()?;
@@ -199,6 +219,7 @@ impl IslandVisual {
         kids.InsertAtTop(&backdrop)?;
         kids.InsertAtTop(&tint)?;
         kids.InsertAtTop(&hl_layer)?;
+        kids.InsertAtTop(&line)?;
         kids.InsertAtTop(&content)?;
         let bars = c.CreateContainerVisual()?;
         bars.SetIsVisible(false)?;
@@ -251,6 +272,8 @@ impl IslandVisual {
             geometry,
             backdrop,
             tint,
+            line,
+            line_is: None,
             content,
             hl,
             hl_geo,
@@ -332,6 +355,30 @@ impl IslandVisual {
         Ok(())
     }
 
+    /// The colour the island takes on its way to the thin line, `low` px high,
+    /// from the closed island's height `high`, and gives back on its way out.
+    /// It goes by the height itself, so it is never late for the spring.
+    pub fn set_line(&mut self, col: Option<Rgba>, low: f32, high: f32) -> Result<()> {
+        let want = col.map(|c| (c, low, high));
+        if want == self.line_is {
+            return Ok(());
+        }
+        self.line_is = want;
+        let opacity = HSTRING::from("Opacity");
+        let Some((col, low, high)) = want else {
+            self.line.StopAnimation(&opacity)?;
+            return self.line.SetOpacity(0.0);
+        };
+        let c = &self.dev_compositor;
+        self.line.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
+        let (all, none) = line_heights(low, high);
+        let by_height = c.CreateExpressionAnimationWithExpression(&HSTRING::from("Clamp((none - island.Size.Y) / (none - all), 0, 1)"))?;
+        by_height.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+        by_height.SetScalarParameter(&HSTRING::from("all"), all)?;
+        by_height.SetScalarParameter(&HSTRING::from("none"), none)?;
+        self.line.StartAnimation(&opacity, &by_height)
+    }
+
     /// A line `px` wide in `col` round the island, and along the shoulders of
     /// a notch at the top; `None` takes it away.
     pub fn set_edge(&self, line: Option<(Rgba, f32)>) -> Result<()> {
@@ -387,6 +434,7 @@ impl IslandVisual {
                 self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
             }
         }
+        let damping = damping_to(self.shape_size.y, size.y);
         self.shape_size = size;
         let c = &self.dev_compositor;
         if !animate {
@@ -403,11 +451,11 @@ impl IslandVisual {
         }
 
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.island.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
-        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off3)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, geo_size)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2(c, self.pace, geo_off)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2(c, self.pace, r)?)?;
+        self.island.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, damping, size)?)?;
+        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, damping, off3)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, damping, geo_size)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2(c, self.pace, damping, geo_off)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2(c, self.pace, damping, r)?)?;
         batch.End()?;
 
         let hwnd = self.hwnd;
@@ -489,8 +537,8 @@ impl IslandVisual {
         let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
         let size = Vector2 { x: r.w, y: r.h };
         if self.hl_on && glide {
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
+            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, SPRING_DAMPING, off)?)?;
+            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, SPRING_DAMPING, size)?)?;
         } else {
             self.hl.SetOffset(off)?;
             self.hl.SetSize(size)?;
@@ -511,7 +559,7 @@ impl IslandVisual {
         let c = &self.dev_compositor;
         let to = Vector3 { x: by.x, y: by.y, z: 0.0 };
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, to)?)?;
+        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, SPRING_DAMPING, to)?)?;
         self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_FADE_MS)?)?;
         batch.End()?;
         if notify {
@@ -536,10 +584,10 @@ impl IslandVisual {
         if open {
             self.root.SetOpacity(0.0)?;
             self.root.SetScale(small)?;
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?)?;
+            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?)?;
             self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, POP_IN_MS)?)
         } else {
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, small)?)?;
+            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, small)?)?;
             self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, POP_OUT_MS)?)
         }
     }
@@ -690,6 +738,22 @@ mod tests {
 
     /// Where the memory goes that scrolling takes. Run:
     /// cargo test live_memory_of_scrolling -- --ignored --nocapture
+    #[test]
+    fn the_line_neither_blinks_nor_comes_late() {
+        // From the open island to the line, thin or thick, at any scale.
+        for s in [1.0, 1.25, 2.0] {
+            assert_eq!(damping_to(284.0 * s, 4.0 * s), 1.0);
+            assert_eq!(damping_to(284.0 * s, 12.0 * s), 1.0);
+            // Everything else keeps its swing.
+            assert_eq!(damping_to(284.0 * s, 32.0 * s), SPRING_DAMPING);
+            assert_eq!(damping_to(4.0 * s, 284.0 * s), SPRING_DAMPING);
+        }
+        for low in [2.0, 6.0, 12.0] {
+            let (all, none) = line_heights(low, 32.0);
+            assert!(low < all && all < none && none < 32.0 * 0.95, "{low}: {all} {none}");
+        }
+    }
+
     #[test]
     #[ignore = "measures memory, for a minute"]
     fn live_memory_of_scrolling() {

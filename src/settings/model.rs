@@ -182,8 +182,9 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "island",
                         key: "dodge",
-                        options: &[("always", k!("Always")), ("slim", k!("Over maximised windows")), ("off", k!("Never"))],
+                        options: &[("windows", k!("When a window is open")), ("always", k!("Always")), ("slim", k!("Over maximised windows")), ("off", k!("Never"))],
                         get: |c| match c.island.dodge {
+                            Dodge::Windows => "windows",
                             Dodge::Always => "always",
                             Dodge::Slim => "slim",
                             Dodge::Off => "off",

@@ -344,6 +344,7 @@ Open width	Ширина в открытом виде
 Open {}	Открыть {}
 Opens Windows' search	Открывает поиск Windows
 Over maximised windows	Над развернутыми окнами
+When a window is open	Когда открыто окно
 PC screen only	Только экран компьютера
 Paired	Сопряжено
 Partly cloudy	Переменная облачность
