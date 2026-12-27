@@ -35,9 +35,15 @@ Browline's own: warm charcoal and amber, round, a dock along the bottom.
 - **The size:** `island.expanded_w` and `_h` are the open island without its
   tabs; `tabs::room` is added at a side or in height (`layout::island_size_dip`).
 - **The brow:** a heavy line on top, for the looks that have one.
-- **The notch:** closed, the island hangs from the top edge, cut at an angle
-  where it meets it (`render/shoulder.rs`), with the glasses in the middle
-  (`draw_logo` in `app.rs`) and no brow. A floating island keeps its brow.
+- **The room:** one scale for every tab, in `ui/tabs.rs`: `EDGE` (14) from the
+  outline to everything at every side, `APART` between the parts. A panel fills
+  the area it is given and adds no margin of its own.
+- **The notch:** closed and open, the island hangs from the top edge and runs
+  into it with one smooth curve (`render/shoulder.rs`), with the glasses in the
+  middle (`draw_logo` in `app.rs`) and no brow.
+- **Dynamic Island:** a switch (`island.dynamic_island`, off at first) that turns
+  the notch into a floating pill (`Shape::Floating`), with the cover, the time
+  and the sound bars while music plays. Its thin line hangs like the notch's.
 - **Sliding away:** by default (`Dodge::Windows`), with any window open, only a thin line stays of the
   closed island, also while music plays. It lets every click through, and a
   click on what is under it keeps it closed.

@@ -61,7 +61,6 @@ pub struct IslandVisual {
     edge: ShapeVisual,
     edge_shape: CompositionSpriteShape,
     edge_clip: InsetClip,
-    edge_px: f32,
     /// Where the body's sides leave the shoulders (px from the top).
     edge_from: f32,
     surface: CompositionDrawingSurface,
@@ -157,13 +156,6 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     a.InsertKeyFrame(1.0, to)?;
     a.SetDuration(TimeSpan { duration: ((ms as f32 * pace) as i64).max(1) * 10_000 })?;
     Ok(a)
-}
-
-/// Where the line down the body's side starts, for shoulders `s` high and a
-/// line `px` wide: as far above their foot as the line along their cut, which
-/// lies inside it, is when it gets there. From the foot itself there is a gap.
-fn side_line_top(s: f32, px: f32) -> f32 {
-    (s - px).max(0.0)
 }
 
 /// The spring's damping from one height to another. It swings about a
@@ -294,7 +286,6 @@ impl IslandVisual {
             edge,
             edge_shape,
             edge_clip,
-            edge_px: 0.0,
             edge_from: 0.0,
             surface,
             bars,
@@ -398,14 +389,13 @@ impl IslandVisual {
         let Some((col, px)) = line else { return self.edge.SetIsVisible(false) };
         self.edge_shape.SetStrokeBrush(&self.dev_compositor.CreateColorBrushWithColor(color(col))?)?;
         self.edge_shape.SetStrokeThickness(px * 2.0)?;
-        self.edge_px = px;
         self.join_edge()?;
         self.edge.SetIsVisible(true)
     }
 
     /// Beside the shoulders the island goes on: the line starts below them.
     fn join_edge(&self) -> Result<()> {
-        self.edge_clip.SetTopInset(side_line_top(self.edge_from, self.edge_px))
+        self.edge_clip.SetTopInset(self.edge_from)
     }
 
     /// Shows or hides the whole island (fullscreen apps, tray "Pause").

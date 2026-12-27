@@ -148,8 +148,9 @@ Extend	확장
 Fetched from LRCLIB using only the song title and artist	곡 제목과 아티스트만 사용해 LRCLIB에서 가져옵니다
 Files	파일
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL”(또는 프로젝트의 “Project calendar feed”)을 찾으세요.
-Floating	띄우기
-Floating shape only	띄우기 모양에만 적용
+Dynamic Island	다이내믹 아일랜드
+Dynamic Island only	다이내믹 아일랜드에만 적용
+A round pill that floats below the top edge, instead of the notch	노치 대신 위쪽 가장자리 아래에 떠 있는 둥근 알약 모양
 Fog	안개
 Folder	폴더
 Folder with 1 item	항목 1개가 있는 폴더
@@ -174,7 +175,6 @@ Glass	유리
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook, Todoist의 비공개 링크로
 Graphite	그래파이트
 Hang from the edge like the notch, or float above it	노치처럼 가장자리에 붙이거나 위에 띄웁니다
-Hanging	매달기
 Heavy rain	폭우
 Hidden (password). Click to copy it again.	숨김(암호). 클릭하면 다시 복사합니다.
 Hidden on screen and encrypted for your Windows account	화면에서 숨기고 Windows 계정용으로 암호화합니다
@@ -723,7 +723,6 @@ Claude usage on the closed island	닫힌 아일랜드에 Claude 사용량
 The 5-hour and weekly limits, from Claude Code's status line	Claude Code 상태 줄에서 가져온 5시간 및 주간 한도
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	이 계정에서만 사용됩니다. 설정에서 선택하지 않으면 Windows와 함께 시작되지 않습니다.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작 등 나머지는 모두 설정에 있습니다.
-Floating leaves a gap above; hanging touches the top edge	떠 있으면 위에 틈이 생기고, 매달리면 위쪽 가장자리에 닿습니다
 Browline's glasses, or the Windows logo	Browline 안경 또는 Windows 로고
 Licence	라이선스
 Picture	그림

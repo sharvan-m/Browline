@@ -24,9 +24,17 @@ pub struct MediaSnapshot {
     pub art: Option<std::sync::Arc<Vec<u8>>>,
     /// The player said it can't jump to another place in the track.
     pub no_seek: bool,
-    /// Which of the open players this is, and how many there are.
+    /// Every open player, and which of them this is.
     pub player: usize,
-    pub players: usize,
+    pub players: Vec<Player>,
+}
+
+/// One open player, as it stands in the list to choose from.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Player {
+    pub app_id: String,
+    pub title: String,
+    pub playing: bool,
 }
 
 /// Things the music panel can ask the session to do.
@@ -37,6 +45,8 @@ pub enum MusicAction {
     Prev,
     /// Seek to a fraction (0..=1) of the track.
     Seek(f32),
-    /// Shows the next open player.
-    Switch,
+    /// Shows that one of the open players.
+    Pick(usize),
+    /// Opens or closes the list of players.
+    Players,
 }

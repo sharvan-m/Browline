@@ -148,8 +148,9 @@ Extend	扩展
 Fetched from LRCLIB using only the song title and artist	仅凭歌曲名和歌手从 LRCLIB 获取
 Files	文件
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	找到“日历订阅 URL”（或项目的“项目日历源”）。
-Floating	悬浮
-Floating shape only	仅限悬浮形状
+Dynamic Island	灵动岛
+Dynamic Island only	仅限灵动岛
+A round pill that floats below the top edge, instead of the notch	悬浮在顶部边缘下方的圆形胶囊，代替刘海
 Fog	雾
 Folder	文件夹
 Folder with 1 item	文件夹（1 个项目）
@@ -174,7 +175,6 @@ Glass	玻璃
 Google Calendar, Outlook or Todoist, by their secret link	通过私密链接添加 Google 日历、Outlook 或 Todoist
 Graphite	石墨
 Hang from the edge like the notch, or float above it	像刘海一样贴住边缘，或悬浮在边缘上方
-Hanging	贴边
 Heavy rain	大雨
 Hidden (password). Click to copy it again.	已隐藏（密码）。单击可再次复制。
 Hidden on screen and encrypted for your Windows account	在屏幕上隐藏，并针对你的 Windows 帐户加密
@@ -723,7 +723,6 @@ Claude usage on the closed island	在收起的岛上显示 Claude 用量
 The 5-hour and weekly limits, from Claude Code's status line	5 小时和每周限额，来自 Claude Code 的状态行
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	仅用于此帐户。除非在设置中选择，否则不会随 Windows 启动。
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	将指针停在屏幕顶部的岛上即可打开。其他选项都在它的设置中，例如随 Windows 启动。
-Floating leaves a gap above; hanging touches the top edge	悬浮会在上方留出空隙；悬挂则贴住顶部边缘
 Browline's glasses, or the Windows logo	Browline 的眼镜或 Windows 徽标
 Licence	许可证
 Picture	图片

@@ -93,7 +93,7 @@ const LOGO_SIZE: (f32, f32) = (112.0, 30.0);
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
 /// The open island without its tabs; narrower than this, the tabs' contents would overlap.
-pub const OPEN_WIDTH_MIN: f32 = 500.0;
+pub const OPEN_WIDTH_MIN: f32 = 510.0;
 /// How thin and thick the thin line may be (DIP).
 pub const SLIM_H_MIN: f32 = 2.0;
 pub const SLIM_H_MAX: f32 = 12.0;
@@ -128,9 +128,9 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
             ((w + 2.0 * shoulder_dip(cfg, size)).min(cfg.expanded_w), h)
         }
         SizeClass::Expanded => {
-            let room = crate::ui::tabs::room(cfg.nav, cfg.many_tabs);
-            let (w, h) = (cfg.expanded_w.max(OPEN_WIDTH_MIN), cfg.expanded_h);
-            if cfg.nav.is_side() { (w + room, h) } else { (w, h + room) }
+            let (more_w, more_h) = crate::ui::tabs::room(cfg.nav, cfg.many_tabs);
+            let shoulders = 2.0 * shoulder_dip(cfg, size);
+            (cfg.expanded_w.max(OPEN_WIDTH_MIN) + more_w + shoulders, cfg.expanded_h + more_h)
         }
     }
 }
@@ -185,22 +185,28 @@ pub fn frame_rect(monitor: RectI, scale: f32, cfg: &IslandCfg) -> RectI {
     SizeClass::ALL.iter().map(|s| island_rect(monitor, scale, cfg, *s)).reduce(|a, b| a.union(&b)).unwrap_or_default()
 }
 
-/// How far a closed notch widens where it meets the top edge.
-pub const SHOULDER_DIP: f32 = 9.0;
+/// How far a notch widens, in a curve, where it meets the top edge.
+pub const SHOULDER_DIP: f32 = 12.0;
 
-/// Shoulder width (DIPs) for a state: only a closed hanging notch has them.
-/// The slim line is too thin for them; open, the brow runs the whole width.
+/// Shoulder width (DIPs) for a state: a hanging notch has them, open and
+/// closed alike, so nothing jumps between the two. The slim line is too thin.
 pub fn shoulder_dip(cfg: &IslandCfg, size: SizeClass) -> f32 {
     match (cfg.shape, size) {
-        (Shape::Hanging, SizeClass::Slim | SizeClass::Expanded) | (Shape::Floating, _) => 0.0,
+        (Shape::Hanging, SizeClass::Slim) | (Shape::Floating, _) => 0.0,
         (Shape::Hanging, _) => SHOULDER_DIP,
     }
 }
+
+/// The open Dynamic Island's corners are at least this round.
+const PILL_OPEN_RADIUS: f32 = 28.0;
 
 /// Corner radius in physical pixels, never more than half the island height.
 pub fn corner_radius(cfg: &IslandCfg, size: SizeClass, scale: f32) -> f32 {
     let (_, h) = island_size_dip(cfg, size);
     let r = match size {
+        // The Dynamic Island is a pill, whatever the theme's corners are.
+        SizeClass::Idle | SizeClass::Collapsed | SizeClass::Music | SizeClass::Level if cfg.shape == Shape::Floating => h / 2.0,
+        SizeClass::Expanded if cfg.shape == Shape::Floating => cfg.radius_expanded.max(PILL_OPEN_RADIUS),
         SizeClass::Slim | SizeClass::Idle | SizeClass::Collapsed | SizeClass::Music => cfg.radius_collapsed,
         SizeClass::Level | SizeClass::Popup | SizeClass::Expanded => cfg.radius_expanded,
     };
@@ -352,14 +358,14 @@ mod tests {
         let m = RectI { left: 0, top: 0, right: 2560, bottom: 1600 };
         let cfg = IslandCfg { shape: Shape::Floating, ..Default::default() };
         let r = island_rect(m, 1.5, &cfg, SizeClass::Collapsed);
-        assert_eq!((r.width(), r.height(), r.top), (324, 54, 9));
+        assert_eq!((r.width(), r.height(), r.top), (324, 54, 12));
         assert_eq!(r.left, (2560 - 324) / 2);
     }
 
     #[test]
     fn the_tabs_room_is_added_where_the_theme_has_them() {
         let open = |theme: &str| island_size_dip(&crate::config::parse(&format!("theme = \"{theme}\"")).unwrap().island, SizeClass::Expanded);
-        assert_eq!((open("browline"), open("light"), open("mono"), open("sunset")), ((500.0, 284.0), (500.0, 284.0), (558.0, 244.0), (558.0, 244.0)));
+        assert_eq!((open("browline"), open("light"), open("mono"), open("sunset")), ((534.0, 302.0), (534.0, 298.0), (598.0, 272.0), (598.0, 272.0)));
     }
 
     #[test]
@@ -368,7 +374,7 @@ mod tests {
         let cfg = IslandCfg { shape: Shape::Hanging, ..Default::default() };
         let r = island_rect(m, 1.0, &cfg, SizeClass::Expanded);
         assert_eq!(r.top, -200);
-        assert_eq!(r.left, -1920 + (1920 - 500) / 2);
+        assert_eq!(r.left, -1920 + (1920 - 534) / 2);
     }
 
     #[test]
@@ -388,6 +394,18 @@ mod tests {
     }
 
     #[test]
+    fn the_dynamic_island_is_a_pill_in_every_theme() {
+        for theme in ["browline", "mono", "light"] {
+            let mut cfg = crate::config::parse(&format!("theme = \"{theme}\"")).unwrap().island;
+            cfg.shape = Shape::Floating;
+            for size in [SizeClass::Idle, SizeClass::Collapsed, SizeClass::Music] {
+                assert_eq!(corner_radius(&cfg, size, 1.0), island_size_dip(&cfg, size).1 / 2.0, "{theme}");
+            }
+            assert!(corner_radius(&cfg, SizeClass::Expanded, 1.0) >= 28.0, "{theme}");
+        }
+    }
+
+    #[test]
     fn rect_union_and_contains() {
         let a = RectI { left: 0, top: 0, right: 10, bottom: 10 };
         let b = RectI { left: 5, top: -5, right: 20, bottom: 8 };
@@ -399,11 +417,11 @@ mod tests {
     }
 
     #[test]
-    fn shoulders_only_on_a_closed_hanging_notch_that_is_not_slim() {
+    fn shoulders_on_a_hanging_notch_that_is_not_slim() {
         let hang = IslandCfg { shape: Shape::Hanging, ..Default::default() };
         let float = IslandCfg { shape: Shape::Floating, ..Default::default() };
         assert_eq!(shoulder_dip(&hang, SizeClass::Collapsed), SHOULDER_DIP);
-        assert_eq!(shoulder_dip(&hang, SizeClass::Expanded), 0.0);
+        assert_eq!(shoulder_dip(&hang, SizeClass::Expanded), SHOULDER_DIP);
         assert_eq!(shoulder_dip(&hang, SizeClass::Slim), 0.0);
         assert_eq!(shoulder_dip(&float, SizeClass::Collapsed), 0.0);
     }
@@ -415,7 +433,7 @@ mod tests {
 
     #[test]
     fn the_open_island_is_never_too_narrow_for_its_tabs() {
-        let width = |w| island_size_dip(&IslandCfg { expanded_w: w, ..IslandCfg::default() }, SizeClass::Expanded).0;
+        let width = |w| island_size_dip(&IslandCfg { expanded_w: w, ..IslandCfg::default() }, SizeClass::Expanded).0 - 2.0 * SHOULDER_DIP;
         assert_eq!((width(440.0), width(680.0), width(800.0)), (OPEN_WIDTH_MIN, 680.0, 800.0));
     }
 }

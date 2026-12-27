@@ -20,6 +20,7 @@ OUT = os.path.join(ROOT, "docs", "pictures")
 TINT = (0x36, 0x30, 0x2C, 0xF5)  # the Browline theme
 EDGE = (0xFF, 0xB0, 0x3A)
 S = 2  # pixels to a DIP
+HOLD = 0.66  # of the shoulders' curve
 
 
 def wallpaper(w, h):
@@ -80,7 +81,10 @@ def hanging(w, h, r, cut):
     draw = ImageDraw.Draw(big)
     draw.rounded_rectangle([cut * n, -r * 2 * n, (cut + w) * n - 1, h * n - 1], r * n, fill=255)
     if cut:
-        draw.polygon([(0, 0), (big.width, 0), ((cut + w) * n, cut * n), (cut * n, cut * n)], fill=255)
+        # The same curve as render/shoulder.rs.
+        c = cut * n
+        half = [(c * (3 * HOLD * t * (1 - t) ** 2 + 3 * t * t * (1 - t) + t ** 3), c * (3 * (1 - HOLD) * t * t * (1 - t) + t ** 3)) for t in (i / 32 for i in range(33))]
+        draw.polygon(half + [(big.width - x, y) for x, y in reversed(half)], fill=255)
     return big.resize((w + 2 * cut, h), Image.LANCZOS)
 
 
@@ -94,7 +98,7 @@ def themes():
         d = drawings("picture_music", "picture_tasks", "picture_search", "picture_controls", theme=name)
         d = d["tab-" + {"mono": "taskmgr", "violet": "controls", "light": "search", "black": "taskmgr"}.get(name, "music")]
         shape = hanging(d.width, d.height, max(r, 1) * S, 0)
-        cell = Image.new("RGBA", (580 * S, 304 * S))
+        cell = Image.new("RGBA", (620 * S, 334 * S))
         face = Image.new("RGBA", d.size, edge + (255,))
         # (Room round it, or the filter leaves the picture's own edges alone.)
         room = Image.new("L", (d.width + 8 * S, d.height + 4 * S))
@@ -102,16 +106,16 @@ def themes():
         inner = room.filter(ImageFilter.MinFilter(3 * S + 1)).crop((4 * S, 0, 4 * S + d.width, d.height))
         face.paste(tint + (255,), mask=inner)
         face.alpha_composite(d)
-        cell.paste(face, ((cell.width - d.width) // 2, 10 * S), shape)
+        cell.paste(face, ((cell.width - d.width) // 2, 12 * S), shape)
         cells.append(cell)
-    back = wallpaper(580 * 2 * S, 304 * 3 * S).convert("RGBA")
+    back = wallpaper(620 * 2 * S, 334 * 3 * S).convert("RGBA")
     for i, c in enumerate(cells):
         back.alpha_composite(c, ((i % 2) * c.width, i // 2 * c.height))
     return back.convert("RGB")
 
 
-def island(img, d, cut=0):
-    shape = hanging(d.width, d.height, (14 if cut else 22) * S, cut * S)
+def island(img, d, r=34):
+    shape = hanging(d.width, d.height, r * S, 12 * S)
     put(img, d, shape, ((img.width - shape.width) // 2, 0))
 
 
@@ -131,7 +135,7 @@ def main():
         save(img.resize((1008, 448), Image.LANCZOS), name)
 
     sheet = themes()
-    save(sheet.resize((1160, 912), Image.LANCZOS), "themes")
+    save(sheet.resize((1240, 1002), Image.LANCZOS), "themes")
 
     for name, to in (("setup-install", "setup"), ("settings-general", "settings")):
         d = made[name].convert("RGB")
@@ -139,8 +143,13 @@ def main():
 
     for drawn, to in (("closed", "closed"), ("usage", "usage"), ("closed_focus", "focus")):
         strip = back.crop((190 * S, 60 * S, 910 * S, 110 * S))
-        island(strip, made[drawn], cut=9)
+        island(strip, made[drawn], r=15)
         save(strip.resize((1008, 70), Image.LANCZOS), to)
+
+    strip = back.crop((190 * S, 60 * S, 910 * S, 112 * S))
+    pill = made["closed_pill"]
+    put(strip, pill, floating(pill.width, pill.height, pill.height // 2), ((strip.width - pill.width) // 2, 8 * S))
+    save(strip.resize((1008, 73), Image.LANCZOS), "dynamic")
 
 
 if __name__ == "__main__":

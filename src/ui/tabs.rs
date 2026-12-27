@@ -10,26 +10,30 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 
 /// The heavy bar along the island's top, for the themes that have one.
 pub const BROW: f32 = 4.0;
-/// The same on popups and a floating closed island.
-pub const BROW_SMALL: f32 = 3.0;
-/// The room between a tab's content and the tabs, the sides and the edges.
-const PANEL_INSET: f32 = 10.0;
+/// Between the island's outline and everything in it, on every side.
+pub const EDGE: f32 = 14.0;
+/// Between a tab's content and the tabs.
+const APART: f32 = 12.0;
 /// Up to this many tabs have their name under them in a column; more are
 /// icons in two columns.
 const NAMED: usize = 8;
-const COLUMN_W: f32 = 58.0;
-const COLUMNS_W: f32 = 78.0;
+/// The tabs' own column, columns or strip, without the room round it.
+const COLUMN_W: f32 = 52.0;
+const COLUMNS_W: f32 = 72.0;
+const DOCK_H: f32 = 44.0;
 const STRIP_H: f32 = 40.0;
-/// Between the tabs and the edges of their column or strip.
-const PAD: f32 = 5.0;
+/// Between the dock and what stands in it.
+const PAD: f32 = 4.0;
 const STEP: f32 = 38.0;
 /// The widest an icon's place in the strip gets.
-const STRIP_STEP: f32 = 40.0;
+const STRIP_STEP: f32 = 42.0;
+/// The least it gets while there are many.
+const CROWDED_STEP: f32 = 24.0;
 /// What the chosen tab's name adds to its icon in the strip.
-const NAME_ROOM: f32 = 42.0;
-const NAME_MAX: f32 = 118.0;
+const NAME_ROOM: f32 = 48.0;
+const NAME_MAX: f32 = 124.0;
 /// The room for the glasses, or what is new, after the tabs.
-const FOOT_H: f32 = 26.0;
+const FOOT_H: f32 = 24.0;
 const FOOT_W: f32 = 54.0;
 const TAB_R: f32 = 10.0;
 
@@ -37,29 +41,34 @@ pub fn many(tabs: usize) -> bool {
     tabs > NAMED
 }
 
-/// What the tabs add to the open island: width at a side, else height.
-pub fn room(nav: Nav, many: bool) -> f32 {
-    match (nav.is_side(), many) {
-        (true, false) => COLUMN_W,
-        (true, true) => COLUMNS_W,
-        _ => STRIP_H,
+/// What the tabs add to the open island: width and height. Columns get some
+/// height too, or their names stand too close.
+pub fn room(nav: Nav, many: bool) -> (f32, f32) {
+    match (nav, many) {
+        (Nav::Left | Nav::Right, false) => (COLUMN_W + APART, 28.0),
+        (Nav::Left | Nav::Right, true) => (COLUMNS_W + APART, 28.0),
+        (Nav::Top, _) => (0.0, STRIP_H + EDGE),
+        (Nav::Bottom, _) => (0.0, DOCK_H + EDGE),
     }
 }
 
-/// The column or strip the tabs are in.
+/// Where the tabs are: `EDGE` from the outline.
 fn strip(full: RectF, nav: Nav, tabs: usize) -> RectF {
-    let room = room(nav, many(tabs));
+    let r = full.inset(EDGE);
+    let wide = if many(tabs) { COLUMNS_W } else { COLUMN_W };
     match nav {
-        Nav::Left => RectF { w: room, ..full },
-        Nav::Right => RectF { x: full.x + full.w - room, w: room, ..full },
-        Nav::Top => RectF { h: room, ..full },
-        Nav::Bottom => RectF { y: full.y + full.h - room, h: room, ..full },
+        Nav::Left => RectF { w: wide, ..r },
+        Nav::Right => RectF { x: r.x + r.w - wide, w: wide, ..r },
+        Nav::Top => RectF { h: STRIP_H, ..r },
+        Nav::Bottom => RectF { y: r.y + r.h - DOCK_H, h: DOCK_H, ..r },
     }
 }
 
 /// Whether (`x`, `y`) is on the tabs.
 pub fn on_tabs(full: RectF, nav: Nav, tabs: usize, x: f32, y: f32) -> bool {
-    strip(full, nav, tabs).contains(x, y)
+    let s = strip(full, nav, tabs);
+    // The room round them counts too.
+    s.inset(-(APART / 2.0)).contains(x, y)
 }
 
 /// Where each of `tabs` tabs goes. In a strip the `chosen` one is `name`
@@ -69,20 +78,21 @@ fn places(full: RectF, nav: Nav, tabs: usize, chosen: Option<usize>, name: f32) 
     if nav.is_side() {
         let columns = if many(tabs) { 2 } else { 1 };
         let rows = tabs.div_ceil(columns).max(1) as f32;
-        let top = s.y + BROW + PAD;
-        let step = ((s.h - BROW - PAD - FOOT_H) / rows).min(STEP);
-        let w = (s.w - 2.0 * PAD) / columns as f32;
-        return (0..tabs).map(|i| RectF { x: s.x + PAD + (i % columns) as f32 * w, y: top + (i / columns) as f32 * step + 1.0, w, h: step - 2.0 }).collect();
+        let step = ((s.h - PAD - FOOT_H) / rows).min(STEP);
+        let (top, w) = (s.y, s.w / columns as f32);
+        return (0..tabs).map(|i| RectF { x: s.x + (i % columns) as f32 * w, y: top + (i / columns) as f32 * step + 1.0, w, h: step - 2.0 }).collect();
     }
-    let wide = s.w - 4.0 * PAD - FOOT_W;
+    let wide = s.w - 3.0 * PAD - FOOT_W;
     let others = tabs.saturating_sub(chosen.is_some() as usize).max(1) as f32;
     let name = if chosen.is_some() { name } else { 0.0 };
+    // Many tabs: the name gives way before the icons get too small to hit.
+    let name = name.min((wide - others * CROWDED_STEP).max(CROWDED_STEP));
     let step = ((wide - name) / others).min(STRIP_STEP);
-    let mut x = s.x + 2.0 * PAD;
+    let mut x = s.x + PAD;
     (0..tabs)
         .map(|i| {
             let w = if chosen == Some(i) { name } else { step };
-            let r = RectF { x: x + 1.0, y: s.y + PAD + 1.0, w: w - 2.0, h: s.h - 2.0 * PAD - 2.0 };
+            let r = RectF { x: x + 1.0, y: s.y + PAD, w: w - 2.0, h: s.h - 2.0 * PAD };
             x += w;
             r
         })
@@ -93,9 +103,9 @@ fn places(full: RectF, nav: Nav, tabs: usize, chosen: Option<usize>, name: f32) 
 fn foot(full: RectF, nav: Nav, tabs: usize) -> RectF {
     let s = strip(full, nav, tabs);
     if nav.is_side() {
-        RectF { x: s.x + PAD, y: s.y + s.h - FOOT_H, w: s.w - 2.0 * PAD, h: FOOT_H - 5.0 }
+        RectF { y: s.y + s.h - FOOT_H, h: FOOT_H, ..s }
     } else {
-        RectF { x: s.x + s.w - FOOT_W - 2.0 * PAD, y: s.y + PAD + 3.0, w: FOOT_W, h: s.h - 2.0 * PAD - 6.0 }
+        RectF { x: s.x + s.w - FOOT_W - PAD, y: s.y + PAD, w: FOOT_W, h: s.h - 2.0 * PAD }
     }
 }
 
@@ -169,14 +179,11 @@ fn draw_ground(p: &mut Painter, s: RectF, nav: Nav) {
     let t = p.theme.text;
     let (soft, line) = (Rgba(t.0, t.1, t.2, 0x10), Rgba(t.0, t.1, t.2, 0x26));
     match nav {
-        // A dock, standing free.
-        Nav::Bottom => {
-            let dock = RectF { x: s.x + PAD, y: s.y, w: s.w - 2.0 * PAD, h: s.h - PAD };
-            p.round_rect(dock, dock.h / 2.0, soft);
-        }
-        Nav::Top => p.block(RectF { x: s.x + 2.0 * PAD, y: s.y + s.h - 1.0, w: s.w - 4.0 * PAD, h: 1.0 }, line),
-        Nav::Left => p.block(RectF { x: s.x + s.w - 1.0, w: 1.0, ..s }, line),
-        Nav::Right => p.block(RectF { w: 1.0, ..s }, line),
+        // A dock, standing free, as round as the island's corner outside it.
+        Nav::Bottom => p.round_rect(s, s.h / 2.0, soft),
+        Nav::Top => p.block(RectF { y: s.y + s.h - 1.0, h: 1.0, ..s }, line),
+        Nav::Left => p.block(RectF { x: s.x + s.w + APART / 2.0, w: 1.0, ..s }, line),
+        Nav::Right => p.block(RectF { x: s.x - APART / 2.0 - 1.0, w: 1.0, ..s }, line),
     }
 }
 
@@ -187,7 +194,6 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     let look = p.look();
     let (nav, n) = (look.nav, order.len());
     let s = strip(full, nav, n);
-    let brow = if look.brow { BROW } else { 0.0 };
     draw_ground(p, s, nav);
     if look.brow {
         p.brow(full, BROW, theme.accent);
@@ -206,8 +212,8 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         let r = RectF { y: r.y + thin / 2.0, h: r.h - thin, ..r };
         // A line goes on the side of the content.
         let line = match nav {
-            Nav::Left => RectF { x: s.x + s.w - 3.0, w: 3.0, ..r },
-            Nav::Right => RectF { x: s.x, w: 3.0, ..r },
+            Nav::Left => RectF { x: s.x + s.w + APART / 2.0 - 2.0, w: 3.0, ..r },
+            Nav::Right => RectF { x: s.x - APART / 2.0 - 1.0, w: 3.0, ..r },
             Nav::Top => RectF { y: s.y + s.h - 3.0, h: 3.0, ..r },
             Nav::Bottom => RectF { x: r.x + 8.0, w: r.w - 16.0, y: r.y + r.h - 3.0, h: 2.0 },
         };
@@ -225,10 +231,10 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
             let st = TextStyle { size: 9.5, weight, color, align: Align::Center, ..TextStyle::default() };
             p.text(tr(id.title()), RectF { y: top + 15.0, h: 13.0, ..r }, &st);
         } else if !nav.is_side() && chosen == Some(i) {
-            p.icon(id.glyph(), RectF { x: r.x + 8.0, w: 18.0, ..r }, 14.0, color);
-            p.text(title, RectF { x: r.x + 31.0, w: (r.w - 35.0).max(0.0), ..r }, &TextStyle { color, ..bold });
+            p.icon(id.glyph(), RectF { x: r.x + 11.0, w: 18.0, ..r }, 15.0, color);
+            p.text(title, RectF { x: r.x + 35.0, w: (r.w - 39.0).max(0.0), ..r }, &TextStyle { color, ..bold });
         } else {
-            p.icon(id.glyph(), r, 14.5, color);
+            p.icon(id.glyph(), r, 15.5, color);
         }
         p.light_as(r, if nav == Nav::Bottom { r.h / 2.0 } else { TAB_R });
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
@@ -236,14 +242,15 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     if !update {
         draw_foot(p, foot(full, nav, n));
     }
-    let area = match nav {
-        Nav::Left => RectF { x: full.x + s.w, w: full.w - s.w, ..full },
-        Nav::Right => RectF { w: full.w - s.w, ..full },
-        Nav::Top => RectF { y: full.y + s.h, h: full.h - s.h, ..full },
-        Nav::Bottom => RectF { h: full.h - s.h, ..full },
-    };
-    let top = if nav == Nav::Top { 0.0 } else { brow };
-    RectF { x: area.x + PANEL_INSET, y: area.y + top + PANEL_INSET, w: area.w - 2.0 * PANEL_INSET, h: area.h - top - 2.0 * PANEL_INSET }
+    // Measured from the outline, and from the tabs on their side.
+    let r = full.inset(EDGE);
+    let (across, down) = (s.w + APART, s.h + APART);
+    match nav {
+        Nav::Left => RectF { x: r.x + across, w: r.w - across, ..r },
+        Nav::Right => RectF { w: r.w - across, ..r },
+        Nav::Top => RectF { y: r.y + down, h: r.h - down, ..r },
+        Nav::Bottom => RectF { h: r.h - down, ..r },
+    }
 }
 
 /// The glasses after the tabs, filling while a focus session runs.
@@ -322,8 +329,8 @@ mod tests {
     fn every_number_of_tabs_fits_before_the_foot() {
         for nav in NAVS {
             for n in 1..=15 {
-                let extra = room(nav, many(n));
-                let (w, h) = if nav.is_side() { (500.0 + extra, 234.0) } else { (500.0, 234.0 + extra) };
+                let (extra, more_h) = room(nav, many(n));
+                let (w, h) = (crate::layout::OPEN_WIDTH_MIN + extra, 234.0 + more_h);
                 let full = RectF { x: 12.0, y: 0.0, w, h };
                 let (s, f) = (strip(full, nav, n), foot(full, nav, n));
                 let all = places(full, nav, n, Some(n / 2), NAME_MAX);
@@ -339,6 +346,22 @@ mod tests {
                 let middle = if nav == Nav::Right { w - middle } else { middle };
                 assert!(!on_tabs(full, nav, n, full.x + middle, h / 2.0));
             }
+        }
+    }
+
+    #[test]
+    fn the_same_room_is_left_at_every_side() {
+        let theme = |nav| ["browline", "mono", "black", "light"].into_iter().map(|t| crate::config::parse(&format!("theme = \"{t}\"")).unwrap()).find(|c| c.island.nav == nav).unwrap();
+        for nav in NAVS {
+            let (cfg, order) = (theme(nav), [PanelId::Music, PanelId::Search, PanelId::Tools]);
+            let full = RectF { x: 12.0, y: 0.0, w: 510.0, h: 300.0 };
+            let mut area = RectF::default();
+            crate::ui::painter::shot::take("tabs-room", 540, 300, |p| p.in_theme(cfg.active_theme(), |p| area = draw_tabs(p, full, &order, order[0], None, false, &mut Vec::new())));
+            // The content and the tabs together.
+            let s = strip(full, nav, 3);
+            let (l, t) = (area.x.min(s.x), area.y.min(s.y));
+            let (r, b) = ((area.x + area.w).max(s.x + s.w), (area.y + area.h).max(s.y + s.h));
+            assert_eq!([l - full.x, t - full.y, full.x + full.w - r, full.y + full.h - b], [EDGE; 4], "{nav:?}");
         }
     }
 

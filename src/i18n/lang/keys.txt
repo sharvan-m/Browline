@@ -4,6 +4,7 @@
 1 event
 7 days
 A note before events
+A round pill that floats below the top edge, instead of the notch
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
@@ -170,7 +171,9 @@ Drives
 Drizzle
 Drop files here
 Duplicate
+Dynamic Island
 Dynamic Island and dock
+Dynamic Island only
 Each has its own colours, layout, lettering and controls
 Empty
 End
@@ -190,9 +193,6 @@ Find it, work it out or get it done
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
 Fit
 Fitted to its apps, or along the whole edge like Windows' taskbar
-Floating
-Floating leaves a gap above; hanging touches the top edge
-Floating shape only
 Focus
 Focus for {} min
 Fog
@@ -229,7 +229,6 @@ Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
 Hang from the edge like the notch, or float above it
-Hanging
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.

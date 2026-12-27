@@ -150,8 +150,9 @@ Extend	Mở rộng
 Fetched from LRCLIB using only the song title and artist	Lấy từ LRCLIB chỉ bằng tên bài hát và nghệ sĩ
 Files	Tệp
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Tìm “Calendar Subscription URL” (hoặc “Project calendar feed” của một dự án).
-Floating	Nổi
-Floating shape only	Chỉ dạng nổi
+Dynamic Island	Dynamic Island
+Dynamic Island only	Chỉ với Dynamic Island
+A round pill that floats below the top edge, instead of the notch	Viên thuốc bo tròn nổi dưới mép trên, thay cho notch
 Fog	Sương mù
 Folder	Thư mục
 Folder with 1 item	Thư mục có 1 mục
@@ -176,7 +177,6 @@ Glass	Kính
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook hoặc Todoist, qua liên kết bí mật của chúng
 Graphite	Than chì
 Hang from the edge like the notch, or float above it	Treo từ cạnh như notch, hoặc nổi phía trên
-Hanging	Treo
 Heavy rain	Mưa lớn
 Hidden (password). Click to copy it again.	Đã ẩn (mật khẩu). Nhấp để sao chép lại.
 Hidden on screen and encrypted for your Windows account	Được ẩn trên màn hình và mã hóa cho tài khoản Windows của bạn
@@ -723,7 +723,6 @@ Claude usage on the closed island	Mức dùng Claude trên đảo đóng
 The 5-hour and weekly limits, from Claude Code's status line	Giới hạn 5 giờ và hằng tuần, từ dòng trạng thái của Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Chỉ cho tài khoản này. Không chạy cùng Windows trừ khi bạn chọn trong Cài đặt.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Đặt con trỏ lên đảo ở đầu màn hình để mở. Mọi thứ khác nằm trong Cài đặt, như chạy cùng Windows.
-Floating leaves a gap above; hanging touches the top edge	Nổi để lại khoảng trống phía trên; treo chạm cạnh trên
 Browline's glasses, or the Windows logo	Cặp kính của Browline hoặc logo Windows
 Licence	Giấy phép
 Picture	Hình ảnh

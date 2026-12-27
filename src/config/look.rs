@@ -122,18 +122,18 @@ impl Look {
     pub const fn parts(self) -> Parts {
         use {Corners::*, Graph::*, Lettering::*, Mark::*, Nav::*, Slide::*};
         match self {
-            Look::Browline => parts(Bottom, Round, Plain, Block, Bar, Area, false, false, (14.0, 22.0)),
-            Look::Wallpaper => parts(Top, Round, Plain, Tint, Knob, Area, true, false, (14.0, 24.0)),
-            Look::Glass => parts(Top, Round, Sign, Block, Dots, Area, false, false, (14.0, 18.0)),
-            Look::Mono => parts(Left, Sharp, Typed, Frame, Blocks, Steps, false, false, (0.0, 0.0)),
-            Look::Black => parts(Right, Sharp, Sign, Line, Bar, Bars, false, true, (0.0, 0.0)),
-            Look::Graphite => parts(Left, Cut, Sign, Block, Ruler, Bars, false, true, (8.0, 10.0)),
-            Look::Light => parts(Top, Cut, Book, Line, Knob, Area, false, false, (6.0, 8.0)),
-            Look::Ocean => parts(Bottom, Round, Soft, Tint, Dots, Area, true, false, (16.0, 28.0)),
-            Look::Forest => parts(Left, Round, Pen, Tint, Bar, Area, false, false, (14.0, 20.0)),
-            Look::Sunset => parts(Right, Round, Soft, Block, Knob, Steps, true, false, (14.0, 22.0)),
-            Look::Rose => parts(Bottom, Round, Book, Line, Knob, Area, true, false, (16.0, 26.0)),
-            Look::Violet => parts(Top, Cut, Sign, Frame, Blocks, Bars, false, true, (8.0, 12.0)),
+            Look::Browline => parts(Bottom, Round, Plain, Block, Bar, Area, false, false, (15.0, 34.0)),
+            Look::Wallpaper => parts(Top, Round, Plain, Tint, Knob, Area, true, false, (15.0, 28.0)),
+            Look::Glass => parts(Top, Round, Sign, Block, Dots, Area, false, false, (15.0, 24.0)),
+            Look::Mono => parts(Left, Sharp, Typed, Frame, Blocks, Steps, false, false, (9.0, 12.0)),
+            Look::Black => parts(Right, Sharp, Sign, Line, Bar, Bars, false, true, (11.0, 16.0)),
+            Look::Graphite => parts(Left, Cut, Sign, Block, Ruler, Bars, false, true, (12.0, 18.0)),
+            Look::Light => parts(Top, Cut, Book, Line, Knob, Area, false, false, (12.0, 20.0)),
+            Look::Ocean => parts(Bottom, Round, Soft, Tint, Dots, Area, true, false, (16.0, 36.0)),
+            Look::Forest => parts(Left, Round, Pen, Tint, Bar, Area, false, false, (15.0, 26.0)),
+            Look::Sunset => parts(Right, Round, Soft, Block, Knob, Steps, true, false, (15.0, 28.0)),
+            Look::Rose => parts(Bottom, Round, Book, Line, Knob, Area, true, false, (16.0, 34.0)),
+            Look::Violet => parts(Top, Cut, Sign, Frame, Blocks, Bars, false, true, (12.0, 20.0)),
         }
     }
 }

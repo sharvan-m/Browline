@@ -4,6 +4,7 @@
 //! All WinRT work happens on threadpool/MTA threads; the UI thread only gets
 //! `AppEvent::Media` snapshots and calls `act` for buttons (non-blocking).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use windows::Foundation::TypedEventHandler;
@@ -18,7 +19,7 @@ use windows::Win32::System::SystemInformation::{GetSystemTimeAsFileTime, GetTick
 use windows::core::Result;
 
 use super::timeline::{ART_RETRIES, SessionState, art_retry_due, choose_art, held, pick_session, prefer};
-use super::{MediaSnapshot, MusicAction};
+use super::{MediaSnapshot, MusicAction, Player};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 
@@ -64,6 +65,9 @@ struct Tracked {
     id: String,
     playing: bool,
     last_active_ms: u64,
+    /// What it plays, and whether that may have changed since it was read.
+    title: String,
+    stale: Arc<AtomicBool>,
     tokens: [i64; 3],
 }
 
@@ -143,8 +147,8 @@ impl MusicService {
 
     /// Sends a button press to the shown session. Never blocks the caller.
     pub fn act(&self, a: MusicAction) {
-        if a == MusicAction::Switch {
-            return self.switch();
+        if let MusicAction::Pick(i) = a {
+            return self.pick(i);
         }
         let Ok(shown) = self.shared.shown.lock() else { return };
         let Some(s) = &shown.session else { return };
@@ -156,7 +160,7 @@ impl MusicService {
                 let ms = (f.clamp(0.0, 1.0) as f64 * shown.duration_ms as f64) as i64;
                 s.TryChangePlaybackPositionAsync(shown.start_ticks + ms * TICKS_PER_MS).map(drop)
             }
-            MusicAction::Switch => return,
+            MusicAction::Pick(_) | MusicAction::Players => return,
         };
         if let Err(e) = r {
             log::debug(&format!("media action failed: {e}"));
@@ -165,9 +169,8 @@ impl MusicService {
 }
 
 impl MusicService {
-    /// Shows the next open player; on its own thread, as it reads them all.
-    fn switch(&self) {
-        let Some(shown) = self.shared.shown.lock().ok().and_then(|s| s.session.clone()) else { return };
+    /// Shows open player `i`; on its own thread, as it reads them all.
+    fn pick(&self, i: usize) {
         let weak = Arc::downgrade(&self.shared);
         let spawned = std::thread::Builder::new().name("music-switch".into()).spawn(move || {
             unsafe {
@@ -175,9 +178,7 @@ impl MusicService {
             }
             let Some(shared) = weak.upgrade() else { return };
             if let Ok(mut st) = shared.state.lock() {
-                let at = st.sessions.iter().position(|t| t.session == shown).map_or(0, |i| i + 1);
-                let next = st.sessions.get(at).or(st.sessions.first()).map(|t| t.session.clone());
-                st.hand = next.map(|s| (s, now_ms()));
+                st.hand = st.sessions.get(i).map(|t| (t.session.clone(), now_ms()));
             }
             refresh(&weak);
         });
@@ -221,7 +222,8 @@ fn init(weak: &Weak<Shared>) -> Result<()> {
     Ok(())
 }
 
-fn subscribe(session: &Session, weak: &Weak<Shared>) -> [i64; 3] {
+fn subscribe(session: &Session, weak: &Weak<Shared>, stale: &Arc<AtomicBool>) -> [i64; 3] {
+    let stale = stale.clone();
     let mk = || {
         let w = weak.clone();
         move || refresh(&w)
@@ -231,6 +233,7 @@ fn subscribe(session: &Session, weak: &Weak<Shared>) -> [i64; 3] {
     let c = mk();
     [
         session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
+            stale.store(true, Ordering::Relaxed);
             a();
             Ok(())
         })),
@@ -257,6 +260,13 @@ fn is_playing(s: &Session) -> bool {
     s.GetPlaybackInfo().and_then(|p| p.PlaybackStatus()).map(|st| st == Status::Playing).unwrap_or(false)
 }
 
+/// What it plays, for the list of players: read only when it changed.
+fn read_title(t: &mut Tracked) {
+    if t.stale.swap(false, Ordering::Relaxed) {
+        t.title = t.session.TryGetMediaPropertiesAsync().and_then(|a| a.join()).and_then(|p| p.Title()).map(|h| h.to_string_lossy()).unwrap_or_default();
+    }
+}
+
 /// Re-reads all sessions, picks one, and sends a snapshot if anything changed.
 fn refresh(weak: &Weak<Shared>) {
     let Some(shared) = weak.upgrade() else { return };
@@ -271,13 +281,18 @@ fn refresh(weak: &Weak<Shared>) {
     for s in list {
         let t = match old.iter().position(|t| t.session == s) {
             Some(i) => old.swap_remove(i),
-            None => Tracked {
-                id: s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default(),
-                tokens: subscribe(&s, weak),
-                session: s,
-                playing: false,
-                last_active_ms: now,
-            },
+            None => {
+                let stale = Arc::new(AtomicBool::new(true));
+                Tracked {
+                    id: s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default(),
+                    tokens: subscribe(&s, weak, &stale),
+                    session: s,
+                    playing: false,
+                    last_active_ms: now,
+                    title: String::new(),
+                    stale,
+                }
+            }
         };
         kept.push(t);
     }
@@ -290,6 +305,10 @@ fn refresh(weak: &Weak<Shared>) {
             t.last_active_ms = now;
         }
         t.playing = playing;
+    }
+    // One alone is read in full below.
+    if kept.len() > 1 {
+        kept.iter_mut().for_each(read_title);
     }
     st.sessions = kept;
     if let Ok(mut seen) = SEEN.lock() {
@@ -466,7 +485,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<(MediaSnapshot, i64)> {
             art: st.art.clone(),
             no_seek,
             player: i,
-            players: st.sessions.len(),
+            players: st.sessions.iter().map(|t| Player { app_id: t.id.clone(), title: t.title.clone(), playing: t.playing }).collect(),
         },
         start_ticks,
     ))

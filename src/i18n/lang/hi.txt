@@ -148,8 +148,9 @@ Extend	विस्तारित करें
 Fetched from LRCLIB using only the song title and artist	केवल गाने के शीर्षक और कलाकार से LRCLIB से लाए गए
 Files	फ़ाइलें
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” (या किसी प्रोजेक्ट का “Project calendar feed”) ढूँढें।
-Floating	तैरता हुआ
-Floating shape only	केवल तैरते आकार के लिए
+Dynamic Island	डायनामिक आइलैंड
+Dynamic Island only	केवल डायनामिक आइलैंड के लिए
+A round pill that floats below the top edge, instead of the notch	नॉच की जगह ऊपरी किनारे के नीचे तैरती गोल पट्टी
 Fog	कोहरा
 Folder	फ़ोल्डर
 Folder with 1 item	1 आइटम वाला फ़ोल्डर
@@ -174,7 +175,6 @@ Glass	ग्लास
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook या Todoist, उनके गुप्त लिंक से
 Graphite	ग्रेफ़ाइट
 Hang from the edge like the notch, or float above it	नॉच की तरह किनारे से लटकाएँ या उसके ऊपर तैराएँ
-Hanging	लटका हुआ
 Heavy rain	भारी बारिश
 Hidden (password). Click to copy it again.	छिपा है (पासवर्ड)। फिर से कॉपी करने के लिए क्लिक करें।
 Hidden on screen and encrypted for your Windows account	स्क्रीन पर छिपा और आपके Windows खाते के लिए एन्क्रिप्ट किया हुआ
@@ -723,7 +723,6 @@ Claude usage on the closed island	बंद आइलैंड पर Claude क
 The 5-hour and weekly limits, from Claude Code's status line	5 घंटे और साप्ताहिक सीमाएँ, Claude Code की स्टेटस लाइन से
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	केवल इस खाते के लिए। जब तक आप सेटिंग्स में न चुनें, यह Windows के साथ शुरू नहीं होता।
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	खोलने के लिए पॉइंटर को स्क्रीन के ऊपर आइलैंड पर रखें। बाकी सब इसकी सेटिंग्स में है, जैसे Windows के साथ शुरू होना।
-Floating leaves a gap above; hanging touches the top edge	तैरता हुआ ऊपर जगह छोड़ता है; लटकता हुआ ऊपरी किनारे को छूता है
 Browline's glasses, or the Windows logo	Browline का चश्मा या Windows का लोगो
 Licence	लाइसेंस
 Picture	चित्र

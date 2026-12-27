@@ -50,7 +50,7 @@ use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{BROW_SMALL, TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::tabs::{TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -291,15 +291,6 @@ fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
     !game_holds_screen && (size == SizeClass::Expanded || size.is_popup())
 }
 
-/// Draws a floating island's brow along its top; what is left below it.
-pub fn under_brow(p: &mut Painter, r: RectF, c: crate::config::Rgba) -> RectF {
-    if !p.look().brow {
-        return r;
-    }
-    p.brow(r, BROW_SMALL, c);
-    RectF { y: r.y + BROW_SMALL, h: r.h - BROW_SMALL, ..r }
-}
-
 /// What fills the closed island between the cover and the bars while
 /// something plays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -307,6 +298,12 @@ enum LiveMiddle {
     Title,
     Clock,
     Empty,
+}
+
+/// Whether the time stands between the cover and the bars: when chosen, and
+/// always on the Dynamic Island.
+fn pill_clock(cfg: &crate::config::Config) -> bool {
+    cfg.music.clock || cfg.island.shape == crate::config::Shape::Floating
 }
 
 /// The wider island shows the song; the narrow one the time, if chosen.
@@ -1293,21 +1290,17 @@ impl App {
         }
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
-        let clock_on = self.cfg.current.music.clock;
         let date = self.cfg.current.island.clock_date;
         let clock_scale = self.cfg.current.island.clock_scale();
         let usage_w = crate::layout::usage_width(&self.cfg.current.island);
         let hanging = self.cfg.current.island.shape == crate::config::Shape::Hanging;
+        let clock_on = pill_clock(&self.cfg.current);
         let logo = self.shows_logo();
         let gauges_on = self.cfg.current.island.gauges;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
-
-            // Closed, everything sits under the brow.
-            // (A notch hangs from the screen's edge instead.)
-            let full = if hanging || matches!(size, SizeClass::Expanded | SizeClass::Slim) { full } else { under_brow(p, full, live.as_ref().map_or(theme.accent, |l| l.color)) };
             match size {
                 SizeClass::Expanded => {
                     p.keep_shapes();
@@ -1345,14 +1338,15 @@ impl App {
                     if let Some(l) = &live {
                         let r = RectF { x: full.x + LIVE_PAD, y: full.y + (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART };
                         match &l.art {
-                            Some(bmp) => p.image(bmp, r, 7.0),
+                            // In a pill, as round as its end.
+                            Some(bmp) => p.image(bmp, r, if hanging { 7.0 } else { LIVE_ART / 2.0 }),
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
                         match live_middle(size, clock_on) {
                             LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()).or_else(focus_text), 1.0);
+                                draw_idle(p, live_title_area(full), &theme, if hanging { date } else { ClockDate::None }, dot, panels.iter().find_map(|p| p.countdown()).or_else(focus_text), 1.0);
                             }
                             LiveMiddle::Empty => {}
                         }
@@ -1511,7 +1505,7 @@ impl App {
         // The glasses alone stand still: nothing to wake up for.
         let moves = !self.shows_logo() || self.cfg.current.island.claude_usage || self.cfg.current.island.gauges || crate::focus::lenses().is_some() || self.panels.iter().any(|p| p.countdown().is_some());
         (self.size == SizeClass::Idle && moves)
-            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
+            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, pill_clock(&self.cfg.current)) == LiveMiddle::Clock)
     }
 
     /// Use the panel rate again as soon as the tab marker settles.
@@ -1561,7 +1555,7 @@ impl App {
                 let (w, h) = island_size_dip(&self.cfg.current.island, self.size);
                 let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
                 let s = self.monitor.scale;
-                Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (BROW_SMALL + (h - BROW_SMALL - LIVE_BARS_H) / 2.0) * s, LIVE_BARS_H * s, s, l.color))
+                Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
             }
             _ => None,
         };
@@ -1705,7 +1699,8 @@ impl App {
     fn on_rail(&self, x: f32, y: f32) -> bool {
         let cfg = &self.cfg.current.island;
         let (w, h) = island_size_dip(cfg, SizeClass::Expanded);
-        crate::ui::tabs::on_tabs(RectF { x: 0.0, y: 0.0, w, h }, cfg.nav, self.panels.len(), x, y)
+        let sh = crate::layout::shoulder_dip(cfg, SizeClass::Expanded);
+        crate::ui::tabs::on_tabs(RectF { x: sh, y: 0.0, w: w - 2.0 * sh, h }, cfg.nav, self.panels.len(), x, y)
     }
 
     fn turn_tabs(&mut self, delta: i32) {
@@ -3659,6 +3654,21 @@ mod tests {
         ] {
             crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, 1.0));
         }
+        // The Dynamic Island while music plays; its bars move by themselves on
+        // top of what is drawn, so they stand still here.
+        let cfg = crate::config::parse("[island]\ndynamic_island = true\n").unwrap();
+        assert_eq!(live_middle(SizeClass::Collapsed, pill_clock(&cfg)), LiveMiddle::Clock);
+        let (w, h) = island_size_dip(&cfg.island, SizeClass::Collapsed);
+        crate::ui::painter::shot::clear("closed_pill", w as u32, h as u32, |p| {
+            let full = RectF { x: 0.0, y: 0.0, w, h };
+            let art = crate::ui::painter::shot::landscape(p, 44, 44, 1);
+            p.image(&art, RectF { x: LIVE_PAD, y: (h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART }, LIVE_ART / 2.0);
+            draw_idle(p, live_title_area(full), &theme, ClockDate::None, None, None, 1.0);
+            for (i, tall) in [6.0, 12.0, 9.0, 14.0].into_iter().enumerate() {
+                let x = w - LIVE_PAD - 4.0 - LIVE_BARS_W + i as f32 * 5.5;
+                p.bar(RectF { x, y: (h - tall) / 2.0, w: 3.0, h: tall }, theme.accent);
+            }
+        });
         crate::ui::painter::shot::clear("closed_clock", 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, None, None, 1.0));
     }
 }

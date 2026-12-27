@@ -177,6 +177,8 @@ impl Default for General {
 #[serde(default, deny_unknown_fields)]
 pub struct IslandCfg {
     pub shape: Shape,
+    /// The switch in Settings for a floating pill. Not there: as `shape` says.
+    pub dynamic_island: Option<bool>,
     pub collapsed_w: f32,
     pub collapsed_h: f32,
     pub expanded_w: f32,
@@ -241,13 +243,14 @@ impl Default for IslandCfg {
     fn default() -> Self {
         Self {
             shape: Shape::Hanging,
+            dynamic_island: None,
             collapsed_w: 216.0,
             collapsed_h: 36.0,
-            expanded_w: 500.0,
+            expanded_w: crate::layout::OPEN_WIDTH_MIN,
             expanded_h: 244.0,
             radius_collapsed: Look::Browline.parts().radius.0,
             radius_expanded: Look::Browline.parts().radius.1,
-            top_offset: 6.0,
+            top_offset: 8.0,
             collapse_delay_ms: 350,
             open_on: OpenOn::Hover,
             key: Hotkey::default(),
@@ -1018,6 +1021,9 @@ impl Config {
     /// The island as the chosen theme has it: where the tabs are, and its
     /// corners, unless the file says how round they are.
     fn follow_look(&mut self, text: &str) {
+        if let Some(on) = self.island.dynamic_island.take() {
+            self.island.shape = if on { Shape::Floating } else { Shape::Hanging };
+        }
         let table: toml::Table = toml::from_str(text).unwrap_or_default();
         let says = |key: &str| table.get("island").and_then(|t| t.get(key)).is_some();
         let look = self.active_theme().look.parts();
@@ -1449,6 +1455,16 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         assert_eq!(parse("[island]\nclock_size = 135").unwrap().island.clock_scale(), 1.35);
         assert_eq!(parse("[island]\nclock_size = 50").unwrap().island.clock_scale(), 1.0);
         assert_eq!(parse("[island]\nclock_size = 250").unwrap().island.clock_scale(), 1.5);
+    }
+
+    #[test]
+    fn the_dynamic_island_is_a_switch_that_is_off_at_first() {
+        let shape = |t: &str| parse(t).unwrap().island.shape;
+        assert_eq!(shape(""), Shape::Hanging);
+        assert_eq!(shape("[island]\ndynamic_island = true\n"), Shape::Floating);
+        // The switch wins over the older setting, or it could not be turned off.
+        assert_eq!(shape("[island]\nshape = \"floating\"\ndynamic_island = false\n"), Shape::Hanging);
+        assert_eq!(shape("[island]\nshape = \"floating\"\n"), Shape::Floating);
     }
 
     #[test]

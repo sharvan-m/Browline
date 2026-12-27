@@ -180,7 +180,7 @@ impl WallPanel {
             let st = TextStyle { size: 12.5, weight: if here { 700 } else { 400 }, color: if here { theme.text } else { theme.subtext }, ..TextStyle::default() };
             p.text(tr(name), RectF { x: row.x + 12.0, w: row.w - 24.0, ..row }, &st);
             if self.daily == Some(*section) {
-                p.block(RectF { x: row.x + row.w - 10.0, y: row.y + h / 2.0 - 2.0, w: 4.0, h: 4.0 }, theme.accent);
+                p.bar(RectF { x: row.x + row.w - 10.0, y: row.y + h / 2.0 - 2.0, w: 4.0, h: 4.0 }, theme.accent);
             }
             hits.push(HitRegion { rect: row, action: Action::Wall(WallAction::Section(*section)), drag: false });
         }
@@ -188,9 +188,9 @@ impl WallPanel {
         p.block(RectF { y: foot.y - 3.0, h: 1.0, ..foot }, light(0x28));
         let (sw, sh) = SWITCH;
         let track = RectF { x: foot.x + foot.w - sw - 4.0, y: foot.y + (foot.h - sh) / 2.0, w: sw, h: sh };
-        p.round_rect(track, 6.0, if on { Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x50) } else { light(0x20) });
+        p.round_rect(track, track.h / 2.0, if on { Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x50) } else { light(0x20) });
         let half = RectF { x: if on { track.x + sw / 2.0 } else { track.x }, w: sw / 2.0, ..track };
-        p.round_rect(half, 6.0, if on { theme.accent } else { theme.subtext });
+        p.round_rect(half, half.h / 2.0, if on { theme.accent } else { theme.subtext });
         let label = TextStyle { size: 12.5, weight: 600, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() };
         p.text(tr("Daily"), RectF { x: foot.x + 12.0, w: track.x - foot.x - 16.0, ..foot }, &label);
         hits.push(HitRegion { rect: foot, action: Action::Wall(WallAction::ToggleDaily), drag: false });

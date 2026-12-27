@@ -148,8 +148,9 @@ Extend	拡張
 Fetched from LRCLIB using only the song title and artist	曲名とアーティスト名だけで LRCLIB から取得
 Files	ファイル
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	「カレンダー購読 URL」（またはプロジェクトの「プロジェクト カレンダー フィード」）を探します。
-Floating	フローティング
-Floating shape only	フローティングのみ
+Dynamic Island	Dynamic Island
+Dynamic Island only	Dynamic Island のみ
+A round pill that floats below the top edge, instead of the notch	ノッチの代わりに、上端の下に浮かぶ丸いピル型
 Fog	霧
 Folder	フォルダー
 Folder with 1 item	フォルダー（1 個の項目）
@@ -174,7 +175,6 @@ Glass	ガラス
 Google Calendar, Outlook or Todoist, by their secret link	Google カレンダー、Outlook、Todoist を非公開リンクで追加
 Graphite	グラファイト
 Hang from the edge like the notch, or float above it	ノッチのように端に付けるか、端から浮かせるか
-Hanging	吊り下げ
 Heavy rain	大雨
 Hidden (password). Click to copy it again.	非表示（パスワード）。クリックすると再度コピーします。
 Hidden on screen and encrypted for your Windows account	画面には表示せず、Windows アカウント用に暗号化します
@@ -723,7 +723,6 @@ Claude usage on the closed island	閉じたアイランドに Claude の使用�
 The 5-hour and weekly limits, from Claude Code's status line	5 時間と週間の上限（Claude Code のステータスラインから）
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	このアカウント専用です。設定で選ばない限り、Windows と一緒には起動しません。
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	画面上部のアイランドにポインターを合わせると開きます。Windows と一緒に起動するなど、その他はすべて設定にあります。
-Floating leaves a gap above; hanging touches the top edge	フロートは上に隙間を残し、吊り下げは上端に接します
 Browline's glasses, or the Windows logo	Browline のメガネ、または Windows のロゴ
 Licence	ライセンス
 Picture	画像

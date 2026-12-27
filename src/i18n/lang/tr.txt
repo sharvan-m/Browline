@@ -154,8 +154,9 @@ Files	Dosyalar
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” öğesini (veya bir projedeki “Project calendar feed” öğesini) bulun.
 Fit	Sığdır
 Fitted to its apps, or along the whole edge like Windows' taskbar	Uygulamalarına göre boyutlanır ya da Windows görev çubuğu gibi tüm kenar boyunca uzanır
-Floating	Yüzen
-Floating shape only	Yalnızca yüzen biçimde
+Dynamic Island	Dynamic Island
+Dynamic Island only	Yalnızca Dynamic Island'da
+A round pill that floats below the top edge, instead of the notch	Çentik yerine üst kenarın altında yüzen yuvarlak bir hap
 Fog	Sis
 Folder	Klasör
 Folder with 1 item	1 öğe içeren klasör
@@ -182,7 +183,6 @@ Glass	Cam
 Google Calendar, Outlook or Todoist, by their secret link	Gizli bağlantılarıyla Google Takvim, Outlook veya Todoist
 Graphite	Grafit
 Hang from the edge like the notch, or float above it	Çentik gibi kenardan sarkar ya da kenarın üstünde yüzer
-Hanging	Sarkan
 Heavy rain	Şiddetli yağmur
 Hidden (password). Click to copy it again.	Gizli (parola). Yeniden kopyalamak için tıklayın.
 Hidden on screen and encrypted for your Windows account	Ekranda gizlenir ve Windows hesabınız için şifrelenir
@@ -723,7 +723,6 @@ Claude usage on the closed island	Kapalı adada Claude kullanımı
 The 5-hour and weekly limits, from Claude Code's status line	5 saatlik ve haftalık sınırlar, Claude Code durum satırından
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Yalnızca bu hesap için. Ayarlar'da seçmediğiniz sürece Windows ile başlamaz.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde tutun. Windows ile başlatma gibi diğer her şey Ayarlar'dadır.
-Floating leaves a gap above; hanging touches the top edge	Yüzen üstte boşluk bırakır; asılı üst kenara değer
 Browline's glasses, or the Windows logo	Browline gözlüğü veya Windows logosu
 Licence	Lisans
 Picture	Resim

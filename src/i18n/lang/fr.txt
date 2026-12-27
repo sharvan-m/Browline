@@ -148,8 +148,9 @@ Extend	Étendre
 Fetched from LRCLIB using only the song title and artist	Récupérées sur LRCLIB à partir du titre et de l'artiste uniquement
 Files	Fichiers
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Trouvez « Calendar Subscription URL » (ou « Project calendar feed » pour un projet).
-Floating	Flottant
-Floating shape only	Forme flottante uniquement
+Dynamic Island	Dynamic Island
+Dynamic Island only	Avec Dynamic Island uniquement
+A round pill that floats below the top edge, instead of the notch	Une pastille arrondie qui flotte sous le bord supérieur, à la place de l'encoche
 Fog	Brouillard
 Folder	Dossier
 Folder with 1 item	Dossier contenant 1 élément
@@ -174,7 +175,6 @@ Glass	Verre
 Google Calendar, Outlook or Todoist, by their secret link	Google Agenda, Outlook ou Todoist, via leur lien secret
 Graphite	Graphite
 Hang from the edge like the notch, or float above it	Accroché au bord comme l'encoche, ou flottant au-dessus
-Hanging	Suspendu
 Heavy rain	Fortes pluies
 Hidden (password). Click to copy it again.	Masqué (mot de passe). Cliquez pour le recopier.
 Hidden on screen and encrypted for your Windows account	Masqués à l'écran et chiffrés pour votre compte Windows
@@ -723,7 +723,6 @@ Claude usage on the closed island	Utilisation de Claude sur l'îlot fermé
 The 5-hour and weekly limits, from Claude Code's status line	Les limites de 5 heures et hebdomadaire, depuis la ligne d'état de Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Uniquement pour ce compte. Ne démarre pas avec Windows, sauf si vous le choisissez dans les Paramètres.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Placez le pointeur sur l'îlot en haut de l'écran pour l'ouvrir. Tout le reste est dans ses Paramètres, comme le démarrage avec Windows.
-Floating leaves a gap above; hanging touches the top edge	Flottant laisse un espace au-dessus ; suspendu touche le bord supérieur
 Browline's glasses, or the Windows logo	Les lunettes de Browline ou le logo Windows
 Licence	Licence
 Picture	Image

@@ -155,8 +155,9 @@ Find an app	חפש יישום
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	מצא את "Calendar Subscription URL" (או את "Project calendar feed" של פרויקט).
 Fit	מותאם
 Fitted to its apps, or along the whole edge like Windows' taskbar	לפי היישומים, או לאורך כל הקצה כמו ב-Windows
-Floating	צף
-Floating shape only	בצורה צפה בלבד
+Dynamic Island	אי דינמי
+Dynamic Island only	באי הדינמי בלבד
+A round pill that floats below the top edge, instead of the notch	גלולה עגולה שמרחפת מתחת לקצה העליון, במקום המגרעת
 Fog	ערפל
 Folder	תיקייה
 Folder with 1 item	תיקייה עם פריט אחד
@@ -185,7 +186,6 @@ Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, ‏Ou
 Graphite	גרפיט
 Group Policy	מדיניות קבוצתית
 Hang from the edge like the notch, or float above it	תלויה מהקצה כמו האי, או צפה מעליו
-Hanging	תלוי
 Heavy rain	גשם כבד
 Hidden	מוסתר
 Hidden (password). Click to copy it again.	מוסתר (סיסמה). לחץ כדי להעתיק שוב.
@@ -724,7 +724,6 @@ Claude usage on the closed island	שימוש ב-Claude על האי הסגור
 The 5-hour and weekly limits, from Claude Code's status line	המגבלות ל-5 שעות ולשבוע, משורת המצב של Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	לחשבון זה בלבד. לא מופעל עם Windows אלא אם בוחרים בכך בהגדרות.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	יש להניח את המצביע על האי בראש המסך כדי לפתוח אותו. כל השאר נמצא בהגדרות שלו, כמו הפעלה עם Windows.
-Floating leaves a gap above; hanging touches the top edge	צף משאיר רווח מלמעלה; תלוי נוגע בקצה העליון
 Browline's glasses, or the Windows logo	המשקפיים של Browline או הלוגו של Windows
 Licence	רישיון
 Picture	תמונה

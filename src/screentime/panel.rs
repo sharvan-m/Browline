@@ -149,10 +149,10 @@ impl TimePanel {
             let st = TextStyle { weight: if on { 700 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..soft };
             p.text(&Day::from_number(d).text("ddd"), RectF { w: name_w, ..cell }, &st);
             let track = RectF { x: r.x + name_w, y: cell.y + h / 2.0 - 4.0, w: r.w - name_w, h: 8.0 };
-            p.block(track, faint(theme.text, 0x14));
+            p.bar(track, faint(theme.text, 0x14));
             if ms > 0 {
                 let w = (ms as f32 / most * track.w).max(3.0);
-                p.block(RectF { w, ..track }, if on { theme.accent } else { faint(theme.text, 0x58) });
+                p.bar(RectF { w: w.max(track.h), ..track }, if on { theme.accent } else { faint(theme.text, 0x58) });
             }
             hits.push(HitRegion { rect: cell, action: Action::Time(TimeAction::Day(d)), drag: false });
         }
@@ -176,8 +176,8 @@ impl TimePanel {
             }
             // How long is the line under the name.
             let line = RectF { y: row.y + ROW_H - 5.0, h: 3.0, ..row };
-            p.block(line, faint(theme.text, 0x14));
-            p.block(RectF { w: (row.w * *front as f32 / most).max(3.0), ..line }, theme.accent);
+            p.bar(line, faint(theme.text, 0x14));
+            p.bar(RectF { w: (row.w * *front as f32 / most).max(3.0), ..line }, theme.accent);
             let row = RectF { x: row.x + 2.0, w: row.w - 6.0, h: ROW_H - 4.0, ..row };
             let icon = RectF { x: row.x, y: row.y + (row.h - ICON) / 2.0, w: ICON, h: ICON };
             match self.icons.get(name).and_then(Option::as_ref) {

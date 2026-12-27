@@ -148,8 +148,9 @@ Extend	Extender
 Fetched from LRCLIB using only the song title and artist	Obtenida de LRCLIB solo con el título y el artista
 Files	Archivos
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Busca “URL de suscripción al calendario” (o el “Feed del calendario del proyecto” de un proyecto).
-Floating	Flotante
-Floating shape only	Solo con forma flotante
+Dynamic Island	Dynamic Island
+Dynamic Island only	Solo con Dynamic Island
+A round pill that floats below the top edge, instead of the notch	Una píldora redonda que flota bajo el borde superior, en lugar del notch
 Fog	Niebla
 Folder	Carpeta
 Folder with 1 item	Carpeta con 1 elemento
@@ -174,7 +175,6 @@ Glass	Cristal
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook o Todoist, con su vínculo secreto
 Graphite	Grafito
 Hang from the edge like the notch, or float above it	Pegado al borde como la muesca, o flotando sobre él
-Hanging	Colgante
 Heavy rain	Lluvia intensa
 Hidden (password). Click to copy it again.	Oculto (contraseña). Haz clic para volver a copiarlo.
 Hidden on screen and encrypted for your Windows account	Ocultas en pantalla y cifradas para tu cuenta de Windows
@@ -723,7 +723,6 @@ Claude usage on the closed island	Uso de Claude en la isla cerrada
 The 5-hour and weekly limits, from Claude Code's status line	Los límites de 5 horas y semanal, desde la línea de estado de Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Solo para esta cuenta. No se inicia con Windows, salvo que lo elijas en Configuración.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Pon el puntero sobre la isla en la parte superior de la pantalla para abrirla. Todo lo demás está en su Configuración, como iniciarse con Windows.
-Floating leaves a gap above; hanging touches the top edge	Flotante deja un hueco arriba; colgante toca el borde superior
 Browline's glasses, or the Windows logo	Las gafas de Browline o el logotipo de Windows
 Licence	Licencia
 Picture	Imagen

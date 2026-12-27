@@ -261,7 +261,6 @@ mod tests {
 
     #[test]
     fn picture_popups() {
-        let accent = crate::config::Config::default().active_theme().accent;
         let kinds = [
             PopupKind::Volume { level: 0.62, muted: false },
             PopupKind::Error("The file could not be read".into()),
@@ -270,7 +269,7 @@ mod tests {
         for (i, k) in kinds.iter().enumerate() {
             let (w, h) = if k.size() == SizeClass::Level { (260, 52) } else { (360, 76) };
             crate::ui::painter::shot::clear(&format!("popup-{i}"), w, h, |p| {
-                let r = crate::app::under_brow(p, RectF { x: 0.0, y: 0.0, w: w as f32, h: h as f32 }, accent);
+                let r = RectF { x: 0.0, y: 0.0, w: w as f32, h: h as f32 };
                 draw(p, r, k);
             });
         }

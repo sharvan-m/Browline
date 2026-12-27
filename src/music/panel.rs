@@ -11,7 +11,7 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
-use super::{MediaSnapshot, MusicAction, empty};
+use super::{MediaSnapshot, MusicAction, Player, empty};
 use crate::config::look::Slide;
 use crate::config::{Rgba, Theme};
 use crate::controls::audio::{AppVolume, Audio};
@@ -24,10 +24,11 @@ use crate::ui::brand::Brands;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-const ART: f32 = 122.0;
-const ART_RADIUS: f32 = 10.0;
+/// The cover, beside its titles, over the seek line.
+const ART: f32 = 88.0;
+const ART_RADIUS: f32 = 14.0;
 /// The brow over the picture reaches out a little at both sides.
-const ART_BROW: f32 = 6.0;
+const ART_BROW: f32 = 4.0;
 /// Decoded art size (px); big enough for the panel at 200 % scaling.
 const ART_DECODE_PX: u32 = 320;
 const GLYPH_PLAY: char = '\u{E768}';
@@ -43,19 +44,29 @@ const PRESS_MS: u64 = 260;
 /// Time for the ripple in the seek line to come round.
 const WAVE_PERIOD_MS: u64 = 1400;
 
-const SEEK_GAP: f32 = 20.0;
-/// The buttons under the titles: how high, how wide, and between them.
-const BUTTON_H: f32 = 36.0;
-const BUTTON_W: f32 = 44.0;
+/// From the cover to the middle of the seek line, and on to the times.
+const SEEK_GAP: f32 = 24.0;
+const TIMES_GAP: f32 = 10.0;
+const TIMES_H: f32 = 16.0;
+/// The row along the bottom: how high, how wide its buttons, and between them.
+const BUTTON_H: f32 = 40.0;
+const BUTTON_W: f32 = 48.0;
 const PLAY_W: f32 = 64.0;
-const BUTTON_GAP: f32 = 6.0;
-/// Between the picture and the titles.
-const TEXT_GAP: f32 = 18.0;
-const CHIP_H: f32 = 18.0;
-const CHIP_PAD: f32 = 7.0;
+const BUTTON_GAP: f32 = 8.0;
+/// Between the cover and the titles.
+const TEXT_GAP: f32 = 14.0;
+/// Between the song's half and the other one, with a line in the middle.
+const HALVES_GAP: f32 = 32.0;
+/// From one lyric line to the next, and how far a line of two reaches.
+const LYRIC_STEP: f32 = 24.0;
+const LYRIC_WRAP: f32 = 18.0;
+/// How long the lyrics take to move on by a line.
+const LYRIC_MOVE_MS: u64 = 320;
+/// The rows of the list of players.
+const PLAYER_H: f32 = 40.0;
+const PLAYER_GAP: f32 = 6.0;
 /// How much the art darkens while paused.
 const PAUSED_SHADE: u8 = 0x5C;
-const LYRIC_H: f32 = 44.0;
 const NO_LYRICS: &str = k!("No lyrics for this track");
 /// Shortest one-shot wait before the closed island redraws for the next lyric line.
 const MIN_LYRIC_DELAY_MS: u32 = 150;
@@ -163,18 +174,40 @@ fn local_update(s: &mut MediaSnapshot, a: MusicAction, now: u64) {
             s.position_ms = 0;
             s.updated_at_ms = now;
         }
-        MusicAction::Switch => {}
+        MusicAction::Pick(_) | MusicAction::Players => {}
     }
 }
 
-/// Where the art, the titles and the buttons go with the art's top at `top`:
-/// the titles beside it from its top, the buttons beside it at its foot.
-fn row_boxes(area: RectF, top: f32) -> (RectF, RectF, RectF) {
-    let art = RectF { x: area.x + ART_BROW, y: top, w: ART, h: ART };
-    let x = art.x + ART + ART_BROW + TEXT_GAP;
-    let w = area.x + area.w - x;
-    let ctl = RectF { x, y: top + ART - BUTTON_H, w, h: BUTTON_H };
-    (art, RectF { x, y: top, w, h: ART - BUTTON_H - 8.0 }, ctl)
+/// Where things go in a tab's area.
+struct Places {
+    art: RectF,
+    text: RectF,
+    /// The seek line; `y` is its middle.
+    seek: RectF,
+    /// The lyrics or the players, if there are any.
+    side: Option<RectF>,
+    /// The row along the bottom.
+    row: RectF,
+}
+
+/// The song at the left with its seek line under it, the lyrics or the players
+/// at the right, and one row of buttons along the bottom.
+fn places(area: RectF, halves: bool, brow: bool) -> Places {
+    let row = RectF { y: area.y + area.h - BUTTON_H, h: BUTTON_H, ..area };
+    let top = RectF { h: area.h - BUTTON_H - 12.0, ..area };
+    let half = ((area.w - HALVES_GAP) / 2.0).floor();
+    let song = if halves { RectF { w: half, ..top } } else { top };
+    let block = ART + SEEK_GAP + TIMES_GAP + TIMES_H;
+    let y = (top.y + (top.h - block) / 2.0).max(top.y).round();
+    let art = RectF { x: song.x + if brow { ART_BROW } else { 0.0 }, y, w: ART, h: ART };
+    let x = art.x + ART + TEXT_GAP;
+    Places {
+        art,
+        text: RectF { x, y, w: song.x + song.w - x, h: ART },
+        seek: RectF { x: song.x, y: y + ART + SEEK_GAP, w: song.w, h: 0.0 },
+        side: halves.then_some(RectF { x: area.x + area.w - half, w: half, ..top }),
+        row,
+    }
 }
 
 /// Dark on a light colour, white on a dark one: what reads on `c`.
@@ -183,97 +216,204 @@ fn ink_on(c: Rgba) -> Rgba {
     if lum >= 140.0 { ON_ACCENT } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
 }
 
-/// A small rounded label; returns how wide it is.
-fn chip(p: &mut Painter, x: f32, y: f32, label: &str, fg: Rgba, bg: Rgba) -> f32 {
-    let st = TextStyle { size: 10.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
-    let w = p.text_width(label, &st).ceil() + 2.0 * CHIP_PAD;
-    let r = RectF { x, y, w, h: CHIP_H };
-    p.round_rect(r, CHIP_H / 2.0, bg);
-    p.text(label, r, &st);
-    w
-}
-
-/// The app it plays in and, while paused, a "Paused" label; under them the
-/// title and the artist (in the accent colour).
-fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba, playing: bool, hits: &mut Vec<HitRegion>) {
-    let theme = p.theme.clone();
-    let title = TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() };
+/// The title, on two lines if it needs them, and the artist in the accent.
+fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
+    let title = TextStyle { size: 18.0, weight: 700, color: p.theme.text, ..TextStyle::default() };
     let name = if s.title.is_empty() { tr("Unknown title") } else { s.title.as_str() };
-    p.text(name, RectF { y: r.y + 24.0, h: 30.0, ..r }, &title);
-    let artist = TextStyle { size: 14.0, color: accent, ..TextStyle::default() };
     let app = app_name(&s.app_id);
-    // Browsers often send no artist: where it plays goes in its place, once.
-    let (second, app_chip) = if s.artist.is_empty() { (app.as_str(), None) } else { (s.artist.as_str(), Some(app.as_str())) };
-    p.text(second, RectF { y: r.y + 54.0, h: 20.0, ..r }, &artist);
-    let Rgba(red, green, blue, _) = theme.text;
-    let faint = Rgba(red, green, blue, 0x16);
-    let mut x = r.x;
-    if let Some(app) = app_chip.filter(|a| !a.is_empty()) {
-        x += chip(p, x, r.y, app, theme.subtext, faint) + 6.0;
+    // Browsers often send no artist: where it plays goes in its place.
+    let second = if s.artist.is_empty() { app.as_str() } else { s.artist.as_str() };
+    let (first, rest) = two_lines(p, name, r.w, &title);
+    let h = if rest.is_some() { 48.0 } else { 24.0 } + 22.0;
+    let y = (r.y + (r.h - h) / 2.0).round();
+    p.text(first, RectF { y, h: 24.0, ..r }, &title);
+    if let Some(rest) = rest {
+        p.text(rest, RectF { y: y + 23.0, h: 24.0, ..r }, &title);
     }
-    if !playing {
-        let Rgba(ar, ag, ab, _) = accent;
-        x += chip(p, x, r.y, tr("Paused"), accent, Rgba(ar, ag, ab, 0x26)) + 6.0;
+    p.text(second, RectF { y: y + h - 18.0, h: 18.0, ..r }, &TextStyle { size: 13.0, color: accent, ..TextStyle::default() });
+}
+
+/// `s` cut between two words, if it is wider than `w` and can be: as much on
+/// the first line as fits.
+fn two_lines<'a>(p: &Painter, s: &'a str, w: f32, st: &TextStyle) -> (&'a str, Option<&'a str>) {
+    if p.text_width(s, st) <= w {
+        return (s, None);
     }
-    if s.players > 1 {
-        draw_players(p, x, r.y, s, accent, faint, hits);
+    let cut = s.match_indices(' ').map(|(i, _)| i).take_while(|i| p.text_width(&s[..*i], st) <= w).last();
+    match cut {
+        Some(i) if i > 0 => (&s[..i], Some(s[i..].trim_start())),
+        _ => (s, None),
     }
 }
 
-/// More dots than this would crowd the titles out.
-const PLAYER_DOTS: usize = 6;
-
-/// A dot for each open player, the one shown in the accent; a click shows
-/// the next.
-fn draw_players(p: &mut Painter, x: f32, y: f32, s: &MediaSnapshot, accent: Rgba, bg: Rgba, hits: &mut Vec<HitRegion>) {
-    let n = s.players.min(PLAYER_DOTS);
-    let at = s.player.min(n - 1);
-    let step = 10.0;
-    let pill = RectF { x, y, w: n as f32 * step + 2.0 * CHIP_PAD - 4.0, h: CHIP_H };
-    p.round_rect(pill, CHIP_H / 2.0, bg);
-    let off = p.theme.subtext;
-    for i in 0..n {
-        let (radius, color) = if i == at { (3.2, accent) } else { (2.4, off) };
-        p.circle(x + CHIP_PAD + 3.0 + i as f32 * step, y + CHIP_H / 2.0, radius, color);
-    }
-    // Easier to hit than it looks.
-    let rect = RectF { x: pill.x - 3.0, y: pill.y - 4.0, w: pill.w + 6.0, h: pill.h + 8.0 };
-    p.light_as(pill, CHIP_H / 2.0);
-    hits.push(HitRegion { rect, action: Action::Music(MusicAction::Switch), drag: false });
+/// The accent with less of it, for things at rest.
+fn soften(c: Rgba, a: u8) -> Rgba {
+    Rgba(c.0, c.1, c.2, a)
 }
 
-/// Where previous, play/pause and next go in `r`.
+/// How bright a lyric line is that is `n` lines away from the one being sung.
+fn lyric_alpha(n: usize) -> u8 {
+    match n {
+        0 => 0xFF,
+        1 => 0x8C,
+        2 => 0x5C,
+        _ => 0x34,
+    }
+}
+
+/// The lyrics around the line being sung (`at`; `None` before the first), that
+/// one bright in the middle. `since` is how long it has been sung: they move
+/// on by a line softly.
+fn draw_lyrics(p: &mut Painter, r: RectF, lines: &[LyricLine], at: Option<usize>, since: u64) {
+    let c = p.theme.text;
+    let now = TextStyle { size: 15.0, weight: 700, color: c, ..TextStyle::default() };
+    // A line that would be cut at the edge fades away before it gets there.
+    let other = |n: usize, y: f32| {
+        let room = (y - 10.0 - r.y).min(r.y + r.h - y - 10.0);
+        let seen = (1.0 + room / (LYRIC_STEP / 2.0)).clamp(0.0, 1.0);
+        TextStyle { size: 13.0, weight: 500, color: soften(c, (f32::from(lyric_alpha(n)) * seen * seen * seen) as u8), ..TextStyle::default() }
+    };
+    let word = |i: usize| match lines[i].text.trim() {
+        "" => "\u{266A}",
+        t => t,
+    };
+    let left = 1.0 - (since as f32 / LYRIC_MOVE_MS as f32).min(1.0);
+    let shift = if at.is_some() { left * left * left * LYRIC_STEP } else { 0.0 };
+    let mid = r.y + r.h / 2.0 + shift;
+    p.push_clip(r);
+    // The middle of the line above, and of the one below.
+    let (mut up, mut down) = (mid - LYRIC_STEP, mid + LYRIC_STEP);
+    if let Some(i) = at {
+        let (first, rest) = two_lines(p, word(i), r.w, &now);
+        let half = if rest.is_some() { LYRIC_WRAP / 2.0 } else { 0.0 };
+        p.text(first, RectF { y: mid - half - 11.0, h: 22.0, ..r }, &now);
+        if let Some(rest) = rest {
+            p.text(rest, RectF { y: mid + half - 11.0, h: 22.0, ..r }, &now);
+        }
+        up -= half;
+        down += half;
+    } else {
+        down = mid;
+    }
+    let from = at.map_or(0, |i| i + 1);
+    for (n, i) in (0..at.unwrap_or(0)).rev().enumerate() {
+        if up < r.y - LYRIC_STEP {
+            break;
+        }
+        p.text(word(i), RectF { y: up - 10.0, h: 20.0, ..r }, &other(n + 1, up));
+        up -= LYRIC_STEP;
+    }
+    for (n, i) in (from..lines.len()).enumerate() {
+        if down > r.y + r.h + LYRIC_STEP {
+            break;
+        }
+        p.text(word(i), RectF { y: down - 10.0, h: 20.0, ..r }, &other(n + 1, down));
+        down += LYRIC_STEP;
+    }
+    p.pop_clip();
+}
+
+/// Where each of `n` players goes in the list: under each other, in two
+/// columns when they are too many, and never too small to hit.
+fn player_places(r: RectF, n: usize) -> Vec<RectF> {
+    let fit = |columns: usize| {
+        let rows = n.div_ceil(columns).max(1) as f32;
+        ((r.h + PLAYER_GAP) / rows - PLAYER_GAP).min(PLAYER_H)
+    };
+    let columns = if fit(1) >= 34.0 { 1 } else { 2 };
+    let (h, w) = (fit(columns), (r.w - (columns - 1) as f32 * PLAYER_GAP) / columns as f32);
+    let rows = n.div_ceil(columns).max(1) as f32;
+    let top = r.y + (r.h - rows * (h + PLAYER_GAP) + PLAYER_GAP) / 2.0;
+    (0..n)
+        .map(|i| RectF { x: r.x + (i % columns) as f32 * (w + PLAYER_GAP), y: top + (i / columns) as f32 * (h + PLAYER_GAP), w, h })
+        .collect()
+}
+
+/// Three small bars, for a player that plays.
+fn sound_bars(p: &mut Painter, cx: f32, cy: f32, c: Rgba) {
+    for (i, h) in [7.0, 12.0, 9.0].into_iter().enumerate() {
+        p.round_rect(RectF { x: cx - 5.5 + i as f32 * 4.0, y: cy - h / 2.0, w: 3.0, h }, 1.5, c);
+    }
+}
+
+/// Every open player, the one shown lit; a click shows another.
+fn draw_players(p: &mut Painter, r: RectF, all: &[Player], shown: usize, accent: Rgba, hits: &mut Vec<HitRegion>) {
+    let theme = p.theme.clone();
+    for (i, (at, pl)) in player_places(r, all.len()).into_iter().zip(all).enumerate() {
+        let on = i == shown;
+        let radius = at.h / 2.0;
+        p.round_rect(at, radius, if on { soften(accent, 0x30) } else { soften(theme.text, 0x10) });
+        if on {
+            p.round_rect_stroke(at, radius, 1.0, soften(accent, 0xA0));
+        }
+        let mark = RectF { x: at.x + 10.0, w: 18.0, ..at };
+        let ink = if on { accent } else { theme.subtext };
+        if pl.playing {
+            sound_bars(p, mark.x + 9.0, at.y + at.h / 2.0, ink);
+        } else {
+            pause_glyph(p, mark.x + 9.0, at.y + at.h / 2.0, 11.0, ink);
+        }
+        let app = app_name(&pl.app_id);
+        let text = RectF { x: mark.x + 28.0, w: at.x + at.w - 14.0 - mark.x - 28.0, ..at };
+        let mid = at.y + at.h / 2.0;
+        let name = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+        let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
+        if pl.title.is_empty() {
+            p.text(&app, text, &name);
+        } else {
+            p.text(&pl.title, RectF { y: mid - 15.5, h: 16.0, ..text }, &name);
+            p.text(&app, RectF { y: mid + 0.5, h: 14.0, ..text }, &small);
+        }
+        hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Pick(i)), drag: false });
+    }
+}
+
+/// At the left of the row: where it plays, or with several players a button
+/// for the list of them.
+fn draw_source(p: &mut Painter, r: RectF, s: &MediaSnapshot, open: bool, accent: Rgba, hits: &mut Vec<HitRegion>) {
+    let theme = p.theme.clone();
+    let app = app_name(&s.app_id);
+    let st = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
+    if s.players.len() < 2 {
+        let words = if s.playing { app } else if app.is_empty() { tr("Paused").to_string() } else { format!("{app} \u{00B7} {}", tr("Paused")) };
+        return p.text(&words, r, &st);
+    }
+    const COUNT: f32 = 22.0;
+    let name = TextStyle { color: theme.text, ..st };
+    let w = (p.text_width(&app, &name).ceil() + COUNT + 34.0).min(r.w);
+    let pill = RectF { w, ..r };
+    p.round_rect(pill, r.h / 2.0, soften(if open { accent } else { theme.text }, if open { 0x30 } else { 0x16 }));
+    let badge = RectF { x: pill.x + 9.0, y: r.y + (r.h - COUNT) / 2.0, w: COUNT, h: COUNT };
+    p.round_rect(badge, COUNT / 2.0, accent);
+    p.text(&s.players.len().to_string(), badge, &TextStyle { size: 12.0, weight: 700, color: ink_on(accent), align: Align::Center, ..TextStyle::default() });
+    p.text(&app, RectF { x: badge.x + COUNT + 9.0, w: (pill.x + pill.w - 12.0 - badge.x - COUNT - 9.0).max(0.0), ..r }, &name);
+    p.light_as(pill, r.h / 2.0);
+    hits.push(HitRegion { rect: pill, action: Action::Music(MusicAction::Players), drag: false });
+}
+
+/// Where previous, play/pause and next go: in the middle of the row.
 fn button_places(r: RectF) -> [RectF; 3] {
-    let at = |x: f32, w: f32| RectF { x: r.x + x, w, ..r };
+    let x = r.x + ((r.w - 2.0 * BUTTON_W - PLAY_W - 2.0 * BUTTON_GAP) / 2.0).round();
+    let at = |by: f32, w: f32| RectF { x: x + by, w, ..r };
     [at(0.0, BUTTON_W), at(BUTTON_W + BUTTON_GAP, PLAY_W), at(BUTTON_W + PLAY_W + 2.0 * BUTTON_GAP, BUTTON_W)]
 }
 
-/// Previous, play/pause (a block of the accent) and next, at the left of `r`.
-fn draw_controls(
-    p: &mut Painter,
-    r: RectF,
-    playing: bool,
-    accent: Rgba,
-    glow: Option<(MusicAction, f32)>,
-    hits: &mut Vec<HitRegion>,
-) {
+/// Previous, play/pause (in the accent) and next.
+fn draw_controls(p: &mut Painter, r: RectF, playing: bool, accent: Rgba, glow: Option<(MusicAction, f32)>, hits: &mut Vec<HitRegion>) {
     let c = p.theme.text;
     let all = [MusicAction::Prev, MusicAction::PlayPause, MusicAction::Next];
     for (at, a) in button_places(r).into_iter().zip(all) {
         let (cx, cy) = (at.x + at.w / 2.0, at.y + at.h / 2.0);
-        if a == MusicAction::PlayPause {
-            p.round_rect(at, at.h / 2.0, accent);
-        } else {
-            p.round_rect(at, at.h / 2.0, Rgba(c.0, c.1, c.2, 0x18));
-        }
+        let ground = if a == MusicAction::PlayPause { accent } else { soften(c, 0x16) };
+        p.round_rect(at, at.h / 2.0, ground);
         if let Some((_, k)) = glow.filter(|(g, _)| *g == a) {
-            p.round_rect(at, at.h / 2.0, Rgba(c.0, c.1, c.2, (k * 90.0) as u8));
+            p.round_rect(at, at.h / 2.0, soften(c, (k * 90.0) as u8));
         }
         match a {
-            MusicAction::Prev => skip_glyph(p, cx, cy, 14.0, -1.0, c),
-            MusicAction::Next => skip_glyph(p, cx, cy, 14.0, 1.0, c),
-            _ if playing => pause_glyph(p, cx, cy, 16.0, ink_on(accent)),
-            _ => play_glyph(p, cx, cy, 15.0, ink_on(accent)),
+            MusicAction::Prev => skip_glyph(p, cx, cy, 15.0, -1.0, c),
+            MusicAction::Next => skip_glyph(p, cx, cy, 15.0, 1.0, c),
+            _ if playing => pause_glyph(p, cx, cy, 17.0, ink_on(accent)),
+            _ => play_glyph(p, cx, cy, 16.0, ink_on(accent)),
         }
         hits.push(HitRegion { rect: at, action: Action::Music(a), drag: false });
     }
@@ -394,6 +534,8 @@ pub struct MusicPanel {
     drag: Option<f32>,
     lyrics_on: bool,
     closed_lyrics_on: bool,
+    /// The list of players, opened or closed by hand.
+    list: Option<bool>,
     /// Recent tracks' lyrics (empty = looked up, none found).
     lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
     lyrics_pending: Option<TrackKey>,
@@ -426,6 +568,7 @@ impl MusicPanel {
             drag: None,
             lyrics_on: false,
             closed_lyrics_on: false,
+            list: None,
             lyrics: VecDeque::new(),
             lyrics_pending: None,
             pressed: None,
@@ -458,7 +601,7 @@ impl MusicPanel {
         }
     }
 
-    /// The volume row under the play buttons: a mute button and a bar.
+    /// At the right of the row: a mute button and the volume.
     fn draw_volume(&mut self, p: &mut Painter, r: RectF, accent: Rgba, hits: &mut Vec<HitRegion>) {
         let Some((level, muted)) = self.volume else {
             self.volume_bar = None;
@@ -466,17 +609,18 @@ impl MusicPanel {
             return;
         };
         let theme = p.theme.clone();
-        // Beside the buttons.
         let after = button_places(r)[2];
         let y = r.y + r.h / 2.0;
-        let icon = RectF { x: after.x + after.w + 14.0, y: y - 10.0, w: 20.0, h: 20.0 };
-        p.icon(crate::controls::panel::volume_glyph(level, muted), icon, 13.0, theme.subtext);
+        // The icon as easy to hit as the buttons.
+        let icon = RectF { x: after.x + after.w + BUTTON_GAP, w: 36.0, ..r };
+        p.icon(crate::controls::panel::volume_glyph(level, muted), icon, 15.0, theme.subtext);
+        p.light_as(RectF { y: y - 18.0, h: 36.0, ..icon }, 18.0);
         hits.push(HitRegion { rect: icon, action: Action::ToggleMute, drag: false });
-        let x = icon.x + icon.w + 8.0;
-        let bar = RectF { x, y: y - 6.0, w: r.x + r.w - 2.0 - x, h: 12.0 };
+        let x = icon.x + icon.w + 4.0;
+        let bar = RectF { x, y: y - 7.0, w: r.x + r.w - x, h: 14.0 };
         p.slider(bar, level, if muted { theme.subtext } else { accent });
         // A taller grab area than the bar; x and width must match the bar.
-        let grab = RectF { y: bar.y - 5.0, h: bar.h + 10.0, ..bar };
+        let grab = RectF { y: bar.y - 10.0, h: bar.h + 20.0, ..bar };
         self.volume_bar = Some(grab);
         hits.push(HitRegion { rect: grab, action: Action::VolumeBar, drag: true });
     }
@@ -520,15 +664,15 @@ impl MusicPanel {
         fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
     }
 
-    /// The current and next lyric lines, when lyrics are on and known.
-    fn lyric_pair(&self, s: &MediaSnapshot, pos_ms: u64) -> Option<(String, String)> {
-        if !self.lyrics_on {
-            return None;
-        }
-        let lines = self.lines_for(&(s.title.clone(), s.artist.clone()))?;
-        let i = current_line(lines, pos_ms)?;
-        let next = lines.get(i + 1).map(|l| l.text.clone()).unwrap_or_default();
-        Some((lines[i].text.clone(), next))
+    /// The song's lyrics, when they are on and known.
+    fn lyrics_of(&self, s: &MediaSnapshot) -> Option<&Vec<LyricLine>> {
+        self.lines_for(&(s.title.clone(), s.artist.clone())).filter(|l| self.lyrics_on && !l.is_empty())
+    }
+
+    /// Whether the list of players stands in the right half: as chosen, or
+    /// while there is nothing else to show there.
+    fn lists_players(&self, s: &MediaSnapshot) -> bool {
+        s.players.len() > 1 && self.list.unwrap_or_else(|| self.lyrics_of(s).is_none())
     }
 
     /// The cover's colour, light enough for its words to read on the island.
@@ -564,7 +708,10 @@ impl MusicPanel {
     /// from the session replaces it.
     fn apply_local(&mut self, a: MusicAction) {
         let now = now_ms();
-        if !matches!(a, MusicAction::Seek(_) | MusicAction::Switch) {
+        if matches!(a, MusicAction::Pick(_) | MusicAction::Players) {
+            return;
+        }
+        if !matches!(a, MusicAction::Seek(_)) {
             self.pressed = Some((a, now));
         }
         if let Some(s) = &mut self.snap {
@@ -586,7 +733,7 @@ impl MusicPanel {
             Some(bmp) => p.image(bmp, art, radius),
             _ => {
                 p.round_rect(art, radius, ink(0x14));
-                p.icon(GLYPH_MUSIC, art, 36.0, theme.subtext);
+                p.icon(GLYPH_MUSIC, art, 30.0, theme.subtext);
             }
         }
         if !playing {
@@ -596,10 +743,10 @@ impl MusicPanel {
             // Its label and hole, and a ring in the song's colour.
             let (cx, cy) = (art.x + ART / 2.0, art.y + ART / 2.0);
             p.round_rect_stroke(art, radius, 3.0, accent);
-            p.circle(cx, cy, 15.0, accent);
-            p.circle(cx, cy, 4.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+            p.circle(cx, cy, 11.0, accent);
+            p.circle(cx, cy, 3.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
         } else if look.brow {
-            p.round_rect(RectF { x: art.x - ART_BROW, y: art.y - 2.0, w: art.w + 2.0 * ART_BROW, h: 8.0 }, 4.0, accent);
+            p.round_rect(RectF { x: art.x - ART_BROW, y: art.y - 2.0, w: art.w + 2.0 * ART_BROW, h: 7.0 }, 3.5, accent);
         }
     }
 }
@@ -619,6 +766,7 @@ impl Panel for MusicPanel {
         self.drag = None;
         self.volume_bar = None;
         self.over_volume = false;
+        self.list = None;
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
@@ -633,18 +781,28 @@ impl Panel for MusicPanel {
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);
         let pos = steady_position(last, estimate_position(&s, now), s.playing);
-        let lyric = self.lyric_pair(&s, pos);
         let note = lyric_note(self.lyrics_on, self.lines_for(&key));
         self.shown_pos = Some((key, pos));
-        let block = ART + SEEK_GAP + 26.0 + if lyric.is_some() || note.is_some() { LYRIC_H } else { 0.0 };
-        let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
-        let (art, text, ctl) = row_boxes(area, top);
+        let list = self.lists_players(&s);
+        let sung = if list { None } else { self.lyrics_of(&s) };
+        let at = places(area, list || sung.is_some(), p.look().brow);
         let phase = s.playing.then(|| wave_phase(now));
-        self.draw_art(p, art, accent, s.playing);
-        draw_titles(p, text, &s, accent, s.playing, hits);
+        self.draw_art(p, at.art, accent, s.playing);
+        draw_titles(p, at.text, &s, accent);
         let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
-        draw_controls(p, ctl, s.playing, accent, glow, hits);
-        self.draw_volume(p, ctl, accent, hits);
+        if let Some(side) = at.side {
+            p.block(RectF { x: side.x - HALVES_GAP / 2.0, y: side.y + 6.0, w: 1.0, h: side.h - 12.0 }, soften(theme.text, 0x1C));
+            if let Some(lines) = sung {
+                let line = current_line(lines, pos);
+                draw_lyrics(p, side, lines, line, line.map_or(0, |i| pos.saturating_sub(u64::from(lines[i].at_ms))));
+            } else {
+                draw_players(p, side, &s.players, s.player, accent, hits);
+            }
+        }
+        let buttons = button_places(at.row);
+        draw_source(p, RectF { w: buttons[0].x - at.row.x - BUTTON_GAP, ..at.row }, &s, list, accent, hits);
+        draw_controls(p, at.row, s.playing, accent, glow, hits);
+        self.draw_volume(p, at.row, accent, hits);
 
         let duration = s.duration_ms;
         let frac = match (self.drag, duration) {
@@ -652,39 +810,32 @@ impl Panel for MusicPanel {
             (None, 0) => 0.0,
             (None, d) => pos as f32 / d as f32,
         };
-        let seek_y = art.y + ART + SEEK_GAP;
-        draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
+        draw_seek(p, at.seek, frac, phase, accent);
         if duration > 0 && !s.no_seek {
             hits.push(HitRegion {
-                rect: RectF { x: area.x, y: seek_y - 12.0, w: area.w, h: 24.0 },
+                rect: RectF { y: at.seek.y - 14.0, h: 28.0, ..at.seek },
                 action: Action::Music(MusicAction::Seek(0.0)),
                 drag: true,
             });
         }
-        let times = RectF { x: area.x, y: seek_y + 13.0, w: area.w, h: 18.0 };
+        let times = RectF { y: at.seek.y + TIMES_GAP + 2.0, h: TIMES_H, ..at.seek };
         let mono = TextStyle { size: 12.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
         if duration > 0 {
             let shown_ms = (frac.clamp(0.0, 1.0) as f64 * duration as f64) as u64;
             p.text(&fmt_time(shown_ms), times, &mono);
             let rem = format!("-{}", fmt_time(left_ms(duration, shown_ms)));
             p.text(&rem, times, &TextStyle { align: Align::Right, ..mono });
+            if let (Some(n), None) = (note, at.side) {
+                p.text(tr(n), times, &TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
+            }
         } else {
             let left = if pos > 0 { fmt_time(pos) } else { "--:--".into() };
             p.text(&left, times, &mono);
-            p.text("--:--", times, &TextStyle { align: Align::Right, ..mono });
-            let hint = TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr("Player doesn't report progress"), times, &hint);
-        }
-
-        if let Some((cur, next)) = lyric {
-            let y = times.y + 24.0;
-            let st = TextStyle { size: 14.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
-            p.text(&cur, RectF { x: area.x, y, w: area.w, h: 20.0 }, &st);
-            let nx = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st };
-            p.text(&next, RectF { x: area.x, y: y + 20.0, w: area.w, h: 18.0 }, &nx);
-        } else if let Some(n) = note {
-            let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr(n), RectF { x: area.x, y: times.y + 32.0, w: area.w, h: 18.0 }, &st);
+            if at.side.is_none() {
+                p.text("--:--", times, &TextStyle { align: Align::Right, ..mono });
+            }
+            let hint = TextStyle { size: 11.5, color: theme.subtext, align: if at.side.is_some() { Align::Right } else { Align::Center }, ..TextStyle::default() };
+            p.text(tr("Player doesn't report progress"), RectF { x: times.x + 40.0, w: times.w - if at.side.is_some() { 40.0 } else { 80.0 }, ..times }, &hint);
         }
     }
 
@@ -696,6 +847,10 @@ impl Panel for MusicPanel {
                     ctx.tx.send(AppEvent::CloseIsland);
                 }
                 false
+            }
+            Action::Music(MusicAction::Players) => {
+                self.list = self.snap.as_ref().map(|s| !self.lists_players(s));
+                true
             }
             Action::Music(m) => {
                 self.drag = None;
@@ -969,11 +1124,15 @@ mod tests {
         assert!(player_row(&[app(false)], "Spotifast.exe", false).is_some());
     }
 
+    fn player(app: &str, title: &str, playing: bool) -> Player {
+        Player { app_id: app.into(), title: title.into(), playing }
+    }
+
     fn playing() -> MusicPanel {
         let (tx, _rx) = EventSender::new(Default::default());
         let mut m = MusicPanel::new(tx);
         m.snap = Some(MediaSnapshot {
-            app_id: String::new(),
+            app_id: "Spotify.exe".into(),
             title: "Evening over the hills".into(),
             artist: "The Paper Lanterns".into(),
             album: "Slow Roads".into(),
@@ -985,13 +1144,21 @@ mod tests {
             art: None,
             no_seek: false,
             player: 0,
-            players: 1,
+            players: vec![player("Spotify.exe", "Evening over the hills", true)],
         });
         m.art_accent = Some(Rgba(0xFF, 0xA8, 0x8C, 0xFF));
         m.volume = Some((0.62, false));
         m.lyrics_on = true;
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
-        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")]));
+        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![
+            line(66_000, "The road runs home along the river"),
+            line(73_000, "The day has put its tools away"),
+            line(80_000, "And the lights come on below"),
+            line(88_000, "One by one by one"),
+            line(95_000, "Paper lanterns in the wind"),
+            line(102_000, "Leave a window open"),
+            line(110_000, "I'll be there by evening"),
+        ]));
         m
     }
 
@@ -1014,30 +1181,52 @@ mod tests {
     }
 
     #[test]
-    fn several_players_can_be_switched_between() {
-        let switches = |players: usize| {
+    fn every_open_player_can_be_chosen_with_a_large_button() {
+        let clicks = |players: usize, lyrics: bool, press: bool| {
             let mut m = playing();
+            m.lyrics_on = lyrics;
             if let Some(s) = m.snap.as_mut() {
-                (s.player, s.players) = (players - 1, players);
+                (s.player, s.players) = (players - 1, (0..players).map(|i| player("Chrome", &format!("Song {i}"), i == 0)).collect());
+                if press {
+                    let open = m.lists_players(m.snap.as_ref().unwrap());
+                    m.list = Some(!open);
+                }
             }
-            let mut n = 0;
+            let mut found = Vec::new();
             shot::tab(PanelId::Music, |p, area, hits| {
                 m.draw(p, area, hits);
-                n = hits.iter().filter(|h| h.action == Action::Music(MusicAction::Switch)).count();
+                assert!(hits.iter().all(|h| h.rect.x >= area.x - 0.01 && h.rect.x + h.rect.w <= area.x + area.w + 0.01));
+                found = hits.iter().filter(|h| matches!(h.action, Action::Music(MusicAction::Pick(_) | MusicAction::Players))).cloned().collect();
             });
-            n
+            assert!(found.iter().all(|h| h.rect.h >= 34.0 && h.rect.w >= 40.0), "{players}: easy to hit");
+            found.iter().filter(|h| h.action != Action::Music(MusicAction::Players)).count()
         };
-        assert_eq!([switches(1), switches(2), switches(9)], [0, 1, 1]);
+        // Without lyrics the list is there at once; with them, after a click.
+        assert_eq!([clicks(1, false, false), clicks(2, false, false), clicks(3, false, false), clicks(6, false, false)], [0, 2, 3, 6]);
+        assert_eq!([clicks(2, true, false), clicks(2, true, true), clicks(2, false, true)], [0, 2, 0]);
     }
 
     #[test]
     #[ignore = "a picture to look at"]
     fn picture_music_players() {
         let mut m = playing();
+        m.list = Some(true);
         if let Some(s) = m.snap.as_mut() {
-            (s.app_id, s.player, s.players, s.playing) = ("Spotify.exe".into(), 1, 3, false);
+            (s.app_id, s.player, s.playing) = ("Spotify.exe".into(), 1, false);
+            s.players = vec![player("Chrome", "Ten things to cook this week", true), player("Spotify.exe", "Evening over the hills", false), player("vlc.exe", "", false)];
         }
-        shot::tab(PanelId::Music, |p, area, hits| {
+        shot::tab_as("tab-music-players", PanelId::Music, |p, area, hits| {
+            m.art = Some(shot::landscape(p, 320, 320, 0));
+            m.draw(p, area, hits);
+        });
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_music_no_lyrics() {
+        let mut m = playing();
+        m.lyrics_on = false;
+        shot::tab_as("tab-music-no-lyrics", PanelId::Music, |p, area, hits| {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
         });
@@ -1054,13 +1243,21 @@ mod tests {
     }
 
     #[test]
-    fn the_titles_and_buttons_stay_beside_the_art_at_any_width() {
-        for w in [470.0, 518.0, 640.0, 760.0] {
-            let area = RectF { x: 16.0, y: 46.0, w, h: 260.0 };
-            let (art, text, ctl) = row_boxes(area, 60.0);
-            assert!(text.x >= art.x + art.w + 16.0 && text.x + text.w <= area.x + area.w, "{w}");
-            assert!(text.y + text.h < ctl.y && ctl.y + ctl.h == art.y + art.h, "{w}");
-            let next = button_places(ctl)[2];
+    fn the_halves_and_the_row_keep_apart_at_any_width() {
+        for w in [470.0, 482.0, 640.0, 760.0] {
+            let area = RectF { x: 14.0, y: 14.0, w, h: 218.0 };
+            for halves in [false, true] {
+                let at = places(area, halves, true);
+                let end = at.side.map_or(area.x + area.w, |s| s.x - HALVES_GAP);
+                assert!(at.text.x > at.art.x + at.art.w && at.text.x + at.text.w <= end + 0.01, "{w}");
+                assert!(at.text.w >= 90.0, "{w}: room for the title");
+                assert!((at.seek.x + at.seek.w - end).abs() < 1.0, "{w}: the seek line fills its half");
+                assert!(at.seek.y + TIMES_GAP + 2.0 + TIMES_H <= at.row.y, "{w}: the times end above the row");
+                assert_eq!(at.row.y + at.row.h, area.y + area.h, "{w}");
+            }
+            let [prev, play, next] = button_places(places(area, true, true).row);
+            assert!(((prev.x + next.x + next.w) / 2.0 - area.x - area.w / 2.0).abs() < 1.0, "{w}: in the middle");
+            assert!([prev, play, next].iter().all(|b| b.w >= 40.0 && b.h >= 40.0), "easy to hit");
             // The volume has room after them.
             assert!(area.x + area.w - next.x - next.w >= 110.0, "{w}");
         }
@@ -1072,7 +1269,7 @@ mod tests {
         shot::take("music-light", 500, 260, |p| {
             let mut hits = Vec::new();
             p.keep_shapes();
-            let ctl = row_boxes(area, 0.0).2;
+            let ctl = places(area, false, true).row;
             draw_controls(p, ctl, true, p.theme.accent, None, &mut hits);
             let shapes = p.take_shapes();
             let play = button_places(ctl)[1];

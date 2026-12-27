@@ -148,8 +148,9 @@ Extend	Erweitern
 Fetched from LRCLIB using only the song title and artist	Von LRCLIB, nur anhand von Titel und Interpret
 Files	Dateien
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Suchen Sie „Calendar Subscription URL“ (oder bei einem Projekt „Project calendar feed“).
-Floating	Schwebend
-Floating shape only	Nur schwebende Form
+Dynamic Island	Dynamic Island
+Dynamic Island only	Nur mit Dynamic Island
+A round pill that floats below the top edge, instead of the notch	Eine runde Pille, die unter dem oberen Rand schwebt, statt der Notch
 Fog	Nebel
 Folder	Ordner
 Folder with 1 item	Ordner mit 1 Element
@@ -174,7 +175,6 @@ Glass	Glas
 Google Calendar, Outlook or Todoist, by their secret link	Google Kalender, Outlook oder Todoist über ihren geheimen Link
 Graphite	Graphit
 Hang from the edge like the notch, or float above it	Am Rand hängend wie die Notch oder darüber schwebend
-Hanging	Hängend
 Heavy rain	Starkregen
 Hidden (password). Click to copy it again.	Ausgeblendet (Kennwort). Zum erneuten Kopieren klicken.
 Hidden on screen and encrypted for your Windows account	Ausgeblendet und für Ihr Windows-Konto verschlüsselt
@@ -723,7 +723,6 @@ Claude usage on the closed island	Claude-Nutzung auf der geschlossenen Insel
 The 5-hour and weekly limits, from Claude Code's status line	Das 5-Stunden- und das Wochenlimit, aus der Statuszeile von Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Nur für dieses Konto. Startet nicht mit Windows, außer du wählst es in den Einstellungen.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Zeige mit der Maus auf die Insel oben am Bildschirm, um sie zu öffnen. Alles Weitere ist in den Einstellungen, auch der Start mit Windows.
-Floating leaves a gap above; hanging touches the top edge	Schwebend lässt oben eine Lücke, hängend berührt den oberen Rand
 Browline's glasses, or the Windows logo	Browlines Brille oder das Windows-Logo
 Licence	Lizenz
 Picture	Bild

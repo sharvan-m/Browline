@@ -7,20 +7,22 @@
 use windows::Foundation::Numerics::Vector2;
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::UI::Color;
-use windows::UI::Composition::{CompositionBrush, CompositionLineGeometry, CompositionPath, CompositionSpriteShape, Compositor, ContainerVisual, ShapeVisual, SpriteVisual};
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
+use windows::UI::Composition::{CompositionBrush, CompositionPath, CompositionPathGeometry, CompositionSpriteShape, Compositor, ContainerVisual, ShapeVisual, SpriteVisual, Visual};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN};
 use windows::Win32::Graphics::Direct2D::{ID2D1Factory, ID2D1Factory1, ID2D1Geometry};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
 use windows::core::{HSTRING, Interface, Ref, Result, implement};
 
+use crate::layout::RectF;
 use crate::config::Rgba;
 
-/// Hands a closed polygon to the compositor as a D2D geometry
+/// Hands a polygon, or an open line, to the compositor as a D2D geometry
 /// (CompositionPath needs this); rebuilt on whichever factory it asks for.
 #[implement(IGeometrySource2D, IGeometrySource2DInterop)]
 struct GeometrySource {
     geo: ID2D1Geometry,
     pts: Vec<Vector2>,
+    open: bool,
 }
 
 impl IGeometrySource2D_Impl for GeometrySource_Impl {}
@@ -32,27 +34,72 @@ impl IGeometrySource2DInterop_Impl for GeometrySource_Impl {
 
     fn TryGetGeometryUsingFactory(&self, factory: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
         let f = factory.ok()?;
-        polygon(f, &self.pts)
+        polygon(f, &self.pts, self.open)
     }
 }
 
-fn polygon(factory: &ID2D1Factory, pts: &[Vector2]) -> Result<ID2D1Geometry> {
+fn polygon(factory: &ID2D1Factory, pts: &[Vector2], open: bool) -> Result<ID2D1Geometry> {
     unsafe {
         let geo = factory.CreatePathGeometry()?;
         let sink = geo.Open()?;
-        sink.BeginFigure(pts[0], D2D1_FIGURE_BEGIN_FILLED);
+        sink.BeginFigure(pts[0], if open { D2D1_FIGURE_BEGIN_HOLLOW } else { D2D1_FIGURE_BEGIN_FILLED });
         sink.AddLines(&pts[1..]);
-        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink.EndFigure(if open { D2D1_FIGURE_END_OPEN } else { D2D1_FIGURE_END_CLOSED });
         sink.Close()?;
         geo.cast()
     }
 }
 
-/// Points of a shoulder `s` px square: a straight cut, from the outer end of
-/// the screen edge down to where the island's side begins.
+/// Straight pieces the curve is made of: too short to be seen.
+const STEPS: usize = 32;
+/// How far the curve keeps to the screen's edge, and to the island's side,
+/// before it turns (of its size). A quarter of a circle has 0.55; with more it
+/// leaves both so softly that no corner is felt.
+const HOLD: f32 = 0.66;
+
+/// The curve from the screen's edge (0, 0) down to the island's side (`s`, `s`),
+/// moved `by` px into the island all along.
+fn curve(s: f32, by: f32) -> Vec<Vector2> {
+    let (a, b) = (s * HOLD, s * (1.0 - HOLD));
+    (0..=STEPS)
+        .map(|i| {
+            let t = i as f32 / STEPS as f32;
+            let u = 1.0 - t;
+            // A Bezier through (0, 0), (a, 0), (s, b), (s, s), and where it goes.
+            let x = 3.0 * u * u * t * a + 3.0 * u * t * t * s + t * t * t * s;
+            let y = 3.0 * u * t * t * b + t * t * t * s;
+            let dx = 3.0 * u * u * a + 6.0 * u * t * (s - a);
+            let dy = 6.0 * u * t * b + 3.0 * t * t * (s - b);
+            let len = dx.hypot(dy).max(1e-6);
+            Vector2 { x: x + dy / len * by, y: y - dx / len * by }
+        })
+        .collect()
+}
+
+/// Points of a shoulder `s` px square: a curve from the outer end of the
+/// screen edge down to where the island's side begins.
 pub fn shoulder_points(s: f32, left: bool) -> Vec<Vector2> {
-    let mirror = |x: f32| if left { x } else { s - x };
-    vec![Vector2 { x: mirror(0.0), y: 0.0 }, Vector2 { x: mirror(s), y: 0.0 }, Vector2 { x: mirror(s), y: s }]
+    let mut pts = vec![Vector2 { x: s, y: 0.0 }];
+    pts.extend(curve(s, 0.0));
+    if !left {
+        pts.iter_mut().for_each(|p| p.x = s - p.x);
+    }
+    pts
+}
+
+/// The outline of a notch hanging at the top of `r`, for pictures of one: its
+/// shoulders reach `s` out at both sides, its lower corners are `radius` round.
+pub fn outline(r: RectF, s: f32, radius: f32) -> Vec<Vector2> {
+    let radius = radius.min(r.w / 2.0).min(r.h - s).max(0.0);
+    let (right, bottom) = (r.x + r.w, r.y + r.h);
+    let mut half: Vec<Vector2> = curve(s, 0.0).into_iter().map(|p| Vector2 { x: r.x - s + p.x, y: r.y + p.y }).collect();
+    half.extend((0..=16).map(|i| {
+        let a = i as f32 / 16.0 * std::f32::consts::FRAC_PI_2;
+        Vector2 { x: r.x + radius - radius * a.cos(), y: bottom - radius + radius * a.sin() }
+    }));
+    let other: Vec<Vector2> = half.iter().rev().map(|p| Vector2 { x: r.x + right - p.x, y: p.y }).collect();
+    half.extend(other);
+    half
 }
 
 /// The screen edge a notch hangs from.
@@ -106,9 +153,9 @@ pub fn body_clip(hang: Option<Edge>, size: Vector2, radius: f32, shoulder: f32) 
     }
 }
 
-fn path(factory: &ID2D1Factory1, pts: &[Vector2]) -> Result<CompositionPath> {
-    let geo = polygon(&factory.cast()?, pts)?;
-    let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec() }.into();
+fn path(factory: &ID2D1Factory1, pts: &[Vector2], open: bool) -> Result<CompositionPath> {
+    let geo = polygon(&factory.cast()?, pts, open)?;
+    let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec(), open }.into();
     CompositionPath::Create(&source)
 }
 
@@ -116,9 +163,10 @@ struct Piece {
     root: ContainerVisual,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
-    /// The line along its cut (see `IslandVisual::set_edge`).
+    /// The line along its curve (see `IslandVisual::set_edge`), over the
+    /// island: at its foot it reaches into the body.
     edge: ShapeVisual,
-    line: CompositionLineGeometry,
+    line: CompositionPathGeometry,
     stroke: CompositionSpriteShape,
 }
 
@@ -129,7 +177,11 @@ pub struct Shoulders {
     pieces: [Piece; 2],
     size_px: f32,
     edge: Edge,
+    line_px: f32,
 }
+
+/// Room beside a shoulder for its line, which ends inside the body.
+const REACH: f32 = 16.0;
 
 impl Shoulders {
     pub fn new(c: &Compositor, factory: &ID2D1Factory1, parent: &ContainerVisual, island: &ContainerVisual) -> Result<Self> {
@@ -143,16 +195,15 @@ impl Shoulders {
                 root.Children()?.InsertAtTop(v)?;
             }
             let edge = c.CreateShapeVisual()?;
-            edge.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
             edge.SetIsVisible(false)?;
-            let line = c.CreateLineGeometry()?;
+            let line = c.CreatePathGeometry()?;
             let stroke = c.CreateSpriteShapeWithGeometry(&line)?;
             edge.Shapes()?.Append(&stroke)?;
-            root.Children()?.InsertAtTop(&edge)?;
+            parent.Children()?.InsertAtTop(&edge)?;
             parent.Children()?.InsertAtBottom(&root)?;
             Ok(Piece { root, backdrop, tint, edge, line, stroke })
         };
-        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
+        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top, line_px: 0.0 })
     }
 
     pub fn set_brushes(&self, backdrop: &CompositionBrush, tint: Option<&CompositionBrush>) -> Result<()> {
@@ -163,13 +214,40 @@ impl Shoulders {
         Ok(())
     }
 
-    pub fn set_edge(&self, line: Option<(Rgba, f32)>) -> Result<()> {
+    pub fn set_edge(&mut self, line: Option<(Rgba, f32)>) -> Result<()> {
         for p in &self.pieces {
             if let Some((c, px)) = line {
                 p.stroke.SetStrokeBrush(&self.c.CreateColorBrushWithColor(Color { A: c.3, R: c.0, G: c.1, B: c.2 })?)?;
-                p.stroke.SetStrokeThickness(px * 2.0)?;
+                p.stroke.SetStrokeThickness(px)?;
             }
-            p.edge.SetIsVisible(line.is_some())?;
+        }
+        let px = line.map_or(0.0, |l| l.1);
+        if px != self.line_px {
+            self.line_px = px;
+            self.draw_line()?;
+        }
+        self.show_line()
+    }
+
+    /// The line is on a notch at the top, where the island has one.
+    fn show_line(&self) -> Result<()> {
+        let on = self.line_px > 0.0 && self.size_px > 0.0 && self.edge == Edge::Top;
+        self.pieces.iter().try_for_each(|p| p.edge.SetIsVisible(on))
+    }
+
+    /// Its middle runs half its width inside the curve, so its outer side is
+    /// the curve, and at its foot it is one with the line down the body's side.
+    fn draw_line(&self) -> Result<()> {
+        let s = self.size_px;
+        if s <= 0.0 || self.line_px <= 0.0 {
+            return Ok(());
+        }
+        for (i, p) in self.pieces.iter().enumerate() {
+            let mut pts = curve(s, self.line_px / 2.0);
+            if i == 1 {
+                pts.iter_mut().for_each(|p| p.x = s + REACH - p.x);
+            }
+            p.line.SetPath(&path(&self.factory, &pts, true)?)?;
         }
         Ok(())
     }
@@ -183,29 +261,34 @@ impl Shoulders {
                 p.root.SetIsVisible(false)?;
             }
             self.size_px = 0.0;
-            return Ok(());
+            return self.show_line();
         }
         if (s - self.size_px).abs() > 0.01 || edge != self.edge {
-            const EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - s), island.Offset.Y + ay * (island.Size.Y - s), 0)";
+            const EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - w), island.Offset.Y + ay * (island.Size.Y - s), 0)";
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
                 let pts = shoulder_piece(edge, s, first);
-                p.line.SetStart(pts[0])?;
-                p.line.SetEnd(pts[2])?;
-                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &pts)?)?;
+                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &pts, false)?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
                 let (ax, ay) = shoulder_corner(edge, first);
-                let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
-                a.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
-                a.SetScalarParameter(&HSTRING::from("s"), s)?;
-                a.SetScalarParameter(&HSTRING::from("ax"), ax)?;
-                a.SetScalarParameter(&HSTRING::from("ay"), ay)?;
-                p.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
+                p.edge.SetSize(Vector2 { x: s + REACH, y: s })?;
+                // The line's own is wider, towards the middle.
+                for (what, wide) in [(p.root.cast::<Visual>()?, s), (p.edge.cast()?, s + REACH)] {
+                    let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
+                    a.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+                    a.SetScalarParameter(&HSTRING::from("s"), s)?;
+                    a.SetScalarParameter(&HSTRING::from("w"), wide)?;
+                    a.SetScalarParameter(&HSTRING::from("ax"), ax)?;
+                    a.SetScalarParameter(&HSTRING::from("ay"), ay)?;
+                    what.StartAnimation(&HSTRING::from("Offset"), &a)?;
+                }
             }
             self.size_px = s;
             self.edge = edge;
+            self.draw_line()?;
         }
+        self.show_line()?;
         for p in &self.pieces {
             p.root.SetIsVisible(true)?;
         }
@@ -220,9 +303,31 @@ mod tests {
     #[test]
     fn left_shoulder_hugs_the_top_and_its_inner_side() {
         let p = shoulder_points(10.0, true);
-        assert_eq!((p[0].x, p[0].y), (0.0, 0.0));
-        assert_eq!((p[2].x, p[2].y), (10.0, 10.0));
-        assert_eq!(p.len(), 3, "straight");
+        let last = p[p.len() - 1];
+        assert_eq!([(p[0].x, p[0].y), (p[1].x, p[1].y), (last.x, last.y)], [(10.0, 0.0), (0.0, 0.0), (10.0, 10.0)]);
+    }
+
+    #[test]
+    fn the_shoulder_is_a_curve_without_a_corner() {
+        let c = curve(12.0, 0.0);
+        let turn = |i: usize| {
+            let way = |a: Vector2, b: Vector2| (b.y - a.y).atan2(b.x - a.x).to_degrees();
+            way(c[i], c[i + 1]) - way(c[i - 1], c[i])
+        };
+        // It leaves the screen's edge along it and meets the side along that.
+        assert!((c[1].y - c[0].y) / (c[1].x - c[0].x) < 0.06);
+        assert!((c[STEPS].x - c[STEPS - 1].x) / (c[STEPS].y - c[STEPS - 1].y) < 0.06);
+        // Always the same way round, and never by much at once.
+        assert!((1..STEPS).all(|i| (0.0..9.0).contains(&turn(i))), "{:?}", (1..STEPS).map(turn).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_line_along_the_curve_ends_where_the_one_down_the_side_begins() {
+        for px in [1.5, 1.875, 3.0] {
+            let c = curve(12.0, px / 2.0);
+            let end = c[STEPS];
+            assert!((end.x - 12.0 - px / 2.0).abs() < 1e-3 && (end.y - 12.0).abs() < 1e-3, "{px}: {end:?}");
+        }
     }
 
     #[test]
@@ -243,9 +348,10 @@ mod tests {
         ];
         for (edge, first, along, inner) in cases {
             let p = shoulder_piece(edge, 10.0, first);
-            assert_eq!([(p[0].x, p[0].y), (p[1].x, p[1].y)], along, "{edge:?} {first}");
-            assert_eq!((p[2].x, p[2].y), inner, "{edge:?} {first}");
-            assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
+            let last = p[p.len() - 1];
+            assert_eq!([(p[1].x, p[1].y), (p[0].x, p[0].y)], along, "{edge:?} {first}");
+            assert_eq!((last.x, last.y), inner, "{edge:?} {first}");
+            assert!(p.iter().all(|v| (-0.01..=10.01).contains(&v.x) && (-0.01..=10.01).contains(&v.y)));
         }
     }
 

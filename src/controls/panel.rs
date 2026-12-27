@@ -285,33 +285,39 @@ pub struct TileSpec {
 pub const TILES_PER_PAGE: usize = 6;
 /// Slider updates go out at most this often while dragging (~30 Hz).
 const SEND_EVERY_MS: u64 = 33;
-const GAP: f32 = 6.0;
+const GAP: f32 = 10.0;
+/// Between the tiles of one page.
+const TILE_GAP: f32 = 8.0;
 /// The round button or icon at the top of the volume and brightness cards.
-const CARD_ICON: f32 = 26.0;
-const CARD_GLYPH: f32 = 12.0;
-const CARD_PAD: f32 = 8.0;
+const CARD_ICON: f32 = 28.0;
+const CARD_GLYPH: f32 = 14.0;
+const CARD_PAD: f32 = 10.0;
 /// Between the rows inside those cards.
 const ROW_GAP: f32 = 5.0;
-const BAR_H: f32 = 16.0;
-const CHIP_H: f32 = 24.0;
-/// The volume card's contents: icon and heading, slider, then the output.
-const VOLUME_CARD_H: f32 = CARD_PAD + CARD_ICON + ROW_GAP + BAR_H + ROW_GAP + CHIP_H + CARD_PAD;
-/// The brightness card's: icon and heading over its slider.
-const BRIGHTNESS_BODY_H: f32 = CARD_ICON + ROW_GAP + BAR_H;
+const BAR_H: f32 = 18.0;
+/// A card: icon and heading over a large slider.
+const CARD_H: f32 = CARD_PAD + CARD_ICON + ROW_GAP + BAR_H + CARD_PAD;
 /// A quick tile is never taller than this, so a big island keeps low ones.
-const TILE_MAX_H: f32 = 44.0;
-const FOOT_H: f32 = 22.0;
+const TILE_MAX_H: f32 = 56.0;
+/// Tiles side by side.
+const TILE_COLUMNS: usize = 3;
+/// The round picture on a tile.
+const TILE_ICON: f32 = 30.0;
+/// The sound's device, the battery and Windows' settings under the tiles.
+const FOOT_H: f32 = 30.0;
 /// The button under an empty page's text.
 const HELP_W: f32 = 120.0;
 const HELP_H: f32 = 28.0;
-const DOTS_W: f32 = 14.0;
+const DOTS_W: f32 = 16.0;
 const ROW_H: f32 = 28.0;
 const OUTPUT_ROW_H: f32 = 25.0;
 const OUTPUT_GAP: f32 = 2.0;
 /// An app's row in the apps list: its name over its slider.
 const APP_ROW_H: f32 = 38.0;
-/// The button beside the output chip that opens the apps list.
-const APPS_BTN: f32 = 28.0;
+/// The button beside the output's that opens the apps list.
+const APPS_BTN: f32 = 38.0;
+/// The output's button at its widest.
+const OUTPUT_W: f32 = 176.0;
 const DETAIL_ROW_H: f32 = 42.0;
 const HEAD_H: f32 = 30.0;
 const WHEEL_STEP: f32 = 42.0;
@@ -574,25 +580,8 @@ impl ControlsPanel {
             hits.push(HitRegion { rect: btn, action: Action::Ctl(CtlAction::SpeakerMute), drag: false });
         }
         heading(p, r, btn, tr("Volume"), has.then(|| percent(level)).as_deref());
-        let bar = RectF { x: r.x + 14.0, y: btn.y + btn.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let bar = RectF { x: r.x + CARD_PAD + 2.0, y: btn.y + btn.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - 4.0, h: BAR_H };
         draw_slider(p, bar, level, has && !muted, Slider::Volume, has, hits);
-        let chip = RectF { x: r.x + CARD_PAD, y: bar.y + bar.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - APPS_BTN - 6.0, h: CHIP_H };
-        if chip.y + chip.h > r.y + r.h {
-            return;
-        }
-        let apps = RectF { x: chip.x + chip.w + 6.0, w: APPS_BTN, ..chip };
-        p.round_rect(apps, 12.0, fade(theme.text, 0x10));
-        p.icon(GLYPH_APPS, apps, 11.0, theme.subtext);
-        hits.push(HitRegion { rect: apps, action: Action::Ctl(CtlAction::ShowApps), drag: false });
-        let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
-        p.round_rect(chip, 12.0, fade(theme.text, 0x10));
-        p.icon(GLYPH_SPEAKERS, RectF { w: 26.0, ..chip }, 11.0, theme.subtext);
-        let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-        p.text(name, RectF { x: chip.x + 26.0, w: chip.w - 50.0, ..chip }, &t);
-        if st.outputs.len() > 1 {
-            p.icon(GLYPH_CHEVRON, RectF { x: chip.x + chip.w - 24.0, w: 20.0, ..chip }, 9.0, theme.subtext);
-            hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
-        }
     }
 
     fn draw_brightness(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
@@ -618,7 +607,7 @@ impl ControlsPanel {
             }
             None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
         }
-        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let row = RectF { x: r.x + CARD_PAD + 2.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - 4.0, h: BAR_H };
         let bar = brightness_bar(row, st.screens > 1 && st.screen.is_some());
         if has {
             draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
@@ -704,22 +693,44 @@ impl ControlsPanel {
         clip_hits(hits, first_hit, body);
     }
 
+    /// Under the tiles: where the sound goes and the levels of the apps at the
+    /// left, the battery and Windows' settings at the right.
     fn draw_footer(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let mut x = r.x + 4.0;
+        let ground = fade(theme.text, 0x14);
+        let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
+        let t = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let more = st.outputs.len() > 1;
+        let side = 36.0 + if more { 26.0 } else { 14.0 };
+        let out = RectF { w: (p.text_width(name, &t).ceil() + side).min(OUTPUT_W), ..r };
+        p.round_rect(out, r.h / 2.0, ground);
+        p.icon(GLYPH_SPEAKERS, RectF { x: out.x + 10.0, w: 20.0, ..out }, 13.0, theme.subtext);
+        p.text(name, RectF { x: out.x + 36.0, w: out.w - side, ..out }, &t);
+        if more {
+            p.icon(GLYPH_CHEVRON, RectF { x: out.x + out.w - 24.0, w: 16.0, ..out }, 9.0, theme.subtext);
+            hits.push(HitRegion { rect: out, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
+        }
+        let apps = RectF { x: out.x + out.w + TILE_GAP, w: APPS_BTN, ..r };
+        p.round_rect(apps, r.h / 2.0, ground);
+        p.icon(GLYPH_APPS, apps, 13.0, theme.text);
+        hits.push(HitRegion { rect: apps, action: Action::Ctl(CtlAction::ShowApps), drag: false });
+
+        let gear = RectF { x: r.x + r.w - APPS_BTN, w: APPS_BTN, ..r };
+        p.round_rect(gear, r.h / 2.0, ground);
+        p.icon(GLYPH_GEAR, gear, 14.0, theme.text);
+        hits.push(HitRegion { rect: gear, action: Action::Ctl(CtlAction::Settings), drag: false });
+        let mut end = gear.x - TILE_GAP;
         if let Some((pct, charging)) = st.battery {
-            p.icon(battery_glyph(pct, charging), RectF { x, w: 22.0, ..r }, 13.0, battery_color(charging, &theme));
-            let t = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
-            p.text(&format!("{pct}%"), RectF { x: x + 26.0, w: 44.0, ..r }, &t);
-            x += 74.0;
+            let words = format!("{pct}%");
+            let w = p.text_width(&words, &t).ceil() + 2.0;
+            end -= w + 34.0;
+            p.icon(battery_glyph(pct, charging), RectF { x: end + 2.0, w: 24.0, ..r }, 16.0, battery_color(charging, &theme));
+            p.text(&words, RectF { x: end + 30.0, w, ..r }, &t);
         }
         if let Some(e) = &st.error {
-            let t = TextStyle { size: 11.0, color: DANGER, ..TextStyle::default() };
-            p.text(tr(e), RectF { x, w: r.x + r.w - x - 30.0, ..r }, &t);
+            let x = apps.x + apps.w + 12.0;
+            p.text(tr(e), RectF { x, w: (end - 8.0 - x).max(0.0), ..r }, &TextStyle { size: 11.5, color: DANGER, ..TextStyle::default() });
         }
-        let gear = RectF { x: r.x + r.w - 26.0, w: 26.0, ..r };
-        p.icon(GLYPH_GEAR, gear, 13.0, theme.subtext);
-        hits.push(HitRegion { rect: gear, action: Action::Ctl(CtlAction::Settings), drag: false });
     }
 
     fn open_detail(&mut self, kind: DetailKind) -> bool {
@@ -891,29 +902,29 @@ impl ControlsPanel {
         hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > grid.y && h.rect.y < grid.y + grid.h));
         if n_pages > 1 {
             let theme = p.theme.clone();
-            let cx = r.x + r.w - DOTS_W / 2.0 + 2.0;
-            let top = r.y + r.h / 2.0 - (n_pages as f32 * 14.0) / 2.0;
+            let cx = r.x + r.w - 2.0;
+            const EACH: f32 = 26.0;
+            let top = r.y + (r.h - n_pages as f32 * EACH) / 2.0;
             for i in 0..n_pages {
-                let cy = top + i as f32 * 14.0 + 7.0;
+                let hit = RectF { x: r.x + r.w - DOTS_W, y: top + i as f32 * EACH, w: DOTS_W, h: EACH };
                 let c = if i == page { theme.accent } else { fade(theme.subtext, 0x50) };
-                p.block(RectF { x: cx - 1.5, y: cy - 5.5, w: 3.0, h: 11.0 }, c);
-                let hit = RectF { x: cx - 7.0, y: cy - 7.0, w: 14.0, h: 14.0 };
+                p.bar(RectF { x: cx - 2.0, y: hit.y + 4.0, w: 4.0, h: EACH - 8.0 }, c);
                 hits.push(HitRegion { rect: hit, action: Action::Ctl(CtlAction::Page(i)), drag: false });
             }
         }
     }
 }
 
-/// An on/off switch: a square block at one end of a frame.
+/// An on/off switch: a block at one end of a frame.
 fn draw_switch(p: &mut Painter, r: RectF, on: bool) {
     let theme = p.theme.clone();
     let w = r.w / 2.0;
     if on {
-        p.round_rect(r, 6.0, fade(theme.accent, 0x50));
-        p.round_rect(RectF { x: r.x + w, w, ..r }, 6.0, theme.accent);
+        p.round_rect(r, r.h / 2.0, fade(theme.accent, 0x50));
+        p.round_rect(RectF { x: r.x + w, w, ..r }, r.h / 2.0, theme.accent);
     } else {
-        p.round_rect(r, 6.0, fade(theme.text, 0x1C));
-        p.round_rect(RectF { w, ..r }, 6.0, theme.subtext);
+        p.round_rect(r, r.h / 2.0, fade(theme.text, 0x1C));
+        p.round_rect(RectF { w, ..r }, r.h / 2.0, theme.subtext);
     }
 }
 
@@ -1013,11 +1024,30 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
     }
 }
 
-/// Where a page's six tiles go in `r`: two across, three down, from the top.
+/// Where a page's six tiles go in `r`: three across, two down, from the top.
 fn tile_cells(r: RectF) -> Vec<RectF> {
-    let w = (r.w - DOTS_W - GAP) / 2.0;
-    let h = ((r.h - 2.0 * GAP) / 3.0).min(TILE_MAX_H);
-    (0..TILES_PER_PAGE).map(|i| RectF { x: r.x + (i % 2) as f32 * (w + GAP), y: r.y + (i / 2) as f32 * (h + GAP), w, h }).collect()
+    let (across, down) = (TILE_COLUMNS as f32, TILES_PER_PAGE.div_ceil(TILE_COLUMNS) as f32);
+    let w = (r.w - DOTS_W - (across - 1.0) * TILE_GAP) / across;
+    let h = ((r.h - (down - 1.0) * TILE_GAP) / down).min(TILE_MAX_H);
+    (0..TILES_PER_PAGE)
+        .map(|i| RectF { x: r.x + (i % TILE_COLUMNS) as f32 * (w + TILE_GAP), y: r.y + (i / TILE_COLUMNS) as f32 * (h + TILE_GAP), w, h })
+        .collect()
+}
+
+/// A tile's name on one line, or on two if it is cut at a space; long words
+/// get smaller letters.
+fn tile_name<'a>(p: &Painter, s: &'a str, w: f32, st: TextStyle) -> (&'a str, Option<&'a str>, TextStyle) {
+    let wide = |s: &str, st: &TextStyle| p.text_width(s, st);
+    if wide(s, &st) <= w {
+        return (s, None, st);
+    }
+    let cut = s.match_indices(' ').map(|(i, _)| (&s[..i], s[i + 1..].trim_start())).min_by(|a, b| wide(a.0, &st).max(wide(a.1, &st)).total_cmp(&wide(b.0, &st).max(wide(b.1, &st))));
+    let longest = cut.map_or(wide(s, &st), |(a, b)| wide(a, &st).max(wide(b, &st)));
+    let st = TextStyle { size: (st.size * (w / longest).min(1.0)).max(10.5), ..st };
+    match cut {
+        Some((a, b)) => (a, Some(b), st),
+        None => (s, None, st),
+    }
 }
 
 /// Volume and brightness side by side.
@@ -1047,27 +1077,50 @@ fn draw_slider(p: &mut Painter, bar: RectF, value: f32, live: bool, which: Slide
     }
 }
 
-/// A tile: its picture on a block at the left, lit when it is on, then its
-/// name; one that opens a page has an arrow at its end.
+/// A tile: its picture in a circle, lit together with the tile when it is on,
+/// its name, and under that whether it is on; one that opens a page has an
+/// arrow at its end.
 fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     let live = t.state != TileState::Missing;
     let on = t.state == TileState::On;
     p.card(cell);
-    let face = RectF { w: cell.h.min(42.0), ..cell };
+    if on {
+        p.round_rect(cell, 14.0, fade(theme.accent, 0x26));
+    }
+    let face = RectF { x: cell.x + 8.0, y: cell.y + (cell.h - TILE_ICON) / 2.0, w: TILE_ICON, h: TILE_ICON };
     let (bg, fg) = match t.state {
-        TileState::On => (theme.accent, ON_ICON),
-        TileState::Off => (fade(theme.text, 0x14), theme.text),
-        TileState::Missing => (fade(theme.text, 0x06), fade(theme.subtext, 0x60)),
+        TileState::On => (theme.accent, p.ink_on(theme.accent)),
+        TileState::Off => (fade(theme.text, 0x16), theme.text),
+        TileState::Missing => (fade(theme.text, 0x08), fade(theme.subtext, 0x60)),
     };
-    p.round_rect(face, 10.0, bg);
+    p.round_rect(face, TILE_ICON / 2.0, bg);
     p.icon(t.glyph, face, 15.0, fg);
     let arrow = matches!(t.kind, TileKind::Split | TileKind::Open(true));
-    let more = RectF { x: cell.x + cell.w - 32.0, w: 32.0, ..cell };
-    let end = if arrow { more.x } else { cell.x + cell.w - 8.0 };
-    let label = TextStyle { size: 12.5, weight: if on { 700 } else { 400 }, color: if live { theme.text } else { fade(theme.subtext, 0x90) }, ..TextStyle::default() };
-    let x = face.x + face.w + 10.0;
-    p.text(&t.label, RectF { x, w: end - x, ..cell }, &label);
+    let more = RectF { x: cell.x + cell.w - 26.0, w: 26.0, ..cell };
+    let end = if arrow { more.x + 2.0 } else { cell.x + cell.w - 8.0 };
+    let x = face.x + face.w + 8.0;
+    let faint = fade(theme.subtext, 0x90);
+    let label = TextStyle { size: 12.5, weight: 600, color: if live { theme.text } else { faint }, ..TextStyle::default() };
+    let room = RectF { x, w: end - x, ..cell };
+    let (first, rest, label) = tile_name(p, &t.label, room.w, label);
+    let mid = cell.y + cell.h / 2.0;
+    let status = match t.state {
+        TileState::On => Some(tr("On")),
+        TileState::Off if !matches!(t.kind, TileKind::Open(_)) => Some(tr("Off")),
+        _ => None,
+    };
+    match (rest, status) {
+        (None, None) => p.text(first, room, &label),
+        (second, status) => {
+            p.text(first, RectF { y: mid - 16.0, h: 16.0, ..room }, &label);
+            let low = RectF { y: mid, h: 16.0, ..room };
+            match second {
+                Some(s) => p.text(s, low, &label),
+                None => p.text(status.unwrap_or_default(), low, &TextStyle { size: 11.0, color: if on { theme.accent } else { theme.subtext }, ..TextStyle::default() }),
+            }
+        }
+    }
     if arrow {
         p.icon(GLYPH_CHEVRON, more, 10.0, if live { theme.subtext } else { fade(theme.subtext, 0x60) });
     }
@@ -1138,7 +1191,7 @@ impl Panel for ControlsPanel {
         } else if self.outputs_open {
             self.draw_outputs(p, body, &st, hits);
         } else {
-            let top = RectF { h: VOLUME_CARD_H, ..body };
+            let top = RectF { h: CARD_H, ..body };
             let (volume, brightness) = top_cards(top);
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
@@ -1315,12 +1368,12 @@ fn app_row_rects(body: RectF, y: f32) -> (RectF, RectF) {
 mod tests {
     #[test]
     fn quick_tiles_stay_low_however_tall_the_island_is() {
-        for h in [139.0, 260.0] {
-            let r = super::RectF { x: 300.0, y: 40.0, w: 518.0, h };
+        for h in [98.0, 260.0] {
+            let r = super::RectF { x: 300.0, y: 40.0, w: 482.0, h };
             let cells = super::tile_cells(r);
             assert_eq!(cells.len(), super::TILES_PER_PAGE);
             for c in &cells {
-                assert!((28.0..=super::TILE_MAX_H).contains(&c.h), "{} tall", c.h);
+                assert!((44.0..=super::TILE_MAX_H).contains(&c.h) && c.w >= 140.0, "{} by {}", c.w, c.h);
                 assert!(c.x >= r.x && c.x + c.w <= r.x + r.w - super::DOTS_W + 0.01);
                 assert!(c.y >= r.y && c.y + c.h <= r.y + r.h + 0.01);
             }
@@ -1546,11 +1599,23 @@ mod tests {
     }
 
     #[test]
-    fn the_brightness_slider_has_room_below_it_in_its_card() {
-        let (v, b) = top_cards(RectF { x: 0.0, y: 0.0, w: 518.0, h: VOLUME_CARD_H });
-        assert_eq!((v.h, v.w), (b.h, b.w), "the same size, side by side");
-        // The slider's mark stands out of its bar: it keeps clear of the edge.
-        assert!(b.h - BRIGHTNESS_BODY_H >= 2.0 * CARD_PAD, "{}", b.h);
+    fn the_cards_are_alike_and_side_by_side() {
+        let (v, b) = top_cards(RectF { x: 0.0, y: 0.0, w: 482.0, h: CARD_H });
+        assert_eq!((v.h, v.w), (b.h, b.w));
+        assert_eq!(b.x - v.x - v.w, GAP);
+    }
+
+    #[test]
+    fn long_tile_names_go_on_two_lines_or_get_smaller() {
+        crate::ui::painter::shot::take("controls-tile-name", 200, 40, |p| {
+            let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
+            assert_eq!(tile_name(p, "Cast", 80.0, st).1, None);
+            let (a, b, _) = tile_name(p, "Appareils \u{E0} proximit\u{E9}", 80.0, st);
+            assert!(!a.is_empty() && b.is_some_and(|b| !b.is_empty()));
+            let (word, none, small) = tile_name(p, "Barrierefreiheit", 80.0, st);
+            assert_eq!((word, none), ("Barrierefreiheit", None));
+            assert!(small.size < 12.5 && small.size >= 10.5);
+        });
     }
 
     #[test]

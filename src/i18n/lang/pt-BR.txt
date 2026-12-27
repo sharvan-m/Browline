@@ -148,8 +148,9 @@ Extend	Estender
 Fetched from LRCLIB using only the song title and artist	Obtida do LRCLIB usando só o título e o artista da música
 Files	Arquivos
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Encontre “URL de assinatura do calendário” (ou o “Feed do calendário do projeto” de um projeto).
-Floating	Flutuante
-Floating shape only	Só na forma flutuante
+Dynamic Island	Dynamic Island
+Dynamic Island only	Só com a Dynamic Island
+A round pill that floats below the top edge, instead of the notch	Uma pílula arredondada que flutua abaixo da borda superior, no lugar do notch
 Fog	Neblina
 Folder	Pasta
 Folder with 1 item	Pasta com 1 item
@@ -174,7 +175,6 @@ Glass	Vidro
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook ou Todoist, pelo link secreto
 Graphite	Grafite
 Hang from the edge like the notch, or float above it	Preso à borda como o notch, ou flutuando acima dela
-Hanging	Suspensa
 Heavy rain	Chuva forte
 Hidden (password). Click to copy it again.	Oculto (senha). Clique para copiar de novo.
 Hidden on screen and encrypted for your Windows account	Ocultas na tela e criptografadas para sua conta do Windows
@@ -723,7 +723,6 @@ Claude usage on the closed island	Uso do Claude na ilha fechada
 The 5-hour and weekly limits, from Claude Code's status line	Os limites de 5 horas e semanal, da linha de status do Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Só para esta conta. Não inicia com o Windows, a menos que você escolha isso nas Configurações.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Deixe o ponteiro sobre a ilha no topo da tela para abri-la. Todo o resto está nas Configurações, como iniciar com o Windows.
-Floating leaves a gap above; hanging touches the top edge	Flutuante deixa um espaço acima; suspensa toca a borda superior
 Browline's glasses, or the Windows logo	Os óculos do Browline ou o logotipo do Windows
 Licence	Licença
 Picture	Imagem

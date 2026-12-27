@@ -845,16 +845,16 @@ impl View {
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y, w: cw, h: isl.collapsed_h };
         let radius = isl.radius_collapsed.min(closed.h / 2.0);
         if hangs {
-            let (l, rt, t, s) = (closed.x, closed.x + closed.w, closed.y, crate::layout::SHOULDER_DIP);
-            let b = t + closed.h;
-            let notch = [(l - s, t), (rt + s, t), (rt, t + s), (rt, b - radius), (rt - radius, b), (l + radius, b), (l, b - radius), (l, t + s)].map(|(x, y)| Vector2 { x, y });
+            let notch = crate::render::shoulder::outline(closed, crate::layout::SHOULDER_DIP, radius);
             p.fill_polygon(&notch, fill);
             if let Some(c) = config::accent::edge(theme) {
-                p.stroke(&notch, 1.0, Rgba(c.0, c.1, c.2, 0x90));
+                p.stroke(&notch, 1.0, Rgba(c.0, c.1, c.2, 0xC0));
             }
         } else {
-            p.round_rect(closed, radius, fill);
-            p.block(RectF { h: 3.0, ..closed }, theme.accent);
+            p.round_rect(closed, closed.h / 2.0, fill);
+            if let Some(c) = config::accent::edge(theme) {
+                p.round_rect_stroke(closed, closed.h / 2.0, 1.0, Rgba(c.0, c.1, c.2, 0xC0));
+            }
         }
         match isl.idle {
             Idle::Logo => p.glasses(closed.x + closed.w / 2.0 - 18.0, closed.y + closed.h / 2.0 - 7.0, 36.0, theme.accent, theme.text),
@@ -867,7 +867,7 @@ impl View {
         let (w, h) = crate::layout::island_size_dip(isl, crate::layout::SizeClass::Expanded);
         let k = (r.h - 24.0) / h;
         let open = RectF { w: w * k, h: h * k, x: r.x + r.w * 0.72 - w * k / 2.0, y: if hangs { r.y } else { r.y + 12.0 } };
-        p.in_theme(theme, |p| draw_mini(p, open, isl.radius_expanded * k, None));
+        p.in_theme(theme, |p| draw_mini(p, open, isl.radius_expanded * k, None, hangs));
     }
 
     /// How wide a row's control is, so its words stop short of it.
@@ -1002,7 +1002,7 @@ impl View {
             } else if look != Look::Idle {
                 p.round_rect_stroke(ring, t.look.parts().radius.1 * 0.4 + 3.5, 1.5, lit(0x40, look));
             }
-            p.in_theme(t, |p| draw_mini(p, card, t.look.parts().radius.1 * 0.4, Some(&theme_name(name))));
+            p.in_theme(t, |p| draw_mini(p, card, t.look.parts().radius.1 * 0.4, Some(&theme_name(name)), false));
             if look == Look::Pressed {
                 p.round_rect(card, R_CARD - 1.0, Rgba(0, 0, 0, 0x30));
             }
@@ -1271,14 +1271,22 @@ fn button_rows(labels: &[&str], w: f32) -> Vec<usize> {
 
 /// A small picture of the open island at `r`, in the painter's theme: where
 /// its tabs are, its corners and lettering, how it marks and slides.
-fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>) {
+fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>, hangs: bool) {
     let t = p.theme.clone();
     let look = p.look();
     let light = |a: u8| Rgba(t.text.0, t.text.1, t.text.2, a);
-    p.round_rect(r, radius, Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xE8)));
-    p.round_rect_stroke(r, radius, 1.0, config::accent::edge(&t).map_or(light(0x30), |c| Rgba(c.0, c.1, c.2, 0x90)));
+    let fill = Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xE8));
+    let line = config::accent::edge(&t).map_or(light(0x30), |c| Rgba(c.0, c.1, c.2, 0x90));
+    if hangs {
+        let shape = crate::render::shoulder::outline(r, crate::layout::SHOULDER_DIP * 0.6, radius);
+        p.fill_polygon(&shape, fill);
+        p.stroke(&shape, 1.0, line);
+    } else {
+        p.round_rect(r, radius, fill);
+        p.round_rect_stroke(r, radius, 1.0, line);
+    }
     if look.brow {
-        p.block(RectF { h: 3.0, ..r }, t.accent);
+        p.block(RectF { x: r.x + 6.0, w: r.w - 12.0, h: 2.0, ..r }, t.accent);
     }
     const TABS: usize = 5;
     let side = look.nav.is_side();

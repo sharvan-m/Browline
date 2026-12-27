@@ -25,6 +25,8 @@ const ROW_GAP: f32 = 6.0;
 /// The line between what is open and what is done.
 const DONE_H: f32 = 26.0;
 const BOX_W: f32 = 36.0;
+/// The ring in it that is filled when the task is done.
+const TICK: f32 = 20.0;
 const REMOVE_W: f32 = 26.0;
 const WHEEL_STEP: f32 = 30.0;
 const DANGER: Rgba = Rgba(0xFF, 0x6B, 0x62, 0xFF);
@@ -167,9 +169,14 @@ impl TodoPanel {
         p.card(row);
         let tick = RectF { w: BOX_W, ..row };
         let late = overdue(t, now);
-        p.round_rect(tick, 8.0, if t.done { theme.accent } else { faint(theme.text, 0x12) });
+        let ring = RectF { x: tick.x + (BOX_W - TICK) / 2.0 + 2.0, y: row.y + (row.h - TICK) / 2.0, w: TICK, h: TICK };
         if t.done {
-            p.icon(GLYPH_TICK, tick, 14.0, p.ink_on(p.theme.accent));
+            p.round_rect(ring, TICK / 2.0, theme.accent);
+        } else {
+            p.round_rect_stroke(ring.inset(0.75), TICK / 2.0, 1.5, theme.subtext);
+        }
+        if t.done {
+            p.icon(GLYPH_TICK, ring, 11.0, p.ink_on(p.theme.accent));
         }
         let remove = RectF { x: row.x + row.w - REMOVE_W, w: REMOVE_W, ..row };
         p.icon(GLYPH_REMOVE, remove, 9.0, theme.subtext);

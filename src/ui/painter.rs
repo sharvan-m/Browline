@@ -192,6 +192,11 @@ fn old_glyph(glyph: char) -> char {
     }
 }
 
+/// Even the sharpest theme has no bare corners.
+const SHARP_R: f32 = 5.0;
+/// A slider given this much height is one of the large ones.
+const WIDE_BAR: f32 = 18.0;
+
 impl Painter<'_> {
     /// Draws `f` as `theme` has it, on the same ground.
     pub fn in_theme(&mut self, theme: &Theme, f: impl FnOnce(&mut Painter)) {
@@ -210,7 +215,7 @@ impl Painter<'_> {
     /// How round a corner asked to be `radius` gets.
     fn corner(&self, r: RectF, radius: f32) -> f32 {
         match self.look().corners {
-            Corners::Sharp => 0.0,
+            Corners::Sharp => radius.min(SHARP_R).min(r.w.min(r.h) / 2.0).max(0.0),
             Corners::Cut => cut(r, radius),
             Corners::Round => radius.min(r.w.min(r.h) / 2.0).max(0.0),
         }
@@ -614,7 +619,7 @@ impl Painter<'_> {
         match self.look().slide {
             Slide::Ruler => self.ruler(r, value, c),
             Slide::Bar => {
-                let h = r.h.clamp(6.0, 10.0);
+                let h = if r.h >= WIDE_BAR { 14.0 } else { r.h.clamp(6.0, 10.0) };
                 let t = RectF { y: mid - h / 2.0, h, ..r };
                 self.round_rect(t, h / 2.0, off);
                 self.round_rect(RectF { w: (r.w * value).max(h), ..t }, h / 2.0, c);
@@ -638,7 +643,7 @@ impl Painter<'_> {
             }
             Slide::Blocks => {
                 let n = (r.w / 9.0).floor().max(1.0) as usize;
-                let (step, h) = (r.w / n as f32, r.h.clamp(6.0, 12.0));
+                let (step, h) = (r.w / n as f32, if r.h >= WIDE_BAR { 16.0 } else { r.h.clamp(6.0, 12.0) });
                 for i in 0..n {
                     let lit = (i as f32 + 0.5) / n as f32 <= value;
                     self.block(RectF { x: r.x + i as f32 * step, y: mid - h / 2.0, w: step - 2.0, h }, if lit { c } else { off });
@@ -651,7 +656,7 @@ impl Painter<'_> {
     /// one stands.
     fn ruler(&mut self, r: RectF, value: f32, c: Rgba) {
         let mid = r.y + r.h / 2.0;
-        let tall = r.h.clamp(6.0, 12.0);
+        let tall = if r.h >= WIDE_BAR { 16.0 } else { r.h.clamp(6.0, 12.0) };
         let n = (r.w / TICK).floor().max(1.0) as usize;
         let step = (r.w - TICK_W) / n as f32;
         let x = r.x + (r.w - TICK_W) * value.clamp(0.0, 1.0);
@@ -674,6 +679,12 @@ impl Painter<'_> {
         unsafe { self.ctx.FillRectangle(&d2d_rect(r), &self.brush) }
     }
 
+    /// A line or a bar as thick as `r`, with round ends where the theme's
+    /// corners are round.
+    pub fn bar(&mut self, r: RectF, c: Rgba) {
+        if self.look().corners == Corners::Round { self.fill_round(r, r.w.min(r.h) / 2.0, c) } else { self.block(r, c) }
+    }
+
     /// The ground of things that belong together: filled where corners are
     /// round, a fine line round it elsewhere.
     pub fn card(&mut self, r: RectF) {
@@ -684,7 +695,7 @@ impl Painter<'_> {
                 self.round_rect(r, CARD_R, Rgba(t.0, t.1, t.2, 0x0B));
                 self.round_rect_stroke(r, CARD_R, 1.0, Rgba(t.0, t.1, t.2, 0x24));
             }
-            Corners::Sharp => self.round_rect_stroke(r, 0.0, 1.0, Rgba(t.0, t.1, t.2, 0x38)),
+            Corners::Sharp => self.round_rect_stroke(r, SHARP_R, 1.0, Rgba(t.0, t.1, t.2, 0x38)),
         }
     }
 
@@ -1000,6 +1011,8 @@ pub mod shot {
         let cfg = config();
         let order = crate::panels::panel_order(&cfg.panels);
         let (w, h) = crate::layout::island_size_dip(&cfg.island, crate::layout::SizeClass::Expanded);
+        // What is drawn goes between the shoulders.
+        let w = w - 2.0 * crate::layout::shoulder_dip(&cfg.island, crate::layout::SizeClass::Expanded);
         let w = std::env::var("NP_WIDTH").ok().and_then(|w| w.parse().ok()).unwrap_or(w);
         clear(name, w as u32, h as u32, |p| {
             let mut hits = Vec::new();

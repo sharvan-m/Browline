@@ -260,6 +260,11 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Theme, shape and size of the island"),
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
+                row(
+                    k!("Dynamic Island"),
+                    k!("A round pill that floats below the top edge, instead of the notch"),
+                    toggle("island", "dynamic_island", |c| c.island.shape == Shape::Floating),
+                ),
                 row(k!("Theme"), k!("Each has its own colours, layout, lettering and controls"), Control::Themes),
                 row(
                     k!("Windows accent colour"),
@@ -272,16 +277,6 @@ pub fn pages() -> Vec<Page> {
                     slider("island", "opacity", crate::config::OPACITY_MIN, 100.0, 5.0, "%", |c| c.active_theme().opacity()),
                 ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
-                row(
-                    k!("Shape"),
-                    k!("Floating leaves a gap above; hanging touches the top edge"),
-                    Control::Choice {
-                        table: "island",
-                        key: "shape",
-                        options: &[("hanging", k!("Hanging")), ("floating", k!("Floating"))],
-                        get: |c| if c.island.shape == Shape::Hanging { "hanging" } else { "floating" },
-                    },
-                ),
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
                 row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
@@ -289,7 +284,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Open height"), "", slider("island", "expanded_h", 234.0, 404.0, 10.0, "", |c| c.island.expanded_h)),
                 row(k!("Closed corners"), "", slider("island", "radius_collapsed", 0.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)).apart(),
                 row(k!("Open corners"), "", slider("island", "radius_expanded", 0.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
-                row(k!("Gap from top"), k!("Floating shape only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)),
+                row(k!("Gap from top"), k!("Dynamic Island only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)).needs(|c| c.island.shape == Shape::Floating),
             ],
         },
         Page {
@@ -805,8 +800,8 @@ mod tests {
     #[test]
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16]);
-        // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
+        // The Dynamic Island and the theme cards stand alone; sizes and corners each have their own card.
+        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);

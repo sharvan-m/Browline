@@ -69,7 +69,7 @@ These seven tabs are on at first:
 
 | | |
 |---|---|
-| **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
+| **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Several players at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
 | **Ask**: your AI assistants as logos, one click away in your browser.<br>![Ask tab](docs/pictures/ai.png) | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) |
 | **Watch**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Watch tab](docs/pictures/taskmgr.png) | **Paste**: what you copied, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) |
 | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) | **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) |
@@ -97,6 +97,11 @@ The notch can show the **time and date** instead of the glasses (**Settings,
 General, When nothing is playing**). A running timer and unread notifications
 show beside them. Browline also tells you when the PC's **memory is nearly
 full**, and which app uses the most of it.
+
+Prefer a floating pill to a notch? Turn on **Settings, Appearance, Dynamic
+Island**. While music plays it shows the cover, the time and the sound.
+
+![The Dynamic Island while music plays](docs/pictures/dynamic.png)
 
 There is also a **dock** that can take the place of the Windows taskbar (off at
 first), a **file preview** with the space bar in Explorer, several **themes**,
@@ -195,6 +200,8 @@ the setup. [CLAUDE.md](CLAUDE.md) explains how the code works.
   Windows 10 or ARM64.
 - **Notifications** can't be shown in the island yet, because Windows allows
   that only for apps with a signed package.
+- **Two browser tabs that play at once** are one player to Windows, so Browline
+  lists the browser once. Different apps are all listed.
 - **Copying text from the screen** needs a Windows language that has text
   recognition (most have).
 

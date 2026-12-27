@@ -320,7 +320,7 @@ impl Panel for NotifPanel {
             let st = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
             let x = pic.x + pic.w + 8.0;
             p.text(app, RectF { x, w: who.x + who.w - 8.0 - x, ..who }, &st);
-            p.block(RectF { x: list.x + APP_W, y, w: 2.0, h: tall }, theme.accent);
+            p.bar(RectF { x: list.x + APP_W, y, w: 2.0, h: tall }, theme.accent);
             for it in items {
                 let r = RectF { x: list.x + APP_W + 8.0, y, w: list.w - APP_W - 8.0, h: ITEM_H };
                 if r.y + r.h >= list.y && r.y <= list.y + list.h {
