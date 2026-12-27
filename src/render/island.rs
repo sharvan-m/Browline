@@ -799,7 +799,8 @@ mod tests {
                 }
             }
             // The fill is one: no seam where a shoulder touches the body.
-            for x in 20 + (s * 0.5) as i32 + 4..mid {
+            // (Past the line, which keeps to the screen's edge for `HOLD` of it.)
+            for x in 20 + (s * 0.66) as i32 + 4..mid {
                 if shot.px[((W + x) * 4) as usize] != 0x60 {
                     wrong.push((scale, "seam", x, "colour"));
                 }
