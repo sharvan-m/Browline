@@ -42,7 +42,7 @@ last five restores.
 |---|---|---|
 | [Open-Meteo](https://open-meteo.com) | in the Glance tab, once you typed a place | that place |
 | [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Decorate tab, and once a day with "Daily" on | the section you look at |
-| [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
+| [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title, artist, album and length |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
 | [GitHub](https://github.com) | a few times a day, to look for a new version, with "Update by itself" on; and when you click "Check for updates" | a request for the newest release; nothing about you |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
