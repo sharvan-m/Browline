@@ -17,7 +17,7 @@ pub const EDGE: f32 = 14.0;
 const APART: f32 = 12.0;
 /// Up to this many tabs have their name under them in a column; more are
 /// icons in two columns.
-const NAMED: usize = 8;
+const NAMED: usize = 7;
 /// The tabs' own column, columns or strip, without the room round it.
 const COLUMN_W: f32 = 52.0;
 const COLUMNS_W: f32 = 72.0;

@@ -392,7 +392,6 @@ Screen	Tela
 Screens	Telas
 Screenshot	Captura de tela
 Screenshot key	Tecla de captura
-Screenshot taken	Captura feita
 Search	Pesquisar
 Search key	Tecla de pesquisa
 Search on the dock	Pesquisa no dock
@@ -742,7 +741,6 @@ Ask {}	Perguntar ao {}
 Ask {}: {}	Perguntar ao {}: {}
 Calendar and reminders	Calendário e lembretes
 Catch up	Pôr em dia
-Copied, and kept under Make	Copiado e guardado em Criar
 Copy text	Copiar texto
 Decorate	Decorar
 Do	Fazer
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	Da seção em que voc�
 Glance	Olhada
 Jot	Anotar
 Keep	Guardar
-Kept under Make	Guardado em Criar
 Left: memory in use. Right: the battery. A focus session fills them instead.	Esquerda: memória em uso. Direita: a bateria. Uma sessão de foco as preenche no lugar disso.
 Lenses as gauges	Lentes como medidores
 Listen	Ouvir
@@ -855,3 +852,33 @@ Windows system	Sistema do Windows
 {} of {} GB	{} de {} GB
 {} isn't open	{} não está aberto
 Start it, then click the song again	Abra-o e clique na música de novo
+Charger	Carregador
+Charging	Carregando
+Copied	Copiado
+Days	Dias
+Drop here	Solte aqui
+Dry again around {}	Sem chuva a partir das {}
+Feels like	Sensação
+File	Arquivo
+Hours	Horas
+Humidity	Umidade
+Image	Imagem
+No rain in the next hours	Sem chuva nas próximas horas
+Now	Agora
+On battery	Na bateria
+Plugged in	Na tomada
+Rain likely around {}	Chuva provável por volta das {}
+Saved	Salva
+Saved and copied	Salva e copiada
+Says text, image or file, never what is in it	Diz texto, imagem ou arquivo, nunca o conteúdo
+Snow likely around {}	Neve provável por volta das {}
+Something copied	Algo copiado
+Sun {} to {}	Sol das {} às {}
+UV index	Índice UV
+Wet for the next hours	Chuva nas próximas horas
+When it goes in or out, with the battery	Ao ligar ou desligar da tomada, com a bateria
+Wind	Vento
+With their battery, when they tell Windows	Com a bateria deles, quando informam ao Windows
+left	restantes
+until full	até completar
+until {}%	até {}%

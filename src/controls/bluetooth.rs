@@ -69,6 +69,18 @@ fn audio_filters() -> Vec<String> {
     }
 }
 
+/// Headphones or a speaker.
+pub fn is_audio(address: &str) -> bool {
+    audio_filters().iter().any(|f| address_in_path(address, f))
+}
+
+/// The device's address at the end of a Bluetooth device id
+/// ("Bluetooth#Bluetooth<this PC>-<the device>").
+pub fn address_of_id(id: &str) -> Option<&str> {
+    let (_, a) = id.rsplit_once('-')?;
+    (a.len() == 17 && a.chars().all(|c| c.is_ascii_hexdigit() || c == ':')).then_some(a)
+}
+
 /// Association endpoints (paired or nearby devices) matching `aqs`, with
 /// the extra `props` read.
 pub fn aep_find(aqs: &str, props: &[&str]) -> Vec<DeviceInformation> {
@@ -212,6 +224,13 @@ mod tests {
         assert!(!address_in_path("00:11:22:33:44:55", path));
         let usb = r"\\?\USB#VID_1234&PID_5678&MI_00#A1B2C3D4E5F6#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\global";
         assert!(!address_in_path("a1:b2:c3:d4:e5:f6", usb));
+    }
+
+    #[test]
+    fn a_device_id_ends_with_its_address() {
+        assert_eq!(address_of_id("Bluetooth#Bluetooth00:11:22:33:44:55-a1:b2:c3:d4:e5:f6"), Some("a1:b2:c3:d4:e5:f6"));
+        assert_eq!(address_of_id("BluetoothLE#Bluetooth00:11:22:33:44:55-something"), None);
+        assert_eq!(address_of_id(""), None);
     }
 
     #[test]

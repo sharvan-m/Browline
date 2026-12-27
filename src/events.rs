@@ -60,7 +60,10 @@ pub enum AppEvent {
     MicMuted(bool),
     CapsLock(bool),
     Brightness(u8),
-    BluetoothConnected { name: String, battery: Option<u8> },
+    /// `audio`: headphones or a speaker.
+    BluetoothConnected { name: String, battery: Option<u8>, audio: bool },
+    /// The battery of one that has just connected, found a little later.
+    BluetoothBattery { name: String, battery: u8, audio: bool },
     /// A Bluetooth device that was connected went away.
     BluetoothDisconnected { name: String },
     /// The Wi-Fi network `name` was joined, or left.

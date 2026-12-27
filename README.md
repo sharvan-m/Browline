@@ -67,18 +67,26 @@ Get-FileHash .\Browline-Setup.exe -Algorithm SHA256
 
 ## Features
 
-These six tabs are on at first:
+These eight tabs are on at first:
 
 | | |
 |---|---|
 | **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Click the song to go to its tab or player. Several at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
 | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) | **Watch**: how busy your PC is, in plain words, and which apps use the most. Click a number for its graph, or ✕ to close an app.<br>![Watch tab](docs/pictures/taskmgr.png) |
 | **Paste**: what you copied, with pictures side by side, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) |
-| **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
-| **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) |  |
+| **Glance**: the weather, free space on your drives and a timer. Click the hours for the whole weather page.<br>![Glance tab](docs/pictures/weather.png) | **Keep**: drag files onto the notch, go to another folder or app, and drag them out again.<br>![Keep tab](docs/pictures/shelf.png) |
+| **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
 
-Jot (notes), Decorate (wallpapers), Keep (files for later) and Look back (screen
-time) are in **Settings, Tabs** as well.
+Jot (notes), Decorate (wallpapers) and Look back (screen time) are in
+**Settings, Tabs** as well.
+
+### Small messages
+
+The notch tells you, for a moment, when something was **copied** (only that it was
+text, an image or a file, never what), when a **screenshot** was saved, when
+**headphones** connect and when the **charger** goes in or out, with how full the
+battery is and how long still. Numbers show only when Windows knows them. Each
+message has its switch in **Settings, Popups**.
 
 ### Type it, and it is done
 

@@ -392,7 +392,6 @@ Screen	屏幕
 Screens	多个屏幕
 Screenshot	屏幕截图
 Screenshot key	截图快捷键
-Screenshot taken	已截图
 Search	搜索
 Search key	搜索快捷键
 Search on the dock	程序坞上的搜索
@@ -742,7 +741,6 @@ Ask {}	问 {}
 Ask {}: {}	问 {}:{}
 Calendar and reminders	日历和提醒
 Catch up	补看
-Copied, and kept under Make	已复制,并保存在“制作”中
 Copy text	复制文字
 Decorate	装扮
 Do	去做
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	来自你在“装扮�
 Glance	速览
 Jot	速记
 Keep	留存
-Kept under Make	已保存在“制作”中
 Left: memory in use. Right: the battery. A focus session fills them instead.	左:已用内存。右:电池。专注时改为显示进度。
 Lenses as gauges	镜片作为仪表
 Listen	聆听
@@ -855,3 +852,33 @@ Windows system	Windows 系统
 {} of {} GB	{} / {} GB
 {} isn't open	{} 未打开
 Start it, then click the song again	启动它，然后再点一下歌曲
+Charger	充电器
+Charging	正在充电
+Copied	已复制
+Days	按天
+Drop here	拖放到这里
+Dry again around {}	{} 左右转干
+Feels like	体感
+File	文件
+Hours	按小时
+Humidity	湿度
+Image	图片
+No rain in the next hours	未来几小时无雨
+Now	现在
+On battery	使用电池
+Plugged in	已接通电源
+Rain likely around {}	{} 左右可能下雨
+Saved	已保存
+Saved and copied	已保存并复制
+Says text, image or file, never what is in it	只说是文本、图片还是文件，从不显示内容
+Snow likely around {}	{} 左右可能下雪
+Something copied	复制了内容
+Sun {} to {}	日照 {} 至 {}
+UV index	紫外线指数
+Wet for the next hours	未来几小时有雨
+When it goes in or out, with the battery	插上或拔下时，并显示电量
+Wind	风
+With their battery, when they tell Windows	设备告诉 Windows 时显示电量
+left	剩余
+until full	后充满
+until {}%	充到 {}%

@@ -412,7 +412,6 @@ Screen	Ekran
 Screens	Ekranlar
 Screenshot	Ekran görüntüsü
 Screenshot key	Ekran görüntüsü tuşu
-Screenshot taken	Ekran görüntüsü alındı
 Scroll over the dock to turn the volume	Ses düzeyini değiştirmek için dock üzerinde kaydırın
 Search	Ara
 Search key	Arama tuşu
@@ -742,7 +741,6 @@ Ask {}	{} uygulamasına sor
 Ask {}: {}	{} uygulamasına sor: {}
 Calendar and reminders	Takvim ve anımsatıcılar
 Catch up	Yetiş
-Copied, and kept under Make	Kopyalandı ve Yap bölümünde saklandı
 Copy text	Metin kopyala
 Decorate	Süsle
 Do	Hallet
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	Süsle bölümünde �
 Glance	Göz at
 Jot	Not al
 Keep	Sakla
-Kept under Make	Yap bölümünde saklandı
 Left: memory in use. Right: the battery. A focus session fills them instead.	Sol: kullanılan bellek. Sağ: pil. Odak süresinde bunun yerine o dolar.
 Lenses as gauges	Gösterge olarak camlar
 Listen	Dinle
@@ -855,3 +852,33 @@ Windows system	Windows sistemi
 {} of {} GB	{} / {} GB
 {} isn't open	{} açık değil
 Start it, then click the song again	Başlat, sonra şarkıya yeniden tıkla
+Charger	Şarj aleti
+Charging	Şarj oluyor
+Copied	Kopyalandı
+Days	Günler
+Drop here	Buraya bırak
+Dry again around {}	{} civarı yeniden kuru
+Feels like	Hissedilen
+File	Dosya
+Hours	Saatler
+Humidity	Nem
+Image	Resim
+No rain in the next hours	Önümüzdeki saatlerde yağmur yok
+Now	Şimdi
+On battery	Pilde
+Plugged in	Fişe takılı
+Rain likely around {}	{} civarı yağmur olası
+Saved	Kaydedildi
+Saved and copied	Kaydedildi, kopyalandı
+Says text, image or file, never what is in it	Metin, resim veya dosya der, içindekini asla söylemez
+Snow likely around {}	{} civarı kar olası
+Something copied	Bir şey kopyalandı
+Sun {} to {}	Güneş {} - {}
+UV index	UV endeksi
+Wet for the next hours	Önümüzdeki saatler yağışlı
+When it goes in or out, with the battery	Takılınca veya çıkarılınca, pille birlikte
+Wind	Rüzgâr
+With their battery, when they tell Windows	Windows'a bildirirlerse pilleriyle
+left	kaldı
+until full	dolana kadar
+until {}%	%{} olana kadar

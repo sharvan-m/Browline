@@ -214,13 +214,7 @@ fn text() -> Option<String> {
 }
 
 fn read_open(paused: bool, keep_private: bool, skip: &[String]) -> Option<(Captured, bool, Option<String>)> {
-    let can = format("CanIncludeInClipboardHistory");
-    let can_include = unsafe { IsClipboardFormatAvailable(can) }
-        .is_ok()
-        .then(|| bytes_of(can))
-        .flatten()
-        .and_then(|b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])));
-    let private = capture_decision(paused, &format_names(), can_include, keep_private)?;
+    let private = capture_decision(paused, &format_names(), can_include(), keep_private)?;
     let has = |f: u32| unsafe { IsClipboardFormatAvailable(f) }.is_ok();
     let png = format("PNG");
     let got = if has(CF_HDROP.0 as u32) {
@@ -236,6 +230,60 @@ fn read_open(paused: bool, keep_private: bool, skip: &[String]) -> Option<(Captu
     };
     let app = owner_app();
     got.filter(|c| keep_copy(app.as_deref(), matches!(c, Captured::Image(_)), skip)).map(|c| (c, private, app))
+}
+
+/// What kind of thing was copied: never what is in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Text,
+    Image,
+    File,
+    Files,
+    /// A picture from Windows' own screenshot tool.
+    Screenshot,
+}
+
+/// The kind of what was just copied by hand; none for our own copies, for
+/// what is marked private, and for apps in `skip`. Only looks at which
+/// formats there are, not at the content.
+pub fn what(hwnd: HWND, skip: &[String]) -> Option<Kind> {
+    if !open(hwnd) {
+        return None;
+    }
+    let out = what_open(skip);
+    unsafe {
+        let _ = CloseClipboard();
+    }
+    out
+}
+
+fn what_open(skip: &[String]) -> Option<Kind> {
+    let has = |f: u32| unsafe { IsClipboardFormatAvailable(f) }.is_ok();
+    capture_decision(false, &format_names(), can_include(), false)?;
+    let app = owner_app();
+    if !keep_copy(app.as_deref(), false, skip) {
+        return None;
+    }
+    if has(CF_HDROP.0 as u32) {
+        let n = files().map_or(0, |f| f.len());
+        return (n > 0).then_some(if n == 1 { Kind::File } else { Kind::Files });
+    }
+    if has(format("PNG")) || has(CF_DIB.0 as u32) {
+        let shot = app.is_some_and(|a| SAVES_ITS_PICTURES.contains(&a.as_str()));
+        // Word and Excel put a picture beside their text.
+        return Some(if shot { Kind::Screenshot } else if has(CF_UNICODETEXT.0 as u32) { Kind::Text } else { Kind::Image });
+    }
+    has(CF_UNICODETEXT.0 as u32).then_some(Kind::Text)
+}
+
+/// `CanIncludeInClipboardHistory`, when it is there.
+fn can_include() -> Option<u32> {
+    let can = format("CanIncludeInClipboardHistory");
+    unsafe { IsClipboardFormatAvailable(can) }
+        .is_ok()
+        .then(|| bytes_of(can))
+        .flatten()
+        .and_then(|b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])))
 }
 
 /// The text on the clipboard, for pasting.

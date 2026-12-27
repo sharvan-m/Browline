@@ -315,7 +315,7 @@ impl Default for IslandCfg {
             claude_usage: false,
             gauges: false,
             nav: Look::Browline.parts().nav,
-            many_tabs: false,
+            many_tabs: crate::ui::tabs::many(DEFAULT_PANELS.len()),
         }
     }
 }
@@ -398,7 +398,7 @@ pub const PANELS: [&str; 14] = [
 ];
 
 /// The tabs that are on at first; the others wait in Settings.
-pub const DEFAULT_PANELS: [&str; 6] = ["music", "search", "tools", "taskmgr", "clipboard", "controls"];
+pub const DEFAULT_PANELS: [&str; 8] = ["music", "search", "widgets", "tools", "shelf", "taskmgr", "clipboard", "controls"];
 /// Which tabs there were when `panels` was written.
 pub const PANELS_VERSION: u32 = 2;
 
@@ -490,12 +490,16 @@ pub struct PopupsCfg {
     pub wifi: bool,
     /// The PC's memory is nearly full.
     pub memory: bool,
+    /// Something was copied: its kind, never its content.
+    pub copied: bool,
+    /// The charger went in or out.
+    pub power: bool,
     pub duration_ms: u32,
 }
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, memory: true, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, memory: true, copied: true, power: true, duration_ms: 1500 }
     }
 }
 

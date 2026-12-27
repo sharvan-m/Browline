@@ -36,6 +36,7 @@ use windows::Win32::UI::Input::{
 use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_WINDOW_HANDLE, PBT_POWERSETTINGCHANGE, RI_KEY_BREAK};
 use windows::core::{HSTRING, IInspectable, Interface, PCWSTR, Result, implement};
 
+use crate::controls::bluetooth;
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 
@@ -327,11 +328,18 @@ impl BluetoothWatch {
                 if name.is_empty() {
                     return Ok(());
                 }
-                if let (Ok(id), Ok(mut m)) = (info.Id(), known.lock()) {
-                    m.insert(id.to_string_lossy(), name.clone());
+                let id = info.Id().map(|i| i.to_string_lossy()).unwrap_or_default();
+                if let Ok(mut m) = known.lock() {
+                    m.insert(id.clone(), name.clone());
                 }
                 if ready.load(Ordering::Relaxed) {
-                    added_tx.send(AppEvent::BluetoothConnected { name, battery: read_battery(info) });
+                    let address = bluetooth::address_of_id(&id).map(str::to_string);
+                    let audio = address.as_deref().is_some_and(bluetooth::is_audio);
+                    let battery = read_battery(info).filter(|b| *b <= 100);
+                    added_tx.send(AppEvent::BluetoothConnected { name: name.clone(), battery, audio });
+                    if let Some(address) = address.filter(|_| battery.is_none()) {
+                        find_battery(address, name, audio, added_tx.clone());
+                    }
                 }
                 Ok(())
             }))?;
@@ -349,6 +357,22 @@ impl BluetoothWatch {
         }
         Ok(BluetoothWatch { watchers })
     }
+}
+
+/// Headphones say how full they are a moment after they connect.
+const BATTERY_TRIES: u32 = 3;
+const BATTERY_WAIT: std::time::Duration = std::time::Duration::from_millis(1200);
+
+fn find_battery(address: String, name: String, audio: bool, tx: EventSender) {
+    crate::net::spawn("bluetooth-battery", move || {
+        for _ in 0..BATTERY_TRIES {
+            std::thread::sleep(BATTERY_WAIT);
+            if let Some(battery) = bluetooth::battery_of(&address) {
+                tx.send(AppEvent::BluetoothBattery { name, battery, audio });
+                return;
+            }
+        }
+    });
 }
 
 fn read_battery(info: &DeviceInformation) -> Option<u8> {

@@ -392,7 +392,6 @@ Screen	画面
 Screens	複数の画面
 Screenshot	スクリーンショット
 Screenshot key	スクリーンショットのキー
-Screenshot taken	スクリーンショットを撮りました
 Search	検索
 Search key	検索のキー
 Search on the dock	ドックの検索
@@ -742,7 +741,6 @@ Ask {}	{} に聞く
 Ask {}: {}	{} に聞く: {}
 Calendar and reminders	カレンダーとリマインダー
 Catch up	見逃し
-Copied, and kept under Make	コピーし、「作る」に保存しました
 Copy text	文字をコピー
 Decorate	飾る
 Do	やる
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	「飾る」で「毎�
 Glance	ひと目
 Jot	メモする
 Keep	取っておく
-Kept under Make	「作る」に保存しました
 Left: memory in use. Right: the battery. A focus session fills them instead.	左: 使用中のメモリ。右: バッテリー。集中時間中はその経過を示します。
 Lenses as gauges	レンズをメーターにする
 Listen	聴く
@@ -855,3 +852,33 @@ Windows system	Windowsシステム
 {} of {} GB	{} / {} GB
 {} isn't open	{} は開いていません
 Start it, then click the song again	起動してから、もう一度曲をクリックしてください
+Charger	充電器
+Charging	充電中
+Copied	コピーしました
+Days	日
+Drop here	ここにドロップ
+Dry again around {}	{} 頃に雨がやむ見込み
+Feels like	体感
+File	ファイル
+Hours	時間
+Humidity	湿度
+Image	画像
+No rain in the next hours	今後数時間は雨なし
+Now	現在
+On battery	バッテリー駆動
+Plugged in	電源に接続
+Rain likely around {}	{} 頃に雨の見込み
+Saved	保存しました
+Saved and copied	保存してコピー
+Says text, image or file, never what is in it	テキスト、画像、ファイルの種類だけで、中身は表示しません
+Snow likely around {}	{} 頃に雪の見込み
+Something copied	コピーしたとき
+Sun {} to {}	日の出 {} 日の入 {}
+UV index	UV 指数
+Wet for the next hours	今後数時間は雨
+When it goes in or out, with the battery	抜き差ししたとき、バッテリー残量と一緒に
+Wind	風
+With their battery, when they tell Windows	Windows に伝わる場合はバッテリー残量も
+left	残り
+until full	満充電まで
+until {}%	{}% まで

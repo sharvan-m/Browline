@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn the_tabs_room_is_added_where_the_theme_has_them() {
         let open = |theme: &str| island_size_dip(&crate::config::parse(&format!("theme = \"{theme}\"")).unwrap().island, SizeClass::Expanded);
-        assert_eq!((open("browline"), open("light"), open("mono"), open("sunset")), ((534.0, 302.0), (534.0, 298.0), (598.0, 272.0), (598.0, 272.0)));
+        assert_eq!((open("browline"), open("light"), open("mono"), open("sunset")), ((534.0, 302.0), (534.0, 298.0), (618.0, 272.0), (618.0, 272.0)));
     }
 
     #[test]

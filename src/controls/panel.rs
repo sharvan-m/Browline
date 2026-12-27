@@ -16,6 +16,7 @@ use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::ui::hit::{Action, HitRegion};
+use crate::popups::level_color;
 use crate::ui::painter::{Align, Painter, TextStyle};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -304,6 +305,8 @@ const TILE_NAME_2: f32 = 12.0;
 const TILE_MAX_H: f32 = 74.0;
 /// The sound's device, the battery and Windows' settings under the tiles.
 const FOOT_H: f32 = 30.0;
+/// A battery's ring there.
+const RING: f32 = 26.0;
 /// The button under an empty page's text.
 const HELP_W: f32 = 120.0;
 const HELP_H: f32 = 28.0;
@@ -332,6 +335,9 @@ const GLYPH_APPS: char = '\u{E71D}';
 const GLYPH_CHECK: char = '\u{E73E}';
 const GLYPH_GEAR: char = '\u{E713}';
 const GLYPH_REFRESH: char = '\u{E72C}';
+const GLYPH_BOLT: char = '\u{E945}';
+const GLYPH_LAPTOP: char = '\u{E7F8}';
+const GLYPH_BLUETOOTH: char = '\u{E702}';
 const GLYPH_BATTERY_FULL: char = '\u{E83F}';
 const GLYPH_BATTERY_0: u32 = 0xE850;
 const GLYPH_CHARGING_0: u32 = 0xE85A;
@@ -374,6 +380,8 @@ fn switch(v: Option<bool>) -> TileState {
 
 /// The tiles in Windows' order (Microphone last), as the state shows them.
 pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
+    // Its battery is the ring under the tiles.
+    let named = st.bt_connected.as_ref().map(|(name, _)| (name.clone(), None));
     let t = |id, glyph, label: &str, state, kind| TileSpec { id, glyph, label: label.to_string(), state, kind };
     let wifi_label = st.wifi_name.as_deref().filter(|_| st.wifi == Some(true)).unwrap_or(tr("Wi-Fi"));
     let mic = match st.mic_muted {
@@ -382,7 +390,7 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
     };
     vec![
         t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
-        t(TileId::Bluetooth, '\u{E702}', &bluetooth::tile_label(st.bluetooth, st.bt_connected.as_ref(), tr("Bluetooth")), switch(st.bluetooth), TileKind::Split),
+        t(TileId::Bluetooth, '\u{E702}', &bluetooth::tile_label(st.bluetooth, named.as_ref(), tr("Bluetooth")), switch(st.bluetooth), TileKind::Split),
         t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
         t(TileId::Accessibility, '\u{E776}', tr("Accessibility"), TileState::Off, TileKind::Open(true)),
         t(TileId::EnergySaver, '\u{EC0A}', tr("Energy saver"), switch(st.energy_saver), TileKind::Switch),
@@ -676,12 +684,19 @@ impl ControlsPanel {
         p.icon(GLYPH_GEAR, gear, 14.0, theme.text);
         hits.push(HitRegion { rect: gear, action: Action::Ctl(CtlAction::Settings), drag: false });
         let mut end = gear.x - TILE_GAP;
-        if let Some((pct, charging)) = st.battery {
+        // Batteries as rings: the PC's, and the connected device's.
+        let mine = st.battery.map(|(pct, plugged)| (if plugged { GLYPH_BOLT } else { GLYPH_LAPTOP }, pct, plugged));
+        let theirs = st.bt_connected.as_ref().and_then(|(_, pct)| *pct).map(|pct| (GLYPH_BLUETOOTH, pct, false));
+        for (glyph, pct, plugged) in [mine, theirs].into_iter().flatten() {
             let words = format!("{pct}%");
             let w = p.text_width(&words, &t).ceil() + 2.0;
-            end -= w + 34.0;
-            p.icon(battery_glyph(pct, charging), RectF { x: end + 2.0, w: 24.0, ..r }, 16.0, battery_color(charging, &theme));
-            p.text(&words, RectF { x: end + 30.0, w, ..r }, &t);
+            let color = level_color(pct, plugged, theme.accent, &theme);
+            end -= w + RING + 7.0;
+            let ring = RectF { x: end, y: r.y + (r.h - RING) / 2.0, w: RING, h: RING };
+            p.ring(ring, f32::from(pct) / 100.0, 2.6, color);
+            p.icon(glyph, ring, 11.0, if plugged { color } else { theme.text });
+            p.text(&words, RectF { x: end + RING + 7.0, w, ..r }, &t);
+            end -= 12.0;
         }
         if let Some(e) = &st.error {
             let x = apps.x + apps.w + 12.0;
@@ -1521,12 +1536,14 @@ mod tests {
             hotspot: Some(false),
             nearby: Some(false),
             battery: Some((84, false)),
+            bt_connected: Some(("Headphones".into(), Some(72))),
             outputs: vec![crate::controls::audio::Output { id: String::new(), name: "Speakers".into(), default: true }],
             ..state()
         });
         crate::ui::painter::shot::tab(PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
         if let Some(st) = &mut c.state {
             (st.volume, st.brightness, st.screens) = (Some((0.3, true)), Some(0.12), 2);
+            (st.battery, st.bt_connected) = (Some((58, true)), Some(("Headphones".into(), Some(15))));
             (st.screen, st.hotspot) = (Some(crate::controls::display::Screen::BuiltIn), None);
         }
         crate::ui::painter::shot::tab_as("tab-controls-two", PanelId::Controls, |p, area, hits| c.draw(p, area, hits));

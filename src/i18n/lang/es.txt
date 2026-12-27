@@ -392,7 +392,6 @@ Screen	Pantalla
 Screens	Pantallas
 Screenshot	Captura de pantalla
 Screenshot key	Tecla de captura
-Screenshot taken	Captura realizada
 Search	Buscar
 Search key	Tecla de búsqueda
 Search on the dock	Búsqueda en el dock
@@ -742,7 +741,6 @@ Ask {}	Preguntar a {}
 Ask {}: {}	Preguntar a {}: {}
 Calendar and reminders	Calendario y recordatorios
 Catch up	Ponerse al día
-Copied, and kept under Make	Copiado y guardado en Crear
 Copy text	Copiar texto
 Decorate	Decorar
 Do	Hacer
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	De la sección en la q
 Glance	Vistazo
 Jot	Anotar
 Keep	Guardar aquí
-Kept under Make	Guardado en Crear
 Left: memory in use. Right: the battery. A focus session fills them instead.	Izquierda: memoria en uso. Derecha: la batería. Una sesión de concentración las llena en su lugar.
 Lenses as gauges	Lentes como indicadores
 Listen	Escuchar
@@ -855,3 +852,33 @@ Windows system	Sistema de Windows
 {} of {} GB	{} de {} GB
 {} isn't open	{} no está abierto
 Start it, then click the song again	Ábrelo y vuelve a hacer clic en la canción
+Charger	Cargador
+Charging	Cargando
+Copied	Copiado
+Days	Días
+Drop here	Soltar aquí
+Dry again around {}	Sin lluvia desde las {}
+Feels like	Sensación
+File	Archivo
+Hours	Horas
+Humidity	Humedad
+Image	Imagen
+No rain in the next hours	Sin lluvia en las próximas horas
+Now	Ahora
+On battery	Con batería
+Plugged in	Enchufado
+Rain likely around {}	Lluvia probable hacia las {}
+Saved	Guardada
+Saved and copied	Guardada y copiada
+Says text, image or file, never what is in it	Dice texto, imagen o archivo, nunca su contenido
+Snow likely around {}	Nieve probable hacia las {}
+Something copied	Algo copiado
+Sun {} to {}	Sol de {} a {}
+UV index	Índice UV
+Wet for the next hours	Lluvia durante las próximas horas
+When it goes in or out, with the battery	Al enchufarlo o desenchufarlo, con la batería
+Wind	Viento
+With their battery, when they tell Windows	Con su batería, si se la dicen a Windows
+left	restante
+until full	hasta completar
+until {}%	hasta el {}%

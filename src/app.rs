@@ -164,6 +164,11 @@ const RING_LINE: f32 = 2.2;
 const RING_BARS: f32 = 0.56;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
+const PBT_APMPOWERSTATUSCHANGE: usize = 0xA;
+/// After the charger went in or out, the battery is read again this often.
+const TIMER_POWER: usize = 23;
+const POWER_MS: u32 = 1500;
+const POWER_LOOKS: u32 = 3;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
 const POLL_MS: u32 = 100;
 /// While the pointer rests on the closed island: it opens on time.
@@ -248,6 +253,14 @@ pub struct App {
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
+    /// Where charging stops, and whether the charger was in when last asked.
+    charge_stop: crate::controls::power::Stop,
+    plugged: Option<bool>,
+    power_looks: u32,
+    /// The mouse button is held since before the pointer came to the island.
+    carrying: bool,
+    /// The closed island takes a drop just now.
+    takes_drop: bool,
     /// Looks left before the re-check timer stops.
     recheck_looks: u32,
     /// A tab pressed in the rail: which, where, and whether it has moved.
@@ -362,24 +375,6 @@ fn song_places(full: RectF) -> (RectF, RectF, RectF) {
     let ring = square(full.x + full.w - (full.h - RING) / 2.0 - 1.0 - RING, RING);
     let x = cover.x + cover.w + 10.0;
     (cover, RectF { x, w: (ring.x - 10.0 - x).max(0.0), ..full }, ring)
-}
-
-/// How much of the song has played, as a ring; the bars move inside it.
-fn draw_ring(p: &mut Painter, r: RectF, played: f32, c: Rgba, text: Rgba) {
-    let (cx, cy, radius) = (r.x + r.w / 2.0, r.y + r.h / 2.0, (r.w - RING_LINE) / 2.0);
-    let arc = |to: f32| {
-        let n = (64.0 * to).ceil().max(1.0) as usize;
-        (0..=n)
-            .map(|i| {
-                let a = (i as f32 / n as f32 * to - 0.25) * std::f32::consts::TAU;
-                Vector2 { x: cx + radius * a.cos(), y: cy + radius * a.sin() }
-            })
-            .collect::<Vec<_>>()
-    };
-    p.stroke(&arc(1.0), RING_LINE, Rgba(text.0, text.1, text.2, 0x2A));
-    if played > 0.004 {
-        p.stroke(&arc(played.min(1.0)), RING_LINE, c);
-    }
 }
 
 /// The subtitle line on the wider closed music island: the active lyric when
@@ -714,6 +709,11 @@ impl App {
             bar_shown: None,
             bar_woke: 0,
             dragging: None,
+            charge_stop: Default::default(),
+            plugged: None,
+            power_looks: 0,
+            carrying: false,
+            takes_drop: false,
             recheck_looks: 0,
             tab_drag: None,
             press: None,
@@ -758,6 +758,7 @@ impl App {
         popup::osd::watch();
         app.tell_tabs();
         crate::shelf::drop::accept(hwnd, app.tx.clone());
+        app.plugged = app.charge_stop.read().map(|p| p.plugged);
         if let Err(e) = crate::clipboard::watch::listen(hwnd) {
             log::debug(&format!("clipboard listener failed: {e}"));
         }
@@ -983,6 +984,20 @@ impl App {
         self.push_popup(PopupKind::Note { glyph, title: title.into(), detail: detail.into() });
     }
 
+    /// The battery's state changed: whether the charger went in or out.
+    fn on_power(&mut self) {
+        let Some(p) = self.charge_stop.read() else { return };
+        let before = self.plugged.replace(p.plugged);
+        if before.is_none_or(|b| b == p.plugged) || !self.cfg.current.popups.power {
+            return;
+        }
+        self.push_popup(PopupKind::Power(p));
+        self.power_looks = 0;
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_POWER, POWER_MS, None);
+        }
+    }
+
     /// Something typed into Find.
     fn on_do(&mut self, what: Do) {
         match &what {
@@ -1011,7 +1026,7 @@ impl App {
     fn on_tool(&mut self, n: &News) {
         match n {
             News::DragIn => {
-                self.select_tab(PanelId::Tools);
+                self.show_tab(PanelId::Tools);
             }
             News::Files(_) => {
                 if self.show_tab(PanelId::Tools) {
@@ -1022,8 +1037,7 @@ impl App {
                 use crate::clipboard::watch::{Payload, write};
                 let copied = self.cfg.current.screenshots.copy
                     && write(self.hwnd(), Payload::Image { png: &s.png, dib: &s.dib }, false).inspect_err(|e| log::debug(&format!("screenshot copy failed: {e}"))).is_ok();
-                let detail = if copied { tr("Copied, and kept under Make") } else { tr("Kept under Make") };
-                self.note(tools::panel::GLYPH_SHOT, tr("Screenshot taken"), detail);
+                self.push_popup(PopupKind::Shot { copied });
             }
             News::Shot(Err(e)) => {
                 log::debug(&format!("screenshot not kept: {e}"));
@@ -1516,7 +1530,7 @@ impl App {
                         }
                         draw_live_title(p, words, l, &theme);
                         if let Some((played, _)) = l.played {
-                            draw_ring(p, ring, played, l.color, theme.text);
+                            p.ring(ring, played, RING_LINE, l.color);
                         }
                     }
                 }
@@ -2161,8 +2175,13 @@ impl App {
             AppEvent::Brightness(b) if self.cfg.current.popups.brightness => {
                 self.push_popup(PopupKind::Brightness(b));
             }
-            AppEvent::BluetoothConnected { name, battery } if self.cfg.current.popups.bluetooth => {
-                self.push_popup(PopupKind::Bluetooth { name, battery });
+            AppEvent::BluetoothConnected { name, battery, audio } if self.cfg.current.popups.bluetooth => {
+                self.push_popup(PopupKind::Bluetooth { name, battery, audio });
+            }
+            AppEvent::BluetoothBattery { name, battery, audio } => {
+                if self.popups.renew(PopupKind::Bluetooth { name, battery: Some(battery), audio }) {
+                    self.redraw();
+                }
             }
             AppEvent::BluetoothDisconnected { name } if self.cfg.current.popups.bluetooth_gone => {
                 self.push_popup(PopupKind::BluetoothGone { name });
@@ -2470,6 +2489,25 @@ impl App {
 
     /// Cursor poll: hover dwell opens the island; follows the cursor across
     /// monitors while closed; collapses if the cursor left without a leave event.
+    /// Something is carried onto the closed island, which lets the mouse
+    /// through: it takes it for as long as the button is held, so that files
+    /// open Keep at once. A window or a browser's tab being moved never asks
+    /// the island, so it stays closed for those.
+    fn let_drop(&mut self, inside: bool) {
+        let (carrying, takes) = drop_step(self.carrying, inside, left_held(), self.panels.iter().any(|p| matches!(p.id(), PanelId::Shelf | PanelId::Tools)));
+        self.carrying = carrying;
+        if takes == self.takes_drop || self.size == SizeClass::Expanded || self.paused || self.presence == Presence::Hidden {
+            return;
+        }
+        self.takes_drop = takes;
+        if takes {
+            overlay::set_region(self.hwnd(), Some(island_region(self.target_rect, self.window_rect)));
+            overlay::set_click_through(self.hwnd(), false);
+        } else {
+            self.sync_closed_input(!self.shrinking);
+        }
+    }
+
     fn on_poll(&mut self) {
         let mut pt = POINT::default();
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
@@ -2511,6 +2549,7 @@ impl App {
             }
             return;
         }
+        self.let_drop(inside);
         if opens_on_hover(self.cfg.current.island.open_on) {
             if self.dwell.update(inside, now, delay) {
                 self.set_near(false);
@@ -2933,6 +2972,25 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_CLIP);
                 }
                 self.route_to_panels(&AppEvent::ClipboardChanged);
+                if self.cfg.current.popups.copied {
+                    if let Some(what) = crate::clipboard::watch::what(self.hwnd(), &self.cfg.current.clipboard.skip_apps) {
+                        self.push_popup(PopupKind::Copied(what));
+                    }
+                }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_POWER => {
+                // What Windows measures comes a moment after the plug.
+                self.power_looks += 1;
+                let news = self.charge_stop.read();
+                if news.is_some_and(|p| self.popups.renew(PopupKind::Power(p))) {
+                    self.redraw();
+                }
+                if self.power_looks >= POWER_LOOKS {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_POWER);
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_CHAR if self.size == SizeClass::Expanded => {
@@ -3175,6 +3233,9 @@ impl App {
                 None
             }
             WM_POWERBROADCAST => {
+                if wparam.0 == PBT_APMPOWERSTATUSCHANGE {
+                    self.on_power();
+                }
                 if crate::controls::system::saver_from_broadcast(wparam, lparam) {
                     self.glass_may_change();
                 }
@@ -3472,6 +3533,22 @@ fn draw_line(p: &mut Painter, r: RectF, c: crate::config::Rgba) {
     p.block(RectF { x: r.x + 1.0, w: r.w - 2.0, h: r.h - 1.0, ..r }, config::accent::readable_on(c, LINE_RIM));
 }
 
+fn left_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+    // Asked for the button itself, whichever hand it is for.
+    let key = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { VK_RBUTTON } else { VK_LBUTTON };
+    let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
+    state < 0
+}
+
+/// One look at the mouse: whether something may be carried (the button is
+/// held since before the pointer came), and whether the island takes it.
+fn drop_step(carrying: bool, inside: bool, held: bool, can: bool) -> (bool, bool) {
+    let carrying = held && (carrying || !inside);
+    (carrying, can && carrying && inside)
+}
+
 /// Whether a mouse button is down, or was since the last time this was asked.
 fn mouse_used() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
@@ -3513,6 +3590,8 @@ mod tests {
         cfg.general.updates = false;
         cfg.general.show_tray_icon = false;
         cfg.popups = crate::config::PopupsCfg {
+            copied: false,
+            power: false,
             volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, memory: false, duration_ms: 1500,
         };
         println!("at first: {}", memory());
@@ -3682,6 +3761,16 @@ mod tests {
         assert!(!allows_island_action(false, Presence::FullscreenClock));
         assert!(!allows_island_action(true, Presence::Normal));
         assert_eq!(controls_action(allows_island_action(false, Presence::FullscreenClock)), ControlsAction::WindowsQuickSettings);
+    }
+
+    #[test]
+    fn only_what_is_carried_in_from_outside_can_be_dropped_on_the_closed_island() {
+        assert_eq!(drop_step(false, true, true, true), (false, false), "a press on it");
+        let (carrying, takes) = drop_step(false, false, true, true);
+        assert!(carrying && !takes);
+        assert_eq!(drop_step(carrying, true, true, true), (true, true));
+        assert_eq!(drop_step(carrying, true, true, false), (true, false), "no tab for files");
+        assert_eq!(drop_step(true, true, false, true), (false, false), "let go");
     }
 
     #[test]
@@ -4000,7 +4089,7 @@ mod tests {
             p.image(&art, cover, 8.0);
             let live = crate::panels::Live { art: None, color: Rgba(0xFF, 0xA8, 0x8C, 0xFF), playing: true, title: "Evening over the hills".into(), artist: "The Paper Lanterns".into(), lyric: None, next_lyric_ms: None, played: None };
             draw_live_title(p, words, &live, &theme);
-            draw_ring(p, ring, 0.38, live.color, theme.text);
+            p.ring(ring, 0.38, RING_LINE, live.color);
             for (i, tall) in [4.0, 8.0, 6.0, 9.0].into_iter().enumerate() {
                 p.bar(RectF { x: ring.x + ring.w / 2.0 - 5.4 + i as f32 * 3.1, y: (h - tall) / 2.0, w: 1.7, h: tall }, live.color);
             }

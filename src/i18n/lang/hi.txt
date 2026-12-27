@@ -392,7 +392,6 @@ Screen	स्क्रीन
 Screens	स्क्रीन
 Screenshot	स्क्रीनशॉट
 Screenshot key	स्क्रीनशॉट कुंजी
-Screenshot taken	स्क्रीनशॉट लिया गया
 Search	खोज
 Search key	खोज कुंजी
 Search on the dock	डॉक पर खोज
@@ -742,7 +741,6 @@ Ask {}	{} से पूछें
 Ask {}: {}	{} से पूछें: {}
 Calendar and reminders	कैलेंडर और रिमाइंडर
 Catch up	छूटा हुआ देखें
-Copied, and kept under Make	कॉपी हुआ और “बनाएँ” में रखा गया
 Copy text	टेक्स्ट कॉपी करें
 Decorate	सजाएँ
 Do	करें
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	उस अनुभा
 Glance	झलक
 Jot	लिख लें
 Keep	पास रखें
-Kept under Make	“बनाएँ” में रखा गया
 Left: memory in use. Right: the battery. A focus session fills them instead.	बायाँ: इस्तेमाल हो रही मेमोरी। दायाँ: बैटरी। फ़ोकस सत्र में ये उसी से भरते हैं।
 Lenses as gauges	लेंस मीटर की तरह
 Listen	सुनें
@@ -855,3 +852,33 @@ Windows system	Windows सिस्टम
 {} of {} GB	{} / {} GB
 {} isn't open	{} खुला नहीं है
 Start it, then click the song again	इसे खोलें, फिर गाने पर दोबारा क्लिक करें
+Charger	चार्जर
+Charging	चार्ज हो रहा है
+Copied	कॉपी हुआ
+Days	दिन
+Drop here	यहाँ छोड़ें
+Dry again around {}	लगभग {} बजे फिर सूखा
+Feels like	महसूस
+File	फ़ाइल
+Hours	घंटे
+Humidity	नमी
+Image	तस्वीर
+No rain in the next hours	अगले कुछ घंटों में बारिश नहीं
+Now	अभी
+On battery	बैटरी पर
+Plugged in	प्लग लगा है
+Rain likely around {}	लगभग {} बजे बारिश की संभावना
+Saved	सहेजा गया
+Saved and copied	सहेजा और कॉपी हुआ
+Says text, image or file, never what is in it	टेक्स्ट, तस्वीर या फ़ाइल बताता है, अंदर क्या है यह कभी नहीं
+Snow likely around {}	लगभग {} बजे बर्फ़ की संभावना
+Something copied	कुछ कॉपी हुआ
+Sun {} to {}	सूरज {} से {}
+UV index	UV सूचकांक
+Wet for the next hours	अगले कुछ घंटे बारिश
+When it goes in or out, with the battery	प्लग लगाने या निकालने पर, बैटरी के साथ
+Wind	हवा
+With their battery, when they tell Windows	उनकी बैटरी के साथ, जब वे Windows को बताएँ
+left	बाकी
+until full	पूरा होने तक
+until {}%	{}% तक

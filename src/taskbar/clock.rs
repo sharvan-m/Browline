@@ -1,7 +1,7 @@
 //! The bar clock: its text and when to redraw it next.
 
 use windows::Win32::Foundation::SYSTEMTIME;
-use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetTimeFormatEx, GetUserDefaultLocaleName, TIME_FORMAT_FLAGS, TIME_NOSECONDS, TIME_NOTIMEMARKER};
+use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetTimeFormatEx, GetUserDefaultLocaleName, TIME_FORMAT_FLAGS, TIME_NOMINUTESORSECONDS, TIME_NOSECONDS, TIME_NOTIMEMARKER};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{PCWSTR, w};
 
@@ -37,6 +37,14 @@ pub fn time_of(minute: u16) -> String {
     let t = SYSTEMTIME { wHour: minute / 60 % 24, wMinute: minute % 60, ..Default::default() };
     let mut buf = [0u16; 64];
     let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
+    wide_to_string(&buf, n)
+}
+
+/// A whole hour as short as the user's format allows ("14", "2 PM").
+pub fn hour_of(hour: u8) -> String {
+    let t = SYSTEMTIME { wHour: u16::from(hour % 24), ..Default::default() };
+    let mut buf = [0u16; 32];
+    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOMINUTESORSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
     wide_to_string(&buf, n)
 }
 

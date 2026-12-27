@@ -392,7 +392,6 @@ Screen	Экран
 Screens	Экраны
 Screenshot	Снимок экрана
 Screenshot key	Клавиши снимка экрана
-Screenshot taken	Снимок экрана сделан
 Search	Поиск
 Search key	Клавиши поиска
 Search on the dock	Поиск в доке
@@ -742,7 +741,6 @@ Ask {}	Спросить {}
 Ask {}: {}	Спросить {}: {}
 Calendar and reminders	Календарь и напоминания
 Catch up	Наверстать
-Copied, and kept under Make	Скопировано и сохранено в разделе «Создать»
 Copy text	Копировать текст
 Decorate	Украсить
 Do	Сделать
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	Из раздела, �
 Glance	Обзор
 Jot	Записать
 Keep	Хранить
-Kept under Make	Сохранено в разделе «Создать»
 Left: memory in use. Right: the battery. A focus session fills them instead.	Слева: занятая память. Справа: заряд батареи. Во время фокуса линзы показывают его ход.
 Lenses as gauges	Линзы как индикаторы
 Listen	Слушать
@@ -855,3 +852,33 @@ Windows system	Система Windows
 {} of {} GB	{} из {} ГБ
 {} isn't open	{} не открыт
 Start it, then click the song again	Запустите его и нажмите на песню ещё раз
+Charger	Зарядное устройство
+Charging	Заряжается
+Copied	Скопировано
+Days	Дни
+Drop here	Отпустите здесь
+Dry again around {}	Снова сухо около {}
+Feels like	Ощущается
+File	Файл
+Hours	Часы
+Humidity	Влажность
+Image	Картинка
+No rain in the next hours	Без дождя в ближайшие часы
+Now	Сейчас
+On battery	От батареи
+Plugged in	Подключено
+Rain likely around {}	Дождь вероятен около {}
+Saved	Сохранён
+Saved and copied	Сохранён, скопирован
+Says text, image or file, never what is in it	Говорит: текст, картинка или файл, но не что внутри
+Snow likely around {}	Снег вероятен около {}
+Something copied	Что-то скопировано
+Sun {} to {}	Солнце с {} до {}
+UV index	УФ-индекс
+Wet for the next hours	Дождь в ближайшие часы
+When it goes in or out, with the battery	Когда подключают или отключают, с зарядом батареи
+Wind	Ветер
+With their battery, when they tell Windows	С их зарядом, если они сообщают его Windows
+left	осталось
+until full	до полного
+until {}%	до {}%

@@ -14,6 +14,18 @@ const DROP: Rgba = Rgba(0x5A, 0xB2, 0xFF, 0xFF);
 const FLAKE: Rgba = Rgba(0xBF, 0xE3, 0xFF, 0xFF);
 const RAYS: usize = 8;
 
+/// On a light theme what is nearly white would hardly show.
+fn on_light(c: Rgba) -> Rgba {
+    match c {
+        CLOUD => Rgba(0xA4, 0xB1, 0xC4, 0xFF),
+        DARK_CLOUD => Rgba(0x78, 0x86, 0x9C, 0xFF),
+        MOON => Rgba(0x7C, 0x88, 0xB8, 0xFF),
+        FLAKE => Rgba(0x5E, 0xA6, 0xDE, 0xFF),
+        SUN => Rgba(0xF2, 0xA9, 0x1C, 0xFF),
+        c => c,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sky {
     Clear,
@@ -31,9 +43,14 @@ struct Pen<'a, 'b> {
     x: f32,
     y: f32,
     s: f32,
+    light: bool,
 }
 
 impl Pen<'_, '_> {
+    fn ink(&self, c: Rgba) -> Rgba {
+        if self.light { on_light(c) } else { c }
+    }
+
     fn at(&self, x: f32, y: f32) -> Vector2 {
         Vector2 { x: self.x + x * self.s, y: self.y + y * self.s }
     }
@@ -41,13 +58,13 @@ impl Pen<'_, '_> {
     fn circle(&mut self, x: f32, y: f32, r: f32, c: Rgba) {
         let at = self.at(x, y);
         let r = r * self.s;
-        self.p.circle(at.x, at.y, r, c);
+        self.p.circle(at.x, at.y, r, self.ink(c));
     }
 
     fn line(&mut self, from: (f32, f32), to: (f32, f32), w: f32, c: Rgba) {
         let pts = [self.at(from.0, from.1), self.at(to.0, to.1)];
         let w = w * self.s;
-        self.p.stroke(&pts, w, c);
+        self.p.stroke(&pts, w, self.ink(c));
     }
 
     fn sun(&mut self, x: f32, y: f32, r: f32) {
@@ -74,7 +91,7 @@ impl Pen<'_, '_> {
         let outer = arc(x, y, r, 15.0, 255.0);
         let inner = arc(x + d, y - d, r, 195.0, 75.0);
         let pts: Vec<Vector2> = outer.chain(inner).map(|(x, y)| self.at(x, y)).collect();
-        self.p.fill_polygon(&pts, MOON);
+        self.p.fill_polygon(&pts, self.ink(MOON));
     }
 
     /// A cloud about 18 wide, its flat base at `base`.
@@ -83,7 +100,7 @@ impl Pen<'_, '_> {
         self.circle(x + 9.0, base - 6.6, 5.4, c);
         self.circle(x + 14.0, base - 4.4, 4.4, c);
         let (a, s) = (self.at(x + 4.5, base - 4.0), self.s);
-        self.p.round_rect(RectF { x: a.x, y: a.y, w: 9.5 * s, h: 4.0 * s }, 0.0, c);
+        self.p.round_rect(RectF { x: a.x, y: a.y, w: 9.5 * s, h: 4.0 * s }, 0.0, self.ink(c));
     }
 }
 
@@ -91,7 +108,10 @@ impl Pen<'_, '_> {
 pub fn draw(p: &mut Painter, r: RectF, sky: Sky, day: bool) {
     let side = r.w.min(r.h);
     let (x, y) = (r.x + (r.w - side) / 2.0, r.y + (r.h - side) / 2.0);
-    let mut pen = Pen { p, x, y, s: side / 24.0 };
+    // Dark text means a light theme.
+    let Rgba(tr, tg, tb, _) = p.theme.text;
+    let light = u32::from(tr) + u32::from(tg) + u32::from(tb) < 3 * 128;
+    let mut pen = Pen { p, x, y, s: side / 24.0, light };
     match sky {
         Sky::Clear if day => pen.sun(12.0, 12.0, 5.2),
         Sky::Clear => pen.moon(12.0, 12.0, 7.5),
@@ -131,7 +151,7 @@ pub fn draw(p: &mut Painter, r: RectF, sky: Sky, day: bool) {
                 .iter()
                 .map(|(x, y)| pen.at(*x, *y))
                 .collect();
-            pen.p.fill_polygon(&bolt, SUN);
+            pen.p.fill_polygon(&bolt, pen.ink(SUN));
         }
     }
 }

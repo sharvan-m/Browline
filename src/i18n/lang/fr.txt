@@ -392,7 +392,6 @@ Screen	Écran
 Screens	Écrans
 Screenshot	Capture d'écran
 Screenshot key	Touche de capture
-Screenshot taken	Capture effectuée
 Search	Recherche
 Search key	Touche de recherche
 Search on the dock	Recherche sur le dock
@@ -742,7 +741,6 @@ Ask {}	Demander à {}
 Ask {}: {}	Demander à {} : {}
 Calendar and reminders	Calendrier et rappels
 Catch up	Rattraper
-Copied, and kept under Make	Copié et conservé dans Créer
 Copy text	Copier du texte
 Decorate	Décorer
 Do	Faire
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	De la section pour laq
 Glance	Aperçu
 Jot	Noter
 Keep	Garder
-Kept under Make	Conservé dans Créer
 Left: memory in use. Right: the battery. A focus session fills them instead.	À gauche : la mémoire utilisée. À droite : la batterie. Une séance de concentration les remplit à la place.
 Lenses as gauges	Verres comme jauges
 Listen	Écouter
@@ -855,3 +852,33 @@ Windows system	Système Windows
 {} of {} GB	{} sur {} Go
 {} isn't open	{} n'est pas ouvert
 Start it, then click the song again	Lancez-le, puis recliquez sur le morceau
+Charger	Chargeur
+Charging	En charge
+Copied	Copié
+Days	Jours
+Drop here	Déposer ici
+Dry again around {}	Sec à nouveau vers {}
+Feels like	Ressenti
+File	Fichier
+Hours	Heures
+Humidity	Humidité
+Image	Image
+No rain in the next hours	Pas de pluie dans les prochaines heures
+Now	Actuel
+On battery	Sur batterie
+Plugged in	Branché
+Rain likely around {}	Pluie probable vers {}
+Saved	Enregistrée
+Saved and copied	Enregistrée, copiée
+Says text, image or file, never what is in it	Indique texte, image ou fichier, jamais le contenu
+Snow likely around {}	Neige probable vers {}
+Something copied	Élément copié
+Sun {} to {}	Soleil de {} à {}
+UV index	Indice UV
+Wet for the next hours	Pluie pendant les prochaines heures
+When it goes in or out, with the battery	Quand il est branché ou débranché, avec la batterie
+Wind	Vent
+With their battery, when they tell Windows	Avec leur batterie, si elles l'indiquent à Windows
+left	restantes
+until full	avant la fin
+until {}%	jusqu'à {}%

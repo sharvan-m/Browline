@@ -457,6 +457,11 @@ impl Painter<'_> {
         }
     }
 
+    pub fn lines_height(&self, lines: &IDWriteTextLayout) -> f32 {
+        let mut m = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+        unsafe { lines.GetMetrics(&mut m) }.map_or(0.0, |()| m.height)
+    }
+
     pub fn draw_lines(&mut self, lines: &IDWriteTextLayout, x: f32, y: f32, c: Rgba) {
         self.set(c);
         unsafe { self.ctx.DrawTextLayout(Vector2 { x, y }, lines, &self.brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT) }
@@ -594,6 +599,25 @@ impl Painter<'_> {
         self.stroke(&pts, 1.6, c);
         let end = pts[last];
         self.circle(end.x, end.y, 2.4, c);
+    }
+
+    /// How much of something there is, as a ring in `r` from the top.
+    pub fn ring(&mut self, r: RectF, value: f32, width: f32, c: Rgba) {
+        let (cx, cy, radius) = (r.x + r.w / 2.0, r.y + r.h / 2.0, (r.w.min(r.h) - width) / 2.0);
+        let arc = |to: f32| {
+            let n = (64.0 * to).ceil().max(1.0) as usize;
+            (0..=n)
+                .map(|i| {
+                    let a = (i as f32 / n as f32 * to - 0.25) * std::f32::consts::TAU;
+                    Vector2 { x: cx + radius * a.cos(), y: cy + radius * a.sin() }
+                })
+                .collect::<Vec<_>>()
+        };
+        let Rgba(tr, tg, tb, _) = self.theme.text;
+        self.stroke(&arc(1.0), width, Rgba(tr, tg, tb, 0x2A));
+        if value > 0.004 {
+            self.stroke(&arc(value.min(1.0)), width, c);
+        }
     }
 
     /// A line whose colour fades from `c` at `from` to clear at `to`.

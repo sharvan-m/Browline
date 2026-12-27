@@ -392,7 +392,6 @@ Screen	Bildschirm
 Screens	Bildschirme
 Screenshot	Screenshot
 Screenshot key	Screenshot-Taste
-Screenshot taken	Screenshot erstellt
 Search	Suche
 Search key	Suchtaste
 Search on the dock	Suche im Dock
@@ -742,7 +741,6 @@ Ask {}	{} fragen
 Ask {}: {}	{} fragen: {}
 Calendar and reminders	Kalender und Erinnerungen
 Catch up	Nachholen
-Copied, and kept under Make	Kopiert und unter „Machen“ aufbewahrt
 Copy text	Text kopieren
 Decorate	Schmücken
 Do	Erledigen
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	Aus dem Bereich, für 
 Glance	Blick
 Jot	Notieren
 Keep	Behalten
-Kept under Make	Unter „Machen“ aufbewahrt
 Left: memory in use. Right: the battery. A focus session fills them instead.	Links: belegter Speicher. Rechts: der Akku. Eine Fokuszeit füllt sie stattdessen.
 Lenses as gauges	Gläser als Anzeigen
 Listen	Hören
@@ -855,3 +852,33 @@ Windows system	Windows-System
 {} of {} GB	{} von {} GB
 {} isn't open	{} ist nicht geöffnet
 Start it, then click the song again	Starte es und klicke dann wieder auf das Lied
+Charger	Ladegerät
+Charging	Lädt
+Copied	Kopiert
+Days	Tage
+Drop here	Hier ablegen
+Dry again around {}	Wieder trocken gegen {}
+Feels like	Gefühlt
+File	Datei
+Hours	Stunden
+Humidity	Feuchte
+Image	Bild
+No rain in the next hours	Kein Regen in den nächsten Stunden
+Now	Jetzt
+On battery	Akkubetrieb
+Plugged in	Eingesteckt
+Rain likely around {}	Regen wahrscheinlich gegen {}
+Saved	Gespeichert
+Saved and copied	Gespeichert, kopiert
+Says text, image or file, never what is in it	Sagt Text, Bild oder Datei, nie was darin steht
+Snow likely around {}	Schnee wahrscheinlich gegen {}
+Something copied	Etwas wurde kopiert
+Sun {} to {}	Sonne {} bis {}
+UV index	UV-Index
+Wet for the next hours	Nass in den nächsten Stunden
+When it goes in or out, with the battery	Wenn es ein- oder ausgesteckt wird, mit dem Akku
+Wind	Wind
+With their battery, when they tell Windows	Mit ihrem Akku, wenn sie ihn Windows melden
+left	übrig
+until full	bis voll
+until {}%	bis {}%

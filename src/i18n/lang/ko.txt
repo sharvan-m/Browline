@@ -392,7 +392,6 @@ Screen	화면
 Screens	화면
 Screenshot	스크린샷
 Screenshot key	스크린샷 키
-Screenshot taken	스크린샷을 찍었습니다
 Search	검색
 Search key	검색 키
 Search on the dock	독에 검색 표시
@@ -742,7 +741,6 @@ Ask {}	{}에게 묻기
 Ask {}: {}	{}에게 묻기: {}
 Calendar and reminders	캘린더와 미리 알림
 Catch up	놓친 소식
-Copied, and kept under Make	복사했으며 ‘만들기’에 보관했습니다
 Copy text	텍스트 복사
 Decorate	꾸미기
 Do	할 일 하기
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	‘꾸미기’에서 
 Glance	한눈에
 Jot	적기
 Keep	보관
-Kept under Make	‘만들기’에 보관했습니다
 Left: memory in use. Right: the battery. A focus session fills them instead.	왼쪽: 사용 중인 메모리. 오른쪽: 배터리. 집중 시간에는 그 진행이 대신 채워집니다.
 Lenses as gauges	렌즈를 게이지로
 Listen	듣기
@@ -855,3 +852,33 @@ Windows system	Windows 시스템
 {} of {} GB	{} / {} GB
 {} isn't open	{}이(가) 열려 있지 않습니다
 Start it, then click the song again	실행한 뒤 곡을 다시 클릭하세요
+Charger	충전기
+Charging	충전 중
+Copied	복사됨
+Days	일별
+Drop here	여기에 놓기
+Dry again around {}	{}쯤 비 그침
+Feels like	체감
+File	파일
+Hours	시간별
+Humidity	습도
+Image	이미지
+No rain in the next hours	앞으로 몇 시간 동안 비 없음
+Now	지금
+On battery	배터리 사용 중
+Plugged in	전원 연결됨
+Rain likely around {}	{}쯤 비 예상
+Saved	저장됨
+Saved and copied	저장 및 복사됨
+Says text, image or file, never what is in it	텍스트, 이미지, 파일 종류만 표시하고 내용은 표시하지 않음
+Snow likely around {}	{}쯤 눈 예상
+Something copied	복사했을 때
+Sun {} to {}	해 {}~{}
+UV index	자외선 지수
+Wet for the next hours	앞으로 몇 시간 동안 비
+When it goes in or out, with the battery	꽂거나 뺄 때, 배터리와 함께
+Wind	바람
+With their battery, when they tell Windows	Windows에 알려 주면 배터리도 표시
+left	남음
+until full	완충까지
+until {}%	{}%까지

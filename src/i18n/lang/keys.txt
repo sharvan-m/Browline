@@ -82,6 +82,8 @@ Catch up
 Centred
 Change
 Changing…
+Charger
+Charging
 Check for updates
 Check now
 Checking the link…
@@ -129,7 +131,7 @@ Connected, secured
 Convert
 Convert files
 Converted
-Copied, and kept under Make
+Copied
 Copy
 Copy screenshots
 Copy text
@@ -154,6 +156,7 @@ Data usage
 Date and time
 Date on the island's clock
 Day and month
+Days
 Decorate
 Default apps
 Delete it?
@@ -177,6 +180,8 @@ Draws what you see: windows, videos and games.
 Drives
 Drizzle
 Drop files here
+Drop here
+Dry again around {}
 Duplicate
 Dynamic Island
 Dynamic Island and dock
@@ -191,7 +196,9 @@ Events from the calendars you use
 Every screen
 Export
 Extend
+Feels like
 Fetched from LRCLIB using only the song title and artist
+File
 Files
 Files to hand for later
 Find
@@ -246,6 +253,7 @@ Hide in fullscreen
 Hide the dock
 Hold it down and drag
 Holds the apps that are open. When it is nearly full, closing one helps.
+Hours
 Hover
 How fast the dock moves
 How large the app icons are
@@ -256,11 +264,13 @@ How quickly the island opens and closes
 How the closed island writes the time
 How thick the dock is
 How thick the line is that stays
+Humidity
 IME mode
 Icon size
 Icon zoom
 Icons grow under the pointer
 Icons on a side dock
+Image
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
@@ -292,7 +302,6 @@ Keep password copies
 Keep room for the island
 Keep what you copy
 Keeps the time in view even when a fullscreen app is open
-Kept under Make
 Keyboard language
 Language
 Language and region
@@ -392,6 +401,7 @@ No networks found
 No output device
 No paired devices
 No place by that name
+No rain in the next hours
 No screenshot
 No sound device
 No text found
@@ -431,6 +441,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see Catch up
 Notifications: set up
+Now
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -440,6 +451,7 @@ Office couldn't be started
 Office couldn't convert that file
 Office took too long
 On
+On battery
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
@@ -490,6 +502,7 @@ Pinned items are always kept
 Plan
 Player doesn't report progress
 Player to follow
+Plugged in
 Point at the closed island, or click it
 Pop up when Windows' banners are off
 Popup time
@@ -511,6 +524,7 @@ Quick settings
 Quick settings button
 Quit
 Rain
+Rain likely around {}
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
@@ -528,18 +542,20 @@ Right
 Rose
 Runs AI features without tiring the processor.
 Same as Windows
+Saved
+Saved and copied
 Saved as {}
 Saved just now
 Saved {} ago
 Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
+Says text, image or file, never what is in it
 Screen
 Screen time. Off: nothing is counted, and it never leaves your PC.
 Screen {}
 Screens
 Screenshot
 Screenshot key
-Screenshot taken
 Screenshots, text from the screen, file converter
 Scroll over the dock to turn the volume
 Search
@@ -577,9 +593,11 @@ Simple
 Size
 Slide away
 Snow
+Snow likely around {}
 Solid when closed
 Some
 Some files are still in use: {}
+Something copied
 Song title on the closed island
 Sound
 Sound devices
@@ -603,6 +621,7 @@ Stop focus, {} min left
 Stop the focus session
 Stopped; the rest wasn't converted
 Storage
+Sun {} to {}
 Sunset
 Synced lyrics
 System properties
@@ -701,6 +720,7 @@ Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type your town to see it here
 Typing
+UV index
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
 Unknown title
@@ -737,6 +757,7 @@ Weather, drives and a timer
 Weekday
 Weekly limit: {}% used
 Weekly limit: {}% used, resets {}
+Wet for the next hours
 What comes in and what goes out, right now.
 What drops down from the island
 What is playing
@@ -746,6 +767,7 @@ What you copy, kept for later
 Whatever you start shows up here
 When a network connects or disconnects
 When a window is open
+When it goes in or out, with the battery
 When nothing is playing
 When several apps have music, the island shows this one
 Where Browline goes
@@ -759,6 +781,7 @@ Wi-Fi
 Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
+Wind
 Windows
 Windows Security
 Windows Update
@@ -796,6 +819,7 @@ With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen
 With the app that uses the most of it
+With their battery, when they tell Windows
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Work it out
@@ -809,12 +833,15 @@ Your calendars
 Your info
 Your {} minute timer
 Yours
+left
 min
 not on this PC yet
 now
 permission wasn't given
 there is no app to update
 under 1 min
+until full
+until {}%
 {} PDFs
 {} a day
 {} bytes

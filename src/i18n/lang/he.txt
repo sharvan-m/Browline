@@ -433,7 +433,6 @@ Screen {}	מסך {}
 Screens	מסכים
 Screenshot	צילום מסך
 Screenshot key	מקש צילום מסך
-Screenshot taken	צילום המסך בוצע
 Scroll over the dock to turn the volume	גלול מעל תחנת העגינה כדי לשנות את עוצמת הקול
 Search	חיפוש
 Search key	מקש חיפוש
@@ -743,7 +742,6 @@ Ask {}	לשאול את {}
 Ask {}: {}	לשאול את {}: {}
 Calendar and reminders	לוח שנה ותזכורות
 Catch up	התעדכנות
-Copied, and kept under Make	הועתק ונשמר ביצירה
 Copy text	העתקת טקסט
 Decorate	קישוט
 Do	ביצוע
@@ -758,7 +756,6 @@ From the section you switch "Daily" on for under Decorate	מהמדור שבו מ
 Glance	מבט
 Jot	רישום
 Keep	שמירה כאן
-Kept under Make	נשמר ביצירה
 Left: memory in use. Right: the battery. A focus session fills them instead.	שמאל: זיכרון בשימוש. ימין: הסוללה. זמן ריכוז ממלא אותן במקום זאת.
 Lenses as gauges	עדשות כמחוונים
 Listen	האזנה
@@ -856,3 +853,33 @@ Windows system	מערכת Windows
 {} of {} GB	{} מתוך {} GB
 {} isn't open	{} לא פתוח
 Start it, then click the song again	הפעילו אותו ולחצו שוב על השיר
+Charger	מטען
+Charging	בטעינה
+Copied	הועתק
+Days	ימים
+Drop here	שחררו כאן
+Dry again around {}	שוב יבש בסביבות {}
+Feels like	מרגיש כמו
+File	קובץ
+Hours	שעות
+Humidity	לחות
+Image	תמונה
+No rain in the next hours	ללא גשם בשעות הקרובות
+Now	עכשיו
+On battery	על סוללה
+Plugged in	מחובר לחשמל
+Rain likely around {}	גשם צפוי בסביבות {}
+Saved	נשמר
+Saved and copied	נשמר והועתק
+Says text, image or file, never what is in it	אומר טקסט, תמונה או קובץ, אף פעם לא את התוכן
+Snow likely around {}	שלג צפוי בסביבות {}
+Something copied	משהו הועתק
+Sun {} to {}	שמש {} עד {}
+UV index	מדד UV
+Wet for the next hours	רטוב בשעות הקרובות
+When it goes in or out, with the battery	כשהוא מחובר או מנותק, עם הסוללה
+Wind	רוח
+With their battery, when they tell Windows	עם הסוללה שלהם, כשהם מדווחים ל-Windows
+left	נותרו
+until full	עד למילוי
+until {}%	עד {}%

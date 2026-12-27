@@ -395,7 +395,6 @@ Screen	Màn hình
 Screens	Màn hình
 Screenshot	Ảnh chụp màn hình
 Screenshot key	Phím chụp màn hình
-Screenshot taken	Đã chụp màn hình
 Scroll over the dock to turn the volume	Cuộn trên dock để chỉnh âm lượng
 Search	Tìm kiếm
 Search key	Phím tìm kiếm
@@ -742,7 +741,6 @@ Ask {}	Hỏi {}
 Ask {}: {}	Hỏi {}: {}
 Calendar and reminders	Lịch và lời nhắc
 Catch up	Xem lại tin
-Copied, and kept under Make	Đã sao chép và lưu trong mục Tạo
 Copy text	Chép chữ
 Decorate	Trang trí
 Do	Làm
@@ -757,7 +755,6 @@ From the section you switch "Daily" on for under Decorate	Từ mục bạn bật
 Glance	Xem nhanh
 Jot	Ghi
 Keep	Giữ
-Kept under Make	Đã lưu trong mục Tạo
 Left: memory in use. Right: the battery. A focus session fills them instead.	Trái: bộ nhớ đang dùng. Phải: pin. Khi tập trung, hai tròng hiện tiến độ thay vào đó.
 Lenses as gauges	Tròng kính làm đồng hồ đo
 Listen	Nghe
@@ -855,3 +852,33 @@ Windows system	Hệ thống Windows
 {} of {} GB	{} / {} GB
 {} isn't open	{} chưa mở
 Start it, then click the song again	Hãy mở lên rồi nhấp lại vào bài hát
+Charger	Bộ sạc
+Charging	Đang sạc
+Copied	Đã sao chép
+Days	Ngày
+Drop here	Thả vào đây
+Dry again around {}	Tạnh ráo khoảng {}
+Feels like	Cảm giác như
+File	Tệp
+Hours	Giờ
+Humidity	Độ ẩm
+Image	Hình ảnh
+No rain in the next hours	Không mưa trong vài giờ tới
+Now	Hiện tại
+On battery	Dùng pin
+Plugged in	Đã cắm điện
+Rain likely around {}	Có thể mưa khoảng {}
+Saved	Đã lưu
+Saved and copied	Đã lưu và sao chép
+Says text, image or file, never what is in it	Chỉ nói văn bản, hình ảnh hay tệp, không bao giờ nói nội dung
+Snow likely around {}	Có thể có tuyết khoảng {}
+Something copied	Có nội dung được sao chép
+Sun {} to {}	Mặt trời {} đến {}
+UV index	Chỉ số UV
+Wet for the next hours	Mưa trong vài giờ tới
+When it goes in or out, with the battery	Khi cắm hoặc rút, kèm mức pin
+Wind	Gió
+With their battery, when they tell Windows	Kèm mức pin, khi thiết bị báo cho Windows
+left	còn lại
+until full	đến khi đầy
+until {}%	đến {}%
