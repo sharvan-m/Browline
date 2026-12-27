@@ -49,6 +49,7 @@ use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
 use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
+use crate::ui::glint;
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
@@ -118,6 +119,8 @@ const ACCENT_WAIT_MS: u32 = 300;
 const TIMER_LYRIC: usize = 18;
 /// Now and then: is memory nearly full, may a fetched update go in?
 const TIMER_KEEP: usize = 19;
+/// Light goes across the notch's glasses.
+const TIMER_GLINT: usize = 22;
 const GLYPH_DONE: char = '\u{E73E}';
 const KEEP_MS: u32 = 20_000;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
@@ -208,6 +211,8 @@ pub struct App {
     shape_animations: usize,
     /// The closed island's new content is still to be drawn (`TIMER_CONTENT`).
     content_due: bool,
+    /// When light last went over the glasses.
+    glint: Option<u64>,
     /// How many quick looks at the windows are left (`TIMER_LOOK`).
     quick_looks: u32,
     shrinking: bool,
@@ -478,8 +483,9 @@ fn focus_text() -> Option<String> {
 }
 
 /// The closed island with nothing going on: the glasses in the middle, the
-/// time beside them if asked for (`clock`), what is left of a running timer beside them, and a mark for unread notifications.
-pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, lenses: Lenses, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, clock: Option<Face>, scale: f32) {
+/// time beside them if asked for (`clock`), what is left of a running timer beside them, and a mark for unread
+/// notifications. Returns where the glasses are.
+pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, lenses: Lenses, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, clock: Option<Face>, scale: f32) -> RectF {
     let st = TextStyle { size: IDLE_TEXT * scale, weight: 600, color: theme.accent, ..TextStyle::default() };
     let size = FACE_TEXT * scale;
     let gap = if clock.is_some() { 11.0 } else { 7.0 } * scale;
@@ -495,7 +501,8 @@ pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, len
     let w = (LOGO_W * scale).min(area.w - beside - 2.0 * IDLE_PAD).max(20.0);
     let h = w * 0.4;
     let mut x = area.x + (area.w - w - beside) / 2.0;
-    p.glasses_filled(RectF { x, y: area.y + (area.h - h) / 2.0, w, h }, theme.accent, theme.text, lenses);
+    let glasses = RectF { x, y: area.y + (area.h - h) / 2.0, w, h };
+    p.glasses_filled(glasses, theme.accent, theme.text, lenses);
     x += w + gap;
     if let Some((w, t)) = time {
         let r = RectF { x, w, ..area };
@@ -508,6 +515,7 @@ pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, len
     if let (Some(d), Some(w)) = (dot, mark) {
         draw_indicator(p, &d, RectF { x, w, ..area }, 9.0 * scale, theme.accent);
     }
+    glasses
 }
 
 /// The closed island with nothing going on: the time, the day (or what is
@@ -683,6 +691,7 @@ impl App {
             target_rect: RectI::default(),
             shape_animations: 0,
             content_due: false,
+            glint: None,
             quick_looks: 0,
             shrinking: false,
             area: RectI::default(),
@@ -1239,6 +1248,29 @@ impl App {
         self.redraw();
         let _ = self.visual.fade_content(1.0, FADE_IN_MS, 0);
         self.update_bars();
+        let now = Self::now_ms();
+        if self.size == SizeClass::Idle && self.shows_logo() && self.visual.is_seen() && glint::rested(self.glint, now) && glint::wanted() {
+            self.glint = Some(now + u64::from(glint::WAIT_MS));
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_GLINT, glint::WAIT_MS, None);
+            }
+        }
+    }
+
+    /// One picture of the glint; the last one is the glasses without it.
+    fn glint_frame(&mut self) {
+        let shown = self.size == SizeClass::Idle && !self.content_due;
+        let goes_on = shown && glint::at(self.glint, Self::now_ms().max(self.glint.unwrap_or(0))).is_some();
+        unsafe {
+            if goes_on {
+                SetTimer(Some(self.hwnd()), TIMER_GLINT, glint::FRAME_MS, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_GLINT);
+            }
+        }
+        if shown {
+            self.redraw();
+        }
     }
 
     /// Something else is drawn now; whether anything was still to come.
@@ -1419,6 +1451,7 @@ impl App {
         let face = Face::of(&self.cfg.current.island);
         let beside = (self.cfg.current.island.idle == Idle::Both).then_some(face);
         let gauges_on = self.cfg.current.island.gauges;
+        let glint = glint::at(self.glint, Self::now_ms());
         let slide = &mut self.tab_slide;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
@@ -1458,7 +1491,10 @@ impl App {
                     let clock = RectF { w: full.w - usage_w, ..full };
                     let countdown = panels.iter().find_map(|p| p.countdown()).or_else(focus_text);
                     if logo {
-                        draw_logo(p, clock, &theme, lenses(gauges_on, theme.accent), dot, countdown, beside, clock_scale);
+                        let glasses = draw_logo(p, clock, &theme, lenses(gauges_on, theme.accent), dot, countdown, beside, clock_scale);
+                        if let Some(t) = glint {
+                            p.glasses_glint(glasses, t);
+                        }
                     } else {
                         draw_idle(p, clock, &theme, date, face, dot, countdown, clock_scale);
                     }
@@ -2851,6 +2887,10 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_GLINT => {
+                self.glint_frame();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_CONTENT => {
                 self.show_closed_content();
                 Some(LRESULT(0))
@@ -3926,7 +3966,15 @@ mod tests {
             ("closed_gauges", gauges(0.62, Some(80), theme.accent), None, None),
             ("closed_gauges_warn", gauges(0.95, Some(15), theme.accent), None, None),
         ] {
-            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, None, 1.0));
+            crate::ui::painter::shot::clear(name, 112, 30, |p| {
+                draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, None, 1.0);
+            });
+        }
+        for t in [2, 4, 6, 8] {
+            crate::ui::painter::shot::clear(&format!("closed_glint_{t}"), 112, 30, |p| {
+                let at = draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, none, None, None, None, 1.0);
+                p.glasses_glint(at, t as f32 / 10.0);
+            });
         }
         // The Dynamic Island while music plays; its bars move by themselves on
         // top of what is drawn, so they stand still here.
@@ -3961,7 +4009,9 @@ mod tests {
         for style in crate::config::ClockStyle::ALL {
             let face = Face { style, tint: true };
             let name = format!("clock_{style:?}").to_lowercase();
-            crate::ui::painter::shot::clear(&name, 148, 32, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 148.0, h: 32.0 }, &theme, none, None, None, Some(face), 1.0));
+            crate::ui::painter::shot::clear(&name, 148, 32, |p| {
+                draw_logo(p, RectF { x: 0.0, y: 0.0, w: 148.0, h: 32.0 }, &theme, none, None, None, Some(face), 1.0);
+            });
             crate::ui::painter::shot::clear(&format!("{name}_day"), 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, face, None, None, 1.0));
         }
     }

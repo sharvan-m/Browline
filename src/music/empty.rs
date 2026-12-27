@@ -160,7 +160,6 @@ fn logo(target: &str) -> Option<Brand> {
 pub struct Last {
     pub title: String,
     pub artist: String,
-    pub art: Option<ID2D1Bitmap1>,
 }
 
 fn second_line(last: Option<&Last>) -> String {
@@ -171,8 +170,8 @@ fn second_line(last: Option<&Last>) -> String {
     }
 }
 
-/// A pair of browlines at rest, what played last in one of the lenses.
-fn draw_glasses(p: &mut Painter, x: f32, y: f32, art: Option<&ID2D1Bitmap1>) {
+/// A pair of browlines at rest, and light on its way across them.
+fn draw_glasses(p: &mut Painter, x: f32, y: f32, glint: Option<f32>) {
     let theme = p.theme.clone();
     let light = |a: u8| Rgba(theme.text.0, theme.text.1, theme.text.2, a);
     let u = GLASSES_W / 40.0;
@@ -184,10 +183,10 @@ fn draw_glasses(p: &mut Painter, x: f32, y: f32, art: Option<&ID2D1Bitmap1>) {
         let at = |dx: f32, dy: f32| Vector2 { x: l.x + dx * l.w, y: l.y + dy * l.h };
         p.fill_polygon(&[at(0.58, 0.2), at(0.76, 0.2), at(0.42, 0.95), at(0.24, 0.95)], light(0x12));
     }
-    if let Some(bmp) = art {
-        p.image(bmp, lens(0).inset(3.0), 8.0);
-    }
     p.glasses(x, y, GLASSES_W, theme.accent, light(0x90));
+    if let Some(t) = glint {
+        p.glasses_glint(RectF { x, y, w: GLASSES_W, h: GLASSES_W * 0.4 }, t);
+    }
 }
 
 /// The places to start something, one under the other.
@@ -216,12 +215,12 @@ fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, 
     }
 }
 
-pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) {
+pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, glint: Option<f32>, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     let list_h = if places.iter().any(|p| p.name.is_some()) { places.len() as f32 * (PILL_H + PILL_GAP) - PILL_GAP } else { PILL_H };
     let block = 62.0 + list_h;
     let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
-    draw_glasses(p, area.x + 14.0, (area.y + area.h / 2.0 - 32.0).round(), last.and_then(|l| l.art.as_ref()));
+    draw_glasses(p, area.x + 14.0, (area.y + area.h / 2.0 - 32.0).round(), glint);
     let x = area.x + 14.0 + GLASSES_W + TEXT_GAP;
     let text = RectF { x, w: area.x + area.w - x, ..area };
     let title = TextStyle { size: 20.0, weight: 700, color: theme.text, ..TextStyle::default() };
@@ -282,7 +281,7 @@ mod tests {
 
     #[test]
     fn says_what_played_last() {
-        let last = |title: &str, artist: &str| Last { title: title.into(), artist: artist.into(), art: None };
+        let last = |title: &str, artist: &str| Last { title: title.into(), artist: artist.into() };
         assert_eq!(second_line(Some(&last("Song", "Band"))), "Last: Song · Band");
         assert_eq!(second_line(Some(&last("Video", ""))), "Last: Video");
         assert_eq!(second_line(None), "Whatever you start shows up here");
@@ -305,10 +304,20 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_music_resting() {
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target, icon: None }).collect();
+        let last = Last { title: "Slow Rivers".into(), artist: "Mira Vale".into() };
+        for (name, glint) in [("tab-music-resting", None), ("tab-music-resting-glint", Some(0.4))] {
+            crate::ui::painter::shot::tab_as(name, crate::panels::PanelId::Music, |p, area, hits| draw(p, area, Some(&last), glint, &places, &mut Brands::default(), hits));
+        }
+    }
+
+    #[test]
     fn every_place_can_be_clicked() {
         let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target, icon: None }).collect();
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, &places, &mut Brands::default(), &mut hits));
+        crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, None, &places, &mut Brands::default(), &mut hits));
         assert_eq!(hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), [Action::Listen(0), Action::Listen(1), Action::Listen(2)]);
     }
 }

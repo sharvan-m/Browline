@@ -874,7 +874,9 @@ impl View {
         match isl.idle {
             Idle::Logo => p.glasses(closed.x + closed.w / 2.0 - 18.0, closed.y + closed.h / 2.0 - 7.0, 36.0, theme.accent, theme.text),
             Idle::Clock => crate::app::draw_idle(p, closed, theme, isl.clock_date, face, None, None, 1.0),
-            Idle::Both => crate::app::draw_logo(p, closed, theme, [(0.0, theme.accent); 2], None, None, Some(face), 1.0),
+            Idle::Both => {
+                crate::app::draw_logo(p, closed, theme, [(0.0, theme.accent); 2], None, None, Some(face), 1.0);
+            }
             _ => {}
         }
         let (w, h) = crate::layout::island_size_dip(isl, crate::layout::SizeClass::Expanded);

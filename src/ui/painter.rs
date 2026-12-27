@@ -610,12 +610,17 @@ impl Painter<'_> {
 
     /// `c` at `alpha` by `from`, clear by `to`.
     fn gradient(&self, c: Rgba, alpha: u8, from: Vector2, to: Vector2) -> Option<ID2D1LinearGradientBrush> {
-        let stop = |position: f32, a: u8| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) };
+        self.stops(c, &[(0.0, alpha), (1.0, 0x00)], from, to)
+    }
+
+    /// `c` in as many strengths, each at its part of the way.
+    fn stops(&self, c: Rgba, strengths: &[(f32, u8)], from: Vector2, to: Vector2) -> Option<ID2D1LinearGradientBrush> {
+        let list: Vec<_> = strengths.iter().map(|&(position, a)| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) }).collect();
         // The render-target overload (the device context's has more knobs).
         let rt: &ID2D1RenderTarget = &self.ctx;
         unsafe {
             let stops = rt
-                .CreateGradientStopCollection(&[stop(0.0, alpha), stop(1.0, 0x00)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+                .CreateGradientStopCollection(&list, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
                 .ok()?;
             let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: from, endPoint: to };
             self.ctx.CreateLinearGradientBrush(&props, None, &stops).ok()
@@ -929,6 +934,30 @@ impl Painter<'_> {
     /// Browline glasses, `w` wide: heavy brows over fine rims. 
     pub fn glasses(&mut self, x: f32, y: f32, w: f32, brow: Rgba, rim: Rgba) {
         self.glasses_filled(RectF { x, y, w, h: w * 0.4 }, brow, rim, [(0.0, rim); 2]);
+    }
+
+    /// Light on its way across the glasses at `at`, `t` (0 to 1) of the way:
+    /// a slanted band, on the glass and a little on the brows.
+    pub fn glasses_glint(&mut self, at: RectF, t: f32) {
+        const SLANT: f32 = 0.5;
+        let u = at.w / 40.0;
+        // White on dark glass; on light glass that would not be seen.
+        let light = if crate::config::accent::luminance(self.theme.text) > 0.4 { Rgba(0xFF, 0xFF, 0xFF, 0xFF) } else { self.theme.accent };
+        let half = 5.5 * u;
+        let mid = Vector2 { x: at.x - half * 1.5 + (at.w + half * 3.0) * t, y: at.y + 8.0 * u };
+        let side = |d: f32| Vector2 { x: mid.x + d, y: mid.y + d * SLANT };
+        let Some(band) = self.stops(light, &[(0.0, 0x00), (0.5, 0xC0), (1.0, 0x00)], side(-half), side(half)) else { return };
+        for lens in [at.x, at.x + 22.0 * u] {
+            let r = RectF { x: lens + 1.0 * u, y: at.y + 2.0 * u, w: 16.0 * u, h: 14.0 * u };
+            let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: 6.0 * u, radiusY: 6.0 * u };
+            let brow = [(0.0, 0.0), (18.0, 0.0), (18.0, 4.0), (15.0, 5.6), (3.0, 5.6), (0.0, 4.0)].map(|(dx, dy)| Vector2 { x: lens + dx * u, y: at.y + dy * u });
+            self.push_clip(RectF { y: at.y + 5.6 * u, h: 12.0 * u, ..r });
+            unsafe { self.ctx.FillRoundedRectangle(&rr, &band) }
+            self.pop_clip();
+            if let Some(geo) = self.geometry(&brow, true) {
+                unsafe { self.ctx.FillGeometry(&geo, &band, None) }
+            }
+        }
     }
 
     /// The same with each lens filled from its bottom up, so far (0 to 1) and

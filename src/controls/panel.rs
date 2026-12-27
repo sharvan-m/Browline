@@ -1,6 +1,6 @@
-//! The Quick Controls tab, laid out like Windows' quick settings: volume
-//! (with the output device) and brightness on the left, two pages of
-//! tiles on the right, battery and a settings button underneath. The work
+//! The Adjust tab: two thick sliders with their names inside them, every
+//! switch at once as round buttons, and the sound's device, the battery and
+//! Windows' settings underneath. The work
 //! runs on a service thread that exists only while the tab is open.
 
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -61,7 +61,6 @@ pub enum CtlAction {
     Toggle(TileId),
     /// The tile's › part, or a tile that opens something.
     More(TileId),
-    Page(usize),
     Settings,
     /// Back from an in-island page to the tiles.
     Back,
@@ -282,33 +281,32 @@ pub struct TileSpec {
     pub kind: TileKind,
 }
 
-pub const TILES_PER_PAGE: usize = 6;
 /// Slider updates go out at most this often while dragging (~30 Hz).
 const SEND_EVERY_MS: u64 = 33;
 const GAP: f32 = 10.0;
-/// Between the tiles of one page.
+/// Between the buttons underneath.
 const TILE_GAP: f32 = 8.0;
-/// The round button or icon at the top of the volume and brightness cards.
-const CARD_ICON: f32 = 28.0;
-const CARD_GLYPH: f32 = 14.0;
-const CARD_PAD: f32 = 10.0;
-/// Between the rows inside those cards.
-const ROW_GAP: f32 = 5.0;
-const BAR_H: f32 = 18.0;
-/// A card: icon and heading over a large slider.
-const CARD_H: f32 = CARD_PAD + CARD_ICON + ROW_GAP + BAR_H + CARD_PAD;
-/// A quick tile is never taller than this, so a big island keeps low ones.
-const TILE_MAX_H: f32 = 56.0;
-/// Tiles side by side.
-const TILE_COLUMNS: usize = 3;
-/// The round picture on a tile.
-const TILE_ICON: f32 = 30.0;
+/// A thick slider, and its corners.
+const PILL_H: f32 = 44.0;
+const PILL_R: f32 = 16.0;
+/// Room for its picture, which mutes or changes the screen.
+const PILL_FACE: f32 = 40.0;
+/// Room for "100%" at its end.
+const PERCENT_W: f32 = 46.0;
+/// The round buttons: how many in a row, how large, and the name's line.
+const TILE_COLUMNS: usize = 6;
+const TILE_ROUND: f32 = 37.0;
+const TILE_NAME_H: f32 = 16.0;
+const TILE_NAME_GAP: f32 = 3.0;
+/// From a long name's first line to its second.
+const TILE_NAME_2: f32 = 12.0;
+/// No further apart than this, so that a big island keeps them together.
+const TILE_MAX_H: f32 = 74.0;
 /// The sound's device, the battery and Windows' settings under the tiles.
 const FOOT_H: f32 = 30.0;
 /// The button under an empty page's text.
 const HELP_W: f32 = 120.0;
 const HELP_H: f32 = 28.0;
-const DOTS_W: f32 = 16.0;
 const ROW_H: f32 = 28.0;
 const OUTPUT_ROW_H: f32 = 25.0;
 const OUTPUT_GAP: f32 = 2.0;
@@ -327,11 +325,6 @@ const GLYPH_MUTE: char = '\u{E74F}';
 const GLYPH_VOLUME: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
 const GLYPH_SUN: char = '\u{E706}';
 const GLYPH_SWITCH: char = '\u{E8AB}';
-/// The brightness card's screen chip.
-const SCREEN_CHIP_W: f32 = 96.0;
-const SCREEN_CHIP_H: f32 = 22.0;
-/// Room for "100%" after the brightness slider.
-const PERCENT_W: f32 = 42.0;
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
 const GLYPH_CHEVRON: char = '\u{E76C}';
 const GLYPH_BACK: char = '\u{E72B}';
@@ -476,10 +469,6 @@ fn fade(c: Rgba, a: u8) -> Rgba {
     Rgba(c.0, c.1, c.2, a)
 }
 
-fn pages(n: usize) -> usize {
-    n.div_ceil(TILES_PER_PAGE).max(1)
-}
-
 pub struct ControlsPanel {
     service: Option<Service>,
     open: bool,
@@ -490,10 +479,6 @@ pub struct ControlsPanel {
     outputs_scroll: f32,
     apps_open: bool,
     apps_scroll: f32,
-    page: usize,
-    /// Where the pages are scrolled to while the wheel glides between them
-    /// (DIP); none when the page is simply the one chosen.
-    page_scroll: Option<f32>,
     detail: Option<DetailKind>,
     detail_scroll: f32,
     /// A network or device being connected (cleared by the next state).
@@ -512,8 +497,6 @@ impl ControlsPanel {
             outputs_scroll: 0.0,
             apps_open: false,
             apps_scroll: 0.0,
-            page: 0,
-            page_scroll: None,
             detail: None,
             detail_scroll: 0.0,
             pending: None,
@@ -568,56 +551,29 @@ impl ControlsPanel {
     }
 
     fn draw_volume(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
-        let theme = p.theme.clone();
-        card(p, r);
         let (level, muted) = st.volume.unwrap_or((0.0, false));
         let has = st.volume.is_some();
-        let btn = RectF { x: r.x + CARD_PAD, y: r.y + CARD_PAD, w: CARD_ICON, h: CARD_ICON };
-        let (bg, fg) = if muted { (fade(DANGER, 0x38), DANGER) } else { (fade(theme.text, 0x18), theme.text) };
-        p.round_rect(btn, CARD_ICON / 2.0, bg);
-        p.icon(volume_glyph(level, muted), btn, CARD_GLYPH, fg);
+        let words = Pill { glyph: volume_glyph(level, muted), name: tr("Volume"), more: None, value: has.then(|| percent(level)) };
+        draw_pill(p, r, level, has && !muted, &words);
         if has {
-            hits.push(HitRegion { rect: btn, action: Action::Ctl(CtlAction::SpeakerMute), drag: false });
+            slider_hit(r, Slider::Volume, hits);
+            hits.push(HitRegion { rect: RectF { w: PILL_FACE, ..r }, action: Action::Ctl(CtlAction::SpeakerMute), drag: false });
         }
-        heading(p, r, btn, tr("Volume"), has.then(|| percent(level)).as_deref());
-        let bar = RectF { x: r.x + CARD_PAD + 2.0, y: btn.y + btn.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - 4.0, h: BAR_H };
-        draw_slider(p, bar, level, has && !muted, Slider::Volume, has, hits);
     }
 
     fn draw_brightness(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
-        let theme = p.theme.clone();
-        card(p, r);
         let has = st.brightness.is_some();
-        let level = st.brightness.unwrap_or(0.0);
-        let top = r.y + CARD_PAD;
-        let ico = RectF { x: r.x + CARD_PAD, y: top, w: CARD_ICON, h: CARD_ICON };
-        p.round_rect(ico, CARD_ICON / 2.0, fade(theme.text, 0x18));
-        p.icon(GLYPH_SUN, ico, CARD_GLYPH, if has { theme.text } else { theme.subtext });
-        // With more than one screen, a chip in the percentage's place names
-        // the one the slider changes; a click goes on to the next.
-        match st.screen.filter(|_| st.screens > 1) {
-            Some(screen) => {
-                heading(p, r, ico, tr("Brightness"), None);
-                let chip = screen_chip(r, ico);
-                p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
-                let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-                p.text(&screen_name(screen), RectF { x: chip.x + 9.0, w: chip.w - 30.0, ..chip }, &t);
-                p.icon(GLYPH_SWITCH, RectF { x: chip.x + chip.w - 22.0, w: 16.0, ..chip }, 10.0, theme.subtext);
-                hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::SwitchScreen), drag: false });
-            }
-            None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
-        }
-        let row = RectF { x: r.x + CARD_PAD + 2.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - 4.0, h: BAR_H };
-        let bar = brightness_bar(row, st.screens > 1 && st.screen.is_some());
+        // With more than one screen it names the one it changes; a click on
+        // that goes on to the next.
+        let screen = st.screen.filter(|_| st.screens > 1).map(screen_name);
+        let name = if has { tr("Brightness") } else { tr("Not adjustable on this screen") };
+        let words = Pill { glyph: GLYPH_SUN, name, more: screen.as_deref(), value: st.brightness.map(percent) };
+        draw_pill(p, r, st.brightness.unwrap_or(0.0), true, &words);
         if has {
-            draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
-            if bar.w < row.w {
-                let t = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-                p.text(&percent(level), RectF { y: row.y - 6.0, h: row.h + 12.0, ..row }, &t);
-            }
-        } else {
-            let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-            p.text(tr("Not adjustable on this screen"), row, &t);
+            slider_hit(r, Slider::Brightness, hits);
+        }
+        if screen.is_some() {
+            hits.push(HitRegion { rect: screen_part(r), action: Action::Ctl(CtlAction::SwitchScreen), drag: false });
         }
     }
 
@@ -872,45 +828,10 @@ impl ControlsPanel {
         hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
     }
 
-    fn draw_tiles(&mut self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
+    fn draw_tiles(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let all = present_first(tiles(st));
-        let n_pages = pages(all.len());
-        // The pages lie one under the other. The wheel glides between them;
-        // the page lit in the dots is the one that is nearest.
-        let grid = RectF { w: r.w - DOTS_W, ..r };
-        let pos = self.page_scroll.unwrap_or(self.page.min(n_pages - 1) as f32 * r.h).clamp(0.0, (n_pages - 1) as f32 * r.h);
-        let page = ((pos / r.h).round() as usize).min(n_pages - 1);
-        self.page = page;
-        if n_pages > 1 {
-            crate::ui::scroll::report_paged(grid, pos, n_pages as f32 * r.h, r.h);
-        }
-        let cells = tile_cells(r);
-        let first_hit = hits.len();
-        p.push_clip(grid);
-        for k in 0..n_pages {
-            let dy = k as f32 * r.h - pos;
-            if dy.abs() >= r.h {
-                continue;
-            }
-            for (t, cell) in all.iter().skip(k * TILES_PER_PAGE).take(TILES_PER_PAGE).zip(cells.iter()) {
-                draw_tile(p, RectF { y: cell.y + dy, ..*cell }, t, hits);
-            }
-        }
-        p.pop_clip();
-        // Tiles scrolled out of view must not take clicks.
-        let tail: Vec<HitRegion> = hits.split_off(first_hit);
-        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > grid.y && h.rect.y < grid.y + grid.h));
-        if n_pages > 1 {
-            let theme = p.theme.clone();
-            let cx = r.x + r.w - 2.0;
-            const EACH: f32 = 26.0;
-            let top = r.y + (r.h - n_pages as f32 * EACH) / 2.0;
-            for i in 0..n_pages {
-                let hit = RectF { x: r.x + r.w - DOTS_W, y: top + i as f32 * EACH, w: DOTS_W, h: EACH };
-                let c = if i == page { theme.accent } else { fade(theme.subtext, 0x50) };
-                p.bar(RectF { x: cx - 2.0, y: hit.y + 4.0, w: 4.0, h: EACH - 8.0 }, c);
-                hits.push(HitRegion { rect: hit, action: Action::Ctl(CtlAction::Page(i)), drag: false });
-            }
+        for (t, cell) in all.iter().zip(tile_cells(r, all.len())) {
+            draw_tile(p, cell, t, hits);
         }
     }
 }
@@ -1003,16 +924,10 @@ fn button_w(p: &Painter, label: &str, r: RectF) -> f32 {
     (p.text_width(label, &button_style(p.theme.text)).ceil() + 24.0).clamp(88.0, (r.w * 0.4).max(88.0))
 }
 
-/// Where the brightness card's screen chip goes: at the right of its
-/// heading, level with the icon.
-fn screen_chip(card: RectF, icon: RectF) -> RectF {
-    RectF { x: card.x + card.w - CARD_PAD - SCREEN_CHIP_W, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w: SCREEN_CHIP_W, h: SCREEN_CHIP_H }
-}
-
-/// The brightness slider in its `row`: shorter when the percentage stands at
-/// its end, as the screen's chip has its place in the heading.
-fn brightness_bar(row: RectF, chip: bool) -> RectF {
-    RectF { w: if chip { row.w - PERCENT_W } else { row.w }, ..row }
+/// The part of the brightness slider that names the screen.
+fn screen_part(r: RectF) -> RectF {
+    let w = ((r.w - PILL_FACE - PERCENT_W) * 0.5).max(0.0);
+    RectF { x: r.x + r.w - PERCENT_W - w, w, ..r }
 }
 
 /// "Built-in screen", "Screen 1", "Screen 2"...
@@ -1024,47 +939,87 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
     }
 }
 
-/// Where a page's six tiles go in `r`: three across, two down, from the top.
-fn tile_cells(r: RectF) -> Vec<RectF> {
-    let (across, down) = (TILE_COLUMNS as f32, TILES_PER_PAGE.div_ceil(TILE_COLUMNS) as f32);
-    let w = (r.w - DOTS_W - (across - 1.0) * TILE_GAP) / across;
-    let h = ((r.h - (down - 1.0) * TILE_GAP) / down).min(TILE_MAX_H);
-    (0..TILES_PER_PAGE)
-        .map(|i| RectF { x: r.x + (i % TILE_COLUMNS) as f32 * (w + TILE_GAP), y: r.y + (i / TILE_COLUMNS) as f32 * (h + TILE_GAP), w, h })
-        .collect()
+/// Where `n` round buttons go in `r`, each with the room for its name.
+fn tile_cells(r: RectF, n: usize) -> Vec<RectF> {
+    let rows = n.div_ceil(TILE_COLUMNS).max(1) as f32;
+    let (w, h) = (r.w / TILE_COLUMNS as f32, (r.h / rows).min(TILE_MAX_H));
+    let top = r.y + (r.h - rows * h) / 2.0;
+    (0..n).map(|i| RectF { x: r.x + (i % TILE_COLUMNS) as f32 * w, y: top + (i / TILE_COLUMNS) as f32 * h, w, h }).collect()
 }
 
-/// A tile's name on one line, or on two if it is cut at a space; long words
-/// get smaller letters.
-fn tile_name<'a>(p: &Painter, s: &'a str, w: f32, st: TextStyle) -> (&'a str, Option<&'a str>, TextStyle) {
-    let wide = |s: &str, st: &TextStyle| p.text_width(s, st);
-    if wide(s, &st) <= w {
-        return (s, None, st);
+/// A name that doesn't fit gets smaller letters, down to a size that can
+/// still be read.
+fn tile_name(p: &Painter, s: &str, w: f32, st: TextStyle) -> TextStyle {
+    let wide = p.text_width(s, &st);
+    if wide <= w { st } else { TextStyle { size: (st.size * w / wide).max(9.5), ..st } }
+}
+
+/// A name too long for one line, cut at the space that leaves the shortest
+/// lines.
+fn two_lines<'a>(p: &Painter, s: &'a str, w: f32, st: &TextStyle) -> (&'a str, Option<&'a str>) {
+    if p.text_width(s, st) <= w {
+        return (s, None);
     }
-    let cut = s.match_indices(' ').map(|(i, _)| (&s[..i], s[i + 1..].trim_start())).min_by(|a, b| wide(a.0, &st).max(wide(a.1, &st)).total_cmp(&wide(b.0, &st).max(wide(b.1, &st))));
-    let longest = cut.map_or(wide(s, &st), |(a, b)| wide(a, &st).max(wide(b, &st)));
-    let st = TextStyle { size: (st.size * (w / longest).min(1.0)).max(10.5), ..st };
-    match cut {
-        Some((a, b)) => (a, Some(b), st),
-        None => (s, None, st),
-    }
+    let wider = |(a, b): (&str, &str)| p.text_width(a, st).max(p.text_width(b, st));
+    let cut = s.match_indices(' ').map(|(i, _)| (&s[..i], s[i + 1..].trim_start())).min_by(|a, b| wider(*a).total_cmp(&wider(*b)));
+    cut.map_or((s, None), |(a, b)| (a, Some(b)))
 }
 
 /// Volume and brightness side by side.
-fn top_cards(top: RectF) -> (RectF, RectF) {
+fn top_pills(top: RectF) -> (RectF, RectF) {
     let w = (top.w - GAP) / 2.0;
     (RectF { w, ..top }, RectF { x: top.x + w + GAP, w, ..top })
 }
 
-fn heading(p: &mut Painter, card: RectF, icon: RectF, label: &str, value: Option<&str>) {
+/// What stands inside a thick slider.
+struct Pill<'a> {
+    glyph: char,
+    name: &'a str,
+    /// The screen it changes.
+    more: Option<&'a str>,
+    value: Option<String>,
+}
+
+/// A thick slider: filled up to its value, its words in the colour that
+/// reads on what is behind them.
+fn draw_pill(p: &mut Painter, r: RectF, value: f32, live: bool, words: &Pill) {
     let theme = p.theme.clone();
-    let row = RectF { x: icon.x + icon.w + 8.0, w: card.x + card.w - icon.x - icon.w - 22.0, ..icon };
-    let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
-    p.text(label, row, &t);
-    if let Some(v) = value {
-        let s = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-        p.text(v, row, &s);
+    p.round_rect(r, PILL_R, fade(theme.text, 0x1C));
+    let write = |p: &mut Painter, ink: Rgba| {
+        p.icon(words.glyph, RectF { x: r.x + 4.0, w: PILL_FACE - 4.0, ..r }, 16.0, ink);
+        let st = TextStyle { size: 13.0, weight: 600, color: ink, ..TextStyle::default() };
+        let part = screen_part(r);
+        let end = if words.more.is_some() { part.x - 6.0 } else if words.value.is_some() { r.x + r.w - PERCENT_W } else { r.x + r.w - 10.0 };
+        let x = r.x + PILL_FACE + 4.0;
+        let room = RectF { x, w: (end - x).max(0.0), ..r };
+        let st = tile_name(p, words.name, room.w, st);
+        p.text(words.name, room, &st);
+        if let Some(more) = words.more {
+            p.icon(GLYPH_SWITCH, RectF { x: part.x, w: 14.0, ..r }, 10.0, ink);
+            p.text(more, RectF { x: part.x + 18.0, w: (part.w - 18.0).max(0.0), ..r }, &TextStyle { size: 11.0, weight: 400, ..st });
+        }
+        if let Some(v) = &words.value {
+            p.text(v, RectF { x: r.x + r.w - PERCENT_W, w: PERCENT_W - 12.0, ..r }, &TextStyle { size: 12.0, weight: 600, color: ink, align: Align::Right, ..TextStyle::default() });
+        }
+    };
+    let off = if words.value.is_some() { theme.text } else { theme.subtext };
+    let split = (r.w * value.clamp(0.0, 1.0)).round();
+    p.push_clip(RectF { x: r.x + split, w: r.w - split, ..r });
+    write(p, off);
+    p.pop_clip();
+    if split > 0.0 {
+        // Muted, it is only a shade.
+        let c = if live { theme.accent } else { fade(theme.text, 0x30) };
+        p.push_clip(RectF { w: split, ..r });
+        p.round_rect(r, PILL_R, c);
+        let ink = if live { p.ink_on(c) } else { theme.text };
+        write(p, ink);
+        p.pop_clip();
     }
+}
+
+fn slider_hit(r: RectF, which: Slider, hits: &mut Vec<HitRegion>) {
+    hits.push(HitRegion { rect: r, action: Action::Ctl(CtlAction::Slider(which)), drag: true });
 }
 
 fn draw_slider(p: &mut Painter, bar: RectF, value: f32, live: bool, which: Slider, enabled: bool, hits: &mut Vec<HitRegion>) {
@@ -1077,61 +1032,67 @@ fn draw_slider(p: &mut Painter, bar: RectF, value: f32, live: bool, which: Slide
     }
 }
 
-/// A tile: its picture in a circle, lit together with the tile when it is on,
-/// its name, and under that whether it is on; one that opens a page has an
-/// arrow at its end.
+/// A round button, filled when it is on, with its name under it. One that
+/// opens a page has an arrow after its name; for Wi-Fi and Bluetooth the
+/// button switches and the name opens the page.
 fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     let live = t.state != TileState::Missing;
-    let on = t.state == TileState::On;
-    p.card(cell);
-    if on {
-        p.round_rect(cell, 14.0, fade(theme.accent, 0x26));
-    }
-    let face = RectF { x: cell.x + 8.0, y: cell.y + (cell.h - TILE_ICON) / 2.0, w: TILE_ICON, h: TILE_ICON };
+    const ARROW: f32 = 11.0;
+    let arrow = live && matches!(t.kind, TileKind::Split | TileKind::Open(true));
+    let st = TextStyle { size: 11.0, weight: if t.state == TileState::On { 600 } else { 400 }, ..TextStyle::default() };
+    let room = cell.w - 4.0 - if arrow { ARROW } else { 0.0 };
+    // A long name goes on in a second line where there is height for one.
+    let one = TILE_ROUND + TILE_NAME_GAP + TILE_NAME_H;
+    // Its room is kept free in every button, so that a row stays level.
+    let spare = if cell.h >= one + TILE_NAME_2 { TILE_NAME_2 } else { 0.0 };
+    let (first, rest) = if spare > 0.0 { two_lines(p, &t.label, room, &st) } else { (t.label.as_str(), None) };
+    let top = cell.y + ((cell.h - one - spare) / 2.0).max(0.0);
+    let face = RectF { x: cell.x + (cell.w - TILE_ROUND) / 2.0, y: top, w: TILE_ROUND, h: TILE_ROUND };
     let (bg, fg) = match t.state {
         TileState::On => (theme.accent, p.ink_on(theme.accent)),
-        TileState::Off => (fade(theme.text, 0x16), theme.text),
-        TileState::Missing => (fade(theme.text, 0x08), fade(theme.subtext, 0x60)),
+        TileState::Off => (fade(theme.text, 0x1C), theme.text),
+        TileState::Missing => (fade(theme.text, 0x0A), fade(theme.subtext, 0x60)),
     };
-    p.round_rect(face, TILE_ICON / 2.0, bg);
-    p.icon(t.glyph, face, 15.0, fg);
-    let arrow = matches!(t.kind, TileKind::Split | TileKind::Open(true));
-    let more = RectF { x: cell.x + cell.w - 26.0, w: 26.0, ..cell };
-    let end = if arrow { more.x + 2.0 } else { cell.x + cell.w - 8.0 };
-    let x = face.x + face.w + 8.0;
-    let faint = fade(theme.subtext, 0x90);
-    let label = TextStyle { size: 12.5, weight: 600, color: if live { theme.text } else { faint }, ..TextStyle::default() };
-    let room = RectF { x, w: end - x, ..cell };
-    let (first, rest, label) = tile_name(p, &t.label, room.w, label);
-    let mid = cell.y + cell.h / 2.0;
-    let status = match t.state {
-        TileState::On => Some(tr("On")),
-        TileState::Off if !matches!(t.kind, TileKind::Open(_)) => Some(tr("Off")),
-        _ => None,
-    };
-    match (rest, status) {
-        (None, None) => p.text(first, room, &label),
-        (second, status) => {
-            p.text(first, RectF { y: mid - 16.0, h: 16.0, ..room }, &label);
-            let low = RectF { y: mid, h: 16.0, ..room };
-            match second {
-                Some(s) => p.text(s, low, &label),
-                None => p.text(status.unwrap_or_default(), low, &TextStyle { size: 11.0, color: if on { theme.accent } else { theme.subtext }, ..TextStyle::default() }),
-            }
-        }
+    p.round_rect(face, TILE_ROUND / 2.0, bg);
+    if live {
+        p.light_as(face, TILE_ROUND / 2.0);
     }
+    p.icon(t.glyph, face, 17.0, fg);
+    let color = match t.state {
+        TileState::On => theme.text,
+        TileState::Off => theme.subtext,
+        TileState::Missing => fade(theme.subtext, 0x70),
+    };
+    let longest = match rest {
+        Some(r) if p.text_width(r, &st) > p.text_width(first, &st) => r,
+        _ => first,
+    };
+    let st = TextStyle { color, ..tile_name(p, longest, room, st) };
+    // The name and its arrow are centred as one.
+    let last = rest.unwrap_or(first);
+    let w = (p.text_width(last, &st).ceil() + 1.0).min(room);
+    let mut line = RectF { x: cell.x + (cell.w - w - if arrow { ARROW } else { 0.0 }) / 2.0, y: face.y + face.h + TILE_NAME_GAP, w, h: TILE_NAME_H };
+    let words = line.y;
+    if rest.is_some() {
+        p.text(first, RectF { x: cell.x, w: cell.w, ..line }, &TextStyle { align: Align::Center, ..st });
+        line.y += TILE_NAME_2;
+    }
+    p.text(last, line, &st);
     if arrow {
-        p.icon(GLYPH_CHEVRON, more, 10.0, if live { theme.subtext } else { fade(theme.subtext, 0x60) });
+        p.icon(GLYPH_CHEVRON, RectF { x: line.x + w + 1.0, w: ARROW - 1.0, ..line }, 7.5, theme.subtext);
     }
     let mut hit = |rect, a| hits.push(HitRegion { rect, action: Action::Ctl(a), drag: false });
+    let upper = RectF { x: cell.x + 2.0, y: cell.y, w: cell.w - 4.0, h: words - cell.y };
+    let lower = RectF { y: words, h: cell.y + cell.h - words, ..upper };
+    let whole = RectF { h: cell.h, ..upper };
     match t.kind {
         TileKind::Split if live => {
-            hit(RectF { w: more.x - cell.x, ..cell }, CtlAction::Toggle(t.id));
-            hit(more, CtlAction::More(t.id));
+            hit(upper, CtlAction::Toggle(t.id));
+            hit(lower, CtlAction::More(t.id));
         }
-        TileKind::Open(_) => hit(cell, CtlAction::More(t.id)),
-        TileKind::Switch if live => hit(cell, CtlAction::Toggle(t.id)),
+        TileKind::Open(_) => hit(whole, CtlAction::More(t.id)),
+        TileKind::Switch if live => hit(whole, CtlAction::Toggle(t.id)),
         _ => {}
     }
 }
@@ -1191,8 +1152,8 @@ impl Panel for ControlsPanel {
         } else if self.outputs_open {
             self.draw_outputs(p, body, &st, hits);
         } else {
-            let top = RectF { h: CARD_H, ..body };
-            let (volume, brightness) = top_cards(top);
+            let top = RectF { h: PILL_H, ..body };
+            let (volume, brightness) = top_pills(top);
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
             let y = top.y + top.h + GAP;
@@ -1269,11 +1230,6 @@ impl Panel for ControlsPanel {
             CtlAction::WifiRow(_) | CtlAction::BtRow(_) | CtlAction::AccessRow(_) | CtlAction::ProjectRow(_) | CtlAction::CastRow => {
                 self.row_action(a)
             }
-            CtlAction::Page(i) => {
-                self.page = *i;
-                self.page_scroll = None;
-                true
-            }
             CtlAction::Settings => {
                 self.act(ControlAction::Open("ms-settings:"));
                 false
@@ -1292,8 +1248,6 @@ impl Panel for ControlsPanel {
             self.apps_scroll = offset;
         } else if self.outputs_open {
             self.outputs_scroll = offset;
-        } else {
-            self.page_scroll = Some(offset);
         }
     }
 
@@ -1311,12 +1265,7 @@ impl Panel for ControlsPanel {
             self.apps_scroll = (self.apps_scroll - step).max(0.0);
             return true;
         }
-        let n = self.state.as_ref().map_or(1, |st| pages(tiles(st).len()));
-        let page = if delta < 0 { (self.page + 1).min(n - 1) } else { self.page.saturating_sub(1) };
-        let changed = page != self.page;
-        self.page = page;
-        self.page_scroll = None;
-        changed
+        false
     }
 
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
@@ -1366,21 +1315,20 @@ fn app_row_rects(body: RectF, y: f32) -> (RectF, RectF) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    fn quick_tiles_stay_low_however_tall_the_island_is() {
-        for h in [98.0, 260.0] {
-            let r = super::RectF { x: 300.0, y: 40.0, w: 482.0, h };
-            let cells = super::tile_cells(r);
-            assert_eq!(cells.len(), super::TILES_PER_PAGE);
+    fn every_switch_is_there_at_once_in_even_rows() {
+        for (w, h) in [(482.0, 124.0), (500.0, 260.0)] {
+            let r = super::RectF { x: 14.0, y: 40.0, w, h };
+            let cells = super::tile_cells(r, 12);
+            assert_eq!((cells.len(), cells[6].x), (12, cells[0].x));
             for c in &cells {
-                assert!((44.0..=super::TILE_MAX_H).contains(&c.h) && c.w >= 140.0, "{} by {}", c.w, c.h);
-                assert!(c.x >= r.x && c.x + c.w <= r.x + r.w - super::DOTS_W + 0.01);
-                assert!(c.y >= r.y && c.y + c.h <= r.y + r.h + 0.01);
+                assert!(c.h >= super::TILE_ROUND + super::TILE_NAME_GAP + super::TILE_NAME_H && c.h <= super::TILE_MAX_H, "{}", c.h);
+                assert!(c.x >= r.x && c.x + c.w <= r.x + r.w + 0.01 && c.y >= r.y && c.y + c.h <= r.y + r.h + 0.01);
             }
         }
     }
-
-    use super::*;
 
     #[test]
     fn a_bluetooth_list_windows_never_gives_offers_its_troubleshooter() {
@@ -1436,7 +1384,7 @@ mod tests {
     }
 
     #[test]
-    fn tiles_follow_windows_order_on_two_pages_without_power_mode() {
+    fn tiles_follow_windows_order_without_power_mode() {
         let t = tiles(&state());
         let ids: Vec<TileId> = t.iter().map(|t| t.id).collect();
         assert_eq!(
@@ -1456,7 +1404,6 @@ mod tests {
                 TileId::Mic,
             ]
         );
-        assert_eq!(pages(t.len()), 2);
     }
 
     #[test]
@@ -1578,6 +1525,14 @@ mod tests {
             ..state()
         });
         crate::ui::painter::shot::tab(PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
+        if let Some(st) = &mut c.state {
+            (st.volume, st.brightness, st.screens) = (Some((0.3, true)), Some(0.12), 2);
+            (st.screen, st.hotspot) = (Some(crate::controls::display::Screen::BuiltIn), None);
+        }
+        crate::ui::painter::shot::tab_as("tab-controls-two", PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
+        crate::i18n::set(crate::i18n::Lang::De);
+        crate::ui::painter::shot::tab_as("tab-controls-de", PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
+        crate::i18n::set(crate::i18n::Lang::En);
     }
 
     /// A desktop PC on a cable: no radios, battery, microphone or brightness.
@@ -1599,31 +1554,31 @@ mod tests {
     }
 
     #[test]
-    fn the_cards_are_alike_and_side_by_side() {
-        let (v, b) = top_cards(RectF { x: 0.0, y: 0.0, w: 482.0, h: CARD_H });
-        assert_eq!((v.h, v.w), (b.h, b.w));
-        assert_eq!(b.x - v.x - v.w, GAP);
+    fn the_sliders_are_alike_and_the_picture_mutes_the_sound() {
+        let (v, b) = top_pills(RectF { x: 0.0, y: 0.0, w: 482.0, h: PILL_H });
+        assert_eq!((v.h, v.w, b.x - v.x - v.w), (b.h, b.w, GAP));
+        let mut c = ControlsPanel::new();
+        c.state = Some(state());
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("controls-hits", 500, 218, |p| c.draw(p, RectF { x: 0.0, y: 0.0, w: 500.0, h: 218.0 }, &mut hits));
+        let at = |x, y| crate::ui::hit::hit_test(&hits, x, y).map(|h| h.action.clone());
+        assert_eq!(at(20.0, 20.0), Some(Action::Ctl(CtlAction::SpeakerMute)));
+        assert_eq!(at(120.0, 20.0), Some(Action::Ctl(CtlAction::Slider(Slider::Volume))));
+        assert_eq!(at(480.0, 20.0), Some(Action::Ctl(CtlAction::Slider(Slider::Brightness))));
+        // Wi-Fi: the button switches, the name opens its networks.
+        assert_eq!(at(41.0, 76.0), Some(Action::Ctl(CtlAction::Toggle(TileId::Wifi))));
+        assert_eq!(at(41.0, 108.0), Some(Action::Ctl(CtlAction::More(TileId::Wifi))));
     }
 
     #[test]
-    fn long_tile_names_go_on_two_lines_or_get_smaller() {
+    fn long_names_get_smaller_but_stay_readable() {
         crate::ui::painter::shot::take("controls-tile-name", 200, 40, |p| {
-            let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
-            assert_eq!(tile_name(p, "Cast", 80.0, st).1, None);
-            let (a, b, _) = tile_name(p, "Appareils \u{E0} proximit\u{E9}", 80.0, st);
-            assert!(!a.is_empty() && b.is_some_and(|b| !b.is_empty()));
-            let (word, none, small) = tile_name(p, "Barrierefreiheit", 80.0, st);
-            assert_eq!((word, none), ("Barrierefreiheit", None));
-            assert!(small.size < 12.5 && small.size >= 10.5);
+            let st = TextStyle { size: 11.0, ..TextStyle::default() };
+            assert_eq!(tile_name(p, "Cast", 70.0, st).size, 11.0);
+            assert!((9.5..11.0).contains(&tile_name(p, "Barrierefreiheit und mehr", 70.0, st).size));
+            assert_eq!(two_lines(p, "Cast", 70.0, &st), ("Cast", None));
+            assert_eq!(two_lines(p, "Nearby sharing", 50.0, &st), ("Nearby", Some("sharing")));
         });
-    }
-
-    #[test]
-    fn the_brightness_percentage_has_room_beside_the_slider_with_several_screens() {
-        let row = RectF { x: 14.0, y: 50.0, w: 192.0, h: BAR_H };
-        assert_eq!(brightness_bar(row, false), row);
-        let bar = brightness_bar(row, true);
-        assert_eq!((bar.x, bar.w), (row.x, row.w - PERCENT_W));
     }
 
     #[test]

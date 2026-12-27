@@ -589,6 +589,8 @@ pub struct MusicPanel {
     /// For while nothing plays.
     last: Option<empty::Last>,
     places: Vec<empty::Place>,
+    /// When light last went over the resting glasses.
+    glint: Option<u64>,
     brands: Brands,
 }
 
@@ -617,6 +619,7 @@ impl MusicPanel {
             over_song: false,
             last: None,
             places: Vec::new(),
+            glint: None,
             brands: Brands::default(),
         }
     }
@@ -796,6 +799,7 @@ impl Panel for MusicPanel {
     fn on_open(&mut self, ctx: &mut Ctx) {
         crate::ui::app_icons::start(ctx.tx.clone());
         if self.snap.is_none() {
+            self.glint = crate::ui::glint::wanted().then(|| now_ms() + u64::from(crate::ui::glint::WAIT_MS));
             self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
         }
     }
@@ -814,7 +818,7 @@ impl Panel for MusicPanel {
             self.volume_bar = None;
             self.over_volume = false;
             self.song = None;
-            return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits);
+            return empty::draw(p, area, self.last.as_ref(), crate::ui::glint::at(self.glint, now_ms()), &self.places, &mut self.brands, hits);
         };
         let accent = self.accent(&theme);
         let now = now_ms();
@@ -947,7 +951,7 @@ impl Panel for MusicPanel {
             AppEvent::Media(snap) => {
                 let before = std::mem::replace(&mut self.snap, snap.clone());
                 if let (Some(s), None) = (before, snap) {
-                    self.last = Some(empty::Last { title: s.title, artist: s.artist, art: self.art.clone() });
+                    self.last = Some(empty::Last { title: s.title, artist: s.artist });
                     self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
                 }
                 self.update_art(ctx);
@@ -1003,6 +1007,10 @@ impl Panel for MusicPanel {
     }
 
     fn tick_ms(&self) -> Option<u32> {
+        if self.snap.is_none() {
+            // Only until the glint is over.
+            return self.glint.filter(|g| now_ms() < g + crate::ui::glint::MS).map(|_| crate::ui::glint::FRAME_MS);
+        }
         let moving = self.snap.as_ref().is_some_and(|s| s.playing && s.duration_ms > 0);
         let age = self.pressed.map(|(_, at)| now_ms().saturating_sub(at));
         frame_interval(moving, age)
