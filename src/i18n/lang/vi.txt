@@ -233,7 +233,6 @@ Lock screen	Màn hình khóa
 Looking outside…	Đang tải thông tin thời tiết…
 Looking…	Đang tìm…
 Looking… Windows may ask for your location first	Đang tìm… Windows có thể hỏi vị trí của bạn trước
-Lower shows more of what is behind the island and the dock	Càng thấp càng thấy rõ những gì phía sau island và dock
 Lyrics and colours while something plays	Lời bài hát và màu sắc khi đang phát nhạc
 Magnifier	Kính lúp
 Main screen	Màn hình chính
@@ -332,7 +331,6 @@ Only icons on the buttons	Chỉ biểu tượng trên các nút
 Only open apps	Chỉ ứng dụng đang mở
 Only read: Browline never changes your calendar.	Chỉ đọc: Browline không bao giờ thay đổi lịch của bạn.
 Only that screen's	Chỉ của màn hình đó
-Opacity	Độ mờ đục
 Open	Mở
 Open Google Calendar's settings with the button below.	Mở cài đặt Google Calendar bằng nút bên dưới.
 Open Outlook's shared calendar settings with the button below.	Mở cài đặt lịch chia sẻ của Outlook bằng nút bên dưới.
@@ -823,3 +821,17 @@ Write the note “{}”	Viết ghi chú “{}”
 Slide away	Trượt ra ngoài
 Only a thin line stays; point at it and the island comes back	Chỉ còn một đường mỏng; trỏ vào đó và đảo sẽ trở lại
 How thick the line is that stays	Độ dày của đường còn lại
+Glasses and time	Kính và giờ
+Transparency	Độ trong suốt
+How much of what is behind the island and the dock shows through	Mức nhìn thấy những gì phía sau đảo và dock
+Some	Một chút
+More	Nhiều hơn
+Clock style	Kiểu đồng hồ
+How the closed island writes the time	Cách đảo khi đóng viết giờ
+Simple	Đơn giản
+Digital	Điện tử
+Serif	Có chân
+Neon	Neon
+Thin	Mảnh
+Clock in colour	Đồng hồ có màu
+Off: white, as the other words	Tắt: màu trắng như các chữ khác

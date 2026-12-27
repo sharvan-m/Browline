@@ -230,7 +230,6 @@ Lock screen	लॉक स्क्रीन
 Looking outside…	बाहर का मौसम देखा जा रहा है…
 Looking…	खोजा जा रहा है…
 Looking… Windows may ask for your location first	खोजा जा रहा है… Windows पहले आपका स्थान पूछ सकता है
-Lower shows more of what is behind the island and the dock	कम करने पर आइलैंड और डॉक के पीछे का ज़्यादा दिखता है
 Lyrics and colours while something plays	कुछ चलने पर बोल और रंग
 Magnifier	आवर्धक
 Main screen	मुख्य स्क्रीन
@@ -329,7 +328,6 @@ Only icons on the buttons	बटनों पर केवल आइकन
 Only open apps	केवल खुले ऐप
 Only read: Browline never changes your calendar.	केवल पढ़ता है: Browline आपका कैलेंडर कभी नहीं बदलता।
 Only that screen's	केवल उस स्क्रीन के
-Opacity	अपारदर्शिता
 Open	खोलें
 Open Google Calendar's settings with the button below.	नीचे दिए बटन से Google Calendar की सेटिंग्स खोलें।
 Open Outlook's shared calendar settings with the button below.	नीचे दिए बटन से Outlook की साझा कैलेंडर सेटिंग्स खोलें।
@@ -823,3 +821,17 @@ Write the note “{}”	नोट “{}” लिखें
 Slide away	सरककर छिपना
 Only a thin line stays; point at it and the island comes back	सिर्फ़ एक पतली लाइन रहती है; उस पर पॉइंटर ले जाएँ और आइलैंड लौट आता है
 How thick the line is that stays	बची हुई लाइन कितनी मोटी है
+Glasses and time	चश्मा और समय
+Transparency	पारदर्शिता
+How much of what is behind the island and the dock shows through	आइलैंड और डॉक के पीछे का कितना दिखता है
+Some	थोड़ी
+More	ज़्यादा
+Clock style	घड़ी की शैली
+How the closed island writes the time	बंद आइलैंड समय कैसे लिखता है
+Simple	सादा
+Digital	डिजिटल
+Serif	सेरिफ़
+Neon	नियॉन
+Thin	पतला
+Clock in colour	रंगीन घड़ी
+Off: white, as the other words	बंद: सफ़ेद, बाकी शब्दों की तरह

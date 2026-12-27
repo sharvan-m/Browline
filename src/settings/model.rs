@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, Transparency, VerticalAlign, with_panel, ClockStyle};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -199,10 +199,11 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "island",
                         key: "idle",
-                        options: &[("logo", k!("Glasses")), ("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty")), ("hidden", k!("Hidden"))],
+                        options: &[("logo", k!("Glasses")), ("both", k!("Glasses and time")), ("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty")), ("hidden", k!("Hidden"))],
                         get: |c| match c.island.idle {
                             Idle::Logo => "logo",
                             Idle::Clock => "clock",
+                            Idle::Both => "both",
                             Idle::Line => "line",
                             Idle::Pill => "pill",
                             Idle::Hidden => "hidden",
@@ -213,7 +214,7 @@ pub fn pages() -> Vec<Page> {
                     k!("Lenses as gauges"),
                     k!("Left: memory in use. Right: the battery. A focus session fills them instead."),
                     toggle("island", "gauges", |c| c.island.gauges),
-                ).needs(|c| stays(c) && c.island.idle == Idle::Logo),
+                ).needs(|c| stays(c) && matches!(c.island.idle, Idle::Logo | Idle::Both)),
                 row(
                     k!("Date on the island's clock"),
                     k!("Shown beside the time; Windows means your short date"),
@@ -272,11 +273,37 @@ pub fn pages() -> Vec<Page> {
                     toggle("general", "windows_accent", |c| c.general.windows_accent),
                 ),
                 row(
-                    k!("Opacity"),
-                    k!("Lower shows more of what is behind the island and the dock"),
-                    slider("island", "opacity", crate::config::OPACITY_MIN, 100.0, 5.0, "%", |c| c.active_theme().opacity()),
+                    k!("Transparency"),
+                    k!("How much of what is behind the island and the dock shows through"),
+                    Control::Choice {
+                        table: "island",
+                        key: "transparency",
+                        options: &[("off", k!("Off")), ("some", k!("Some")), ("more", k!("More"))],
+                        get: |c| match c.island.transparency.unwrap_or_default() {
+                            Transparency::Off => "off",
+                            Transparency::Some => "some",
+                            Transparency::More => "more",
+                        },
+                    },
                 ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
+                row(
+                    k!("Clock style"),
+                    k!("How the closed island writes the time"),
+                    Control::Choice {
+                        table: "island",
+                        key: "clock_style",
+                        options: &[("simple", k!("Simple")), ("digital", k!("Digital")), ("serif", k!("Serif")), ("neon", k!("Neon")), ("thin", k!("Thin"))],
+                        get: |c| match c.island.clock_style {
+                            ClockStyle::Simple => "simple",
+                            ClockStyle::Digital => "digital",
+                            ClockStyle::Serif => "serif",
+                            ClockStyle::Neon => "neon",
+                            ClockStyle::Thin => "thin",
+                        },
+                    },
+                ).apart(),
+                row(k!("Clock in colour"), k!("Off: white, as the other words"), toggle("island", "clock_tint", |c| c.island.clock_tint)).needs(|c| !matches!(c.island.clock_style, ClockStyle::Simple | ClockStyle::Thin)),
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
                 row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
@@ -724,9 +751,9 @@ mod tests {
                 let text = set_value("", table, key, &value);
                 let parsed = crate::config::parse(&text);
                 assert!(parsed.is_ok(), "{table}.{key} = {value}: {:?}", parsed.err());
-                // Until it is moved, the opacity shown is the theme's own.
-                if key == "opacity" {
-                    assert_eq!(parsed.unwrap().active_theme().tint, c.active_theme().tint);
+                // Until it is chosen, there is none in the file.
+                if key == "transparency" {
+                    assert_eq!(parsed.unwrap().active_theme(), c.active_theme());
                     continue;
                 }
                 // Off while Show desktop is, whatever it is set to.
@@ -801,7 +828,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16]);
         // The Dynamic Island and the theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..10, 10..13]);
+        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..7, 7..12, 12..15]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);

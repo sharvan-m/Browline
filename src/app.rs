@@ -51,6 +51,7 @@ use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::timeface::Face;
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -128,6 +129,8 @@ const COUNTDOWN_MS: u32 = 1000;
 const FOCUS_MS: u32 = 10_000;
 /// The idle island's text (DIP), and the gap between time and day.
 const IDLE_TEXT: f32 = 12.5;
+/// The time, in whatever style.
+const FACE_TEXT: f32 = 13.5;
 const IDLE_GAP: f32 = 20.0;
 /// Room kept at each end of the closed clock.
 const IDLE_PAD: f32 = 8.0;
@@ -142,6 +145,12 @@ const LIVE_ART: f32 = 22.0;
 const LIVE_BARS_W: f32 = 19.5;
 const LIVE_BARS_H: f32 = 14.0;
 const LIVE_PAD: f32 = 7.0;
+/// With the song's title: a larger cover, and the ring round the bars.
+const SONG_ART: f32 = 28.0;
+const RING: f32 = 26.0;
+const RING_LINE: f32 = 2.2;
+/// How large the bars inside it are, of their usual size.
+const RING_BARS: f32 = 0.56;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
@@ -150,6 +159,8 @@ const POLL_MS: u32 = 100;
 const POLL_NEAR_MS: u32 = 30;
 /// The line round the island (DIP).
 const EDGE_DIP: f32 = 1.5;
+/// A theme's own quiet line is finer.
+const EDGE_FINE_DIP: f32 = 1.0;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// One wheel notch: a finger's swipe turns the tabs by this much.
@@ -173,6 +184,8 @@ pub struct App {
     tinted: Option<crate::config::Rgba>,
     /// Whether the island is solid now (see `solid_closed`).
     solid_now: bool,
+    /// Whether there was glass when last looked (`glass_may_change`).
+    glass: bool,
     text: TextCache,
     monitor: MonitorInfo,
     monitor_count: usize,
@@ -323,19 +336,49 @@ fn live_title_area(full: RectF) -> RectF {
     RectF { x, w: (end - x).max(0.0), ..full }
 }
 
+/// The closed island with a song's title: the cover, the words, and the ring.
+fn song_places(full: RectF) -> (RectF, RectF, RectF) {
+    let square = |x: f32, s: f32| RectF { x, y: full.y + (full.h - s) / 2.0, w: s, h: s };
+    let cover = square(full.x + (full.h - SONG_ART) / 2.0 + 1.0, SONG_ART);
+    let ring = square(full.x + full.w - (full.h - RING) / 2.0 - 1.0 - RING, RING);
+    let x = cover.x + cover.w + 10.0;
+    (cover, RectF { x, w: (ring.x - 10.0 - x).max(0.0), ..full }, ring)
+}
+
+/// How much of the song has played, as a ring; the bars move inside it.
+fn draw_ring(p: &mut Painter, r: RectF, played: f32, c: Rgba, text: Rgba) {
+    let (cx, cy, radius) = (r.x + r.w / 2.0, r.y + r.h / 2.0, (r.w - RING_LINE) / 2.0);
+    let arc = |to: f32| {
+        let n = (64.0 * to).ceil().max(1.0) as usize;
+        (0..=n)
+            .map(|i| {
+                let a = (i as f32 / n as f32 * to - 0.25) * std::f32::consts::TAU;
+                Vector2 { x: cx + radius * a.cos(), y: cy + radius * a.sin() }
+            })
+            .collect::<Vec<_>>()
+    };
+    p.stroke(&arc(1.0), RING_LINE, Rgba(text.0, text.1, text.2, 0x2A));
+    if played > 0.004 {
+        p.stroke(&arc(played.min(1.0)), RING_LINE, c);
+    }
+}
+
 /// The subtitle line on the wider closed music island: the active lyric when
 /// available, otherwise the artist.
 fn live_subtitle(l: &crate::panels::Live) -> &str {
     l.lyric.as_deref().filter(|s| !s.is_empty()).unwrap_or(&l.artist)
 }
 
-/// One-shot wait (ms) until the closed island's next lyric line, only while
+/// One-shot wait (ms) until the closed island's next lyric line, or until its
+/// ring has moved, only while
 /// closed in `SizeClass::Music`, visible, not paused, and playing.
 fn closed_lyric_delay(size: SizeClass, paused: bool, presence: Presence, live: Option<&crate::panels::Live>) -> Option<u32> {
     if size != SizeClass::Music || paused || presence == Presence::Hidden {
         return None;
     }
-    live.filter(|l| l.playing)?.next_lyric_ms
+    let l = live.filter(|l| l.playing)?;
+    // The ring moves too.
+    l.next_lyric_ms.into_iter().chain(l.played.map(|(_, ms)| ms)).min()
 }
 
 /// The song's title over its artist (or current synced lyric), each cut short with "…".
@@ -420,12 +463,18 @@ fn focus_text() -> Option<String> {
     crate::focus::minutes_left().map(|m| format!("{m} {}", tr("min")))
 }
 
-/// The closed island with nothing going on: the glasses in the middle, what is
-/// left of a running timer beside them, and a mark for unread notifications.
-pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, lenses: Lenses, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+/// The closed island with nothing going on: the glasses in the middle, the
+/// time beside them if asked for (`clock`), what is left of a running timer beside them, and a mark for unread notifications.
+pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, lenses: Lenses, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, clock: Option<Face>, scale: f32) {
     let st = TextStyle { size: IDLE_TEXT * scale, weight: 600, color: theme.accent, ..TextStyle::default() };
-    let gap = 7.0 * scale;
-    let time = countdown.map(|t| (p.text_width(&t, &st).ceil() + 1.0, t));
+    let size = FACE_TEXT * scale;
+    let gap = if clock.is_some() { 11.0 } else { 7.0 } * scale;
+    // A timer that runs stands where the time would.
+    let clock = clock.filter(|_| countdown.is_none());
+    let time = match clock {
+        Some(face) => Some(clock::clock_text().0).map(|t| (face.width(p, &t, size), t)),
+        None => countdown.map(|t| (p.text_width(&t, &st).ceil() + 1.0, t)),
+    };
     let mark = dot.as_ref().map(|d| indicator_width(p, d, 12.0 * scale));
     let beside = time.as_ref().map_or(0.0, |(w, _)| w + gap) + mark.map_or(0.0, |w| w + gap);
     // Smaller only when it is crowded.
@@ -435,7 +484,11 @@ pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, len
     p.glasses_filled(RectF { x, y: area.y + (area.h - h) / 2.0, w, h }, theme.accent, theme.text, lenses);
     x += w + gap;
     if let Some((w, t)) = time {
-        p.text(&t, RectF { x, w, ..area }, &st);
+        let r = RectF { x, w, ..area };
+        match clock {
+            Some(face) => face.draw(p, &t, r, size, theme),
+            None => p.text(&t, r, &st),
+        }
         x += w + gap;
     }
     if let (Some(d), Some(w)) = (dot, mark) {
@@ -445,28 +498,28 @@ pub fn draw_logo(p: &mut Painter, area: RectF, theme: &crate::config::Theme, len
 
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
-pub fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+pub fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, face: Face, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
     let time = clock::clock_text().0;
     let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
     let day = countdown.unwrap_or_else(|| clock::day_text(date));
     let base_text = IDLE_TEXT * scale;
     let base_gap = IDLE_GAP * scale;
     let base_pad = IDLE_PAD * scale;
-    let bold = TextStyle { size: base_text, weight: 600, color: theme.text, ..TextStyle::default() };
+    let face_text = FACE_TEXT * scale;
     let soft = TextStyle { size: base_text, color: soft_color, ..TextStyle::default() };
     let mark = match &dot {
         Some(d) => indicator_width(p, d, 12.0 * scale) + 2.0,
         None => 0.0,
     };
     let width = |p: &mut Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
-    let (tw, dw) = (width(p, &time, &bold), if day.is_empty() { 0.0 } else { width(p, &day, &soft) });
+    let (tw, dw) = (face.width(p, &time, face_text), if day.is_empty() { 0.0 } else { width(p, &day, &soft) });
     // Longer words in some languages: smaller, then without the day.
     let (k, show_day) = idle_fit_scaled(area.w, tw, dw, mark, base_gap, base_pad);
-    let (bold, soft) = (TextStyle { size: base_text * k, ..bold }, TextStyle { size: base_text * k, ..soft });
-    let tw = width(p, &time, &bold);
+    let (face_text, soft) = (face_text * k, TextStyle { size: base_text * k, ..soft });
+    let tw = face.width(p, &time, face_text);
     if !show_day {
         let x = area.x + ((area.w - tw - mark) / 2.0).max(base_pad);
-        p.text(&time, RectF { x, w: tw, ..area }, &bold);
+        face.draw(p, &time, RectF { x, w: tw, ..area }, face_text, theme);
         if let Some(d) = dot {
             draw_indicator(p, &d, RectF { x: x + tw + 2.0, w: mark - 2.0, ..area }, 9.0 * scale, theme.accent);
         }
@@ -476,7 +529,7 @@ pub fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dat
     let dw = width(p, &day, &soft);
     let spare = ((area.w - tw - base_gap * k - dw - mark) / 4.0).max(0.0);
     let mid = area.x + 2.0 * spare + tw + base_gap * k / 2.0;
-    p.text(&time, RectF { x: area.x + spare, w: tw, ..area }, &bold);
+    face.draw(p, &time, RectF { x: area.x + spare, w: tw, ..area }, face_text, theme);
     p.block(RectF { x: mid - 4.0 * scale, y: area.y + area.h / 2.0 - 1.0, w: 8.0 * scale, h: 2.0 }, theme.accent);
     let x = area.x + area.w - spare - mark - dw;
     p.text(&day, RectF { x, w: dw, ..area }, &soft);
@@ -606,6 +659,7 @@ impl App {
             visual,
             tinted: None,
             solid_now: false,
+            glass: crate::render::glass_on(),
             text: TextCache::default(),
             monitor,
             monitor_count: monitors::enumerate().len(),
@@ -675,6 +729,7 @@ impl App {
         app.redraw();
         app.apply_visibility();
         app.update_sources();
+        crate::controls::system::tell_saver(app.hwnd());
         popup::osd::watch();
         app.tell_tabs();
         crate::shelf::drop::accept(hwnd, app.tx.clone());
@@ -1182,8 +1237,10 @@ impl App {
 
     /// The line round the island: not on the thin line, which has its own.
     fn edge_at(&self, size: SizeClass) -> Option<(crate::config::Rgba, f32)> {
-        let line = config::accent::edge(&self.island_theme())?;
-        (size != SizeClass::Slim).then_some((line, EDGE_DIP * self.monitor.scale))
+        let theme = self.island_theme();
+        let line = config::accent::edge(&theme)?;
+        let wide = if theme.edge.is_some() { EDGE_FINE_DIP } else { EDGE_DIP };
+        (size != SizeClass::Slim).then_some((line, wide * self.monitor.scale))
     }
 
     /// The screen less any bar along its top.
@@ -1296,6 +1353,8 @@ impl App {
         let hanging = self.cfg.current.island.shape == crate::config::Shape::Hanging;
         let clock_on = pill_clock(&self.cfg.current);
         let logo = self.shows_logo();
+        let face = Face::of(&self.cfg.current.island);
+        let beside = (self.cfg.current.island.idle == Idle::Both).then_some(face);
         let gauges_on = self.cfg.current.island.gauges;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
@@ -1321,9 +1380,9 @@ impl App {
                     let clock = RectF { w: full.w - usage_w, ..full };
                     let countdown = panels.iter().find_map(|p| p.countdown()).or_else(focus_text);
                     if logo {
-                        draw_logo(p, clock, &theme, lenses(gauges_on, theme.accent), dot, countdown, clock_scale);
+                        draw_logo(p, clock, &theme, lenses(gauges_on, theme.accent), dot, countdown, beside, clock_scale);
                     } else {
-                        draw_idle(p, clock, &theme, date, dot, countdown, clock_scale);
+                        draw_idle(p, clock, &theme, date, face, dot, countdown, clock_scale);
                     }
                     if usage_w > 0.0 {
                         crate::usage::draw(p, RectF { x: clock.x + clock.w, w: usage_w - 4.0, ..full }, &theme, crate::usage::now(), clock_scale);
@@ -1334,7 +1393,20 @@ impl App {
                         popup::draw(p, full, k);
                     }
                 }
-                SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
+                SizeClass::Music if live.is_some() => {
+                    if let Some(l) = &live {
+                        let (cover, words, ring) = song_places(full);
+                        match &l.art {
+                            Some(bmp) => p.image(bmp, cover, 8.0),
+                            None => p.icon('\u{E8D6}', cover, 16.0, l.color),
+                        }
+                        draw_live_title(p, words, l, &theme);
+                        if let Some((played, _)) = l.played {
+                            draw_ring(p, ring, played, l.color, theme.text);
+                        }
+                    }
+                }
+                SizeClass::Collapsed if live.is_some() => {
                     if let Some(l) = &live {
                         let r = RectF { x: full.x + LIVE_PAD, y: full.y + (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART };
                         match &l.art {
@@ -1343,12 +1415,11 @@ impl App {
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
                         match live_middle(size, clock_on) {
-                            LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                draw_idle(p, live_title_area(full), &theme, if hanging { date } else { ClockDate::None }, dot, panels.iter().find_map(|p| p.countdown()).or_else(focus_text), 1.0);
+                                draw_idle(p, live_title_area(full), &theme, if hanging { date } else { ClockDate::None }, face, dot, panels.iter().find_map(|p| p.countdown()).or_else(focus_text), 1.0);
                             }
-                            LiveMiddle::Empty => {}
+                            LiveMiddle::Title | LiveMiddle::Empty => {}
                         }
                     }
                 }
@@ -1495,7 +1566,7 @@ impl App {
     /// Whether the glasses stand on the closed island. In fullscreen it is
     /// there for the time.
     fn shows_logo(&self) -> bool {
-        self.cfg.current.island.idle == Idle::Logo && self.presence != Presence::FullscreenClock
+        matches!(self.cfg.current.island.idle, Idle::Logo | Idle::Both) && self.presence != Presence::FullscreenClock
     }
 
     /// Whether the closed island shows the time, which then moves on each
@@ -1503,7 +1574,7 @@ impl App {
     fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
         // The glasses alone stand still: nothing to wake up for.
-        let moves = !self.shows_logo() || self.cfg.current.island.claude_usage || self.cfg.current.island.gauges || crate::focus::lenses().is_some() || self.panels.iter().any(|p| p.countdown().is_some());
+        let moves = !self.shows_logo() || self.cfg.current.island.idle == Idle::Both || self.cfg.current.island.claude_usage || self.cfg.current.island.gauges || crate::focus::lenses().is_some() || self.panels.iter().any(|p| p.countdown().is_some());
         (self.size == SizeClass::Idle && moves)
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, pill_clock(&self.cfg.current)) == LiveMiddle::Clock)
     }
@@ -1555,7 +1626,14 @@ impl App {
                 let (w, h) = island_size_dip(&self.cfg.current.island, self.size);
                 let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
                 let s = self.monitor.scale;
+                // Inside the ring, or by themselves without one.
+                if self.size == SizeClass::Music && l.played.is_some() {
+                    let (_, _, ring) = song_places(RectF { x: sh, y: 0.0, w: w - 2.0 * sh, h });
+                    let (bw, bh) = (LIVE_BARS_W * RING_BARS, LIVE_BARS_H * RING_BARS * 1.15);
+                    Some(((ring.x + (ring.w - bw) / 2.0) * s, (ring.y + (ring.h - bh) / 2.0) * s, bh * s, s * RING_BARS, l.color))
+                } else {
                 Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
+                }
             }
             _ => None,
         };
@@ -2027,6 +2105,16 @@ impl App {
         }
     }
 
+    /// Transparency effects or Energy saver, switched on or off: glass, or one
+    /// solid colour, on the island and the dock.
+    fn glass_may_change(&mut self) {
+        let glass = crate::render::glass_on();
+        if std::mem::replace(&mut self.glass, glass) != glass {
+            self.set_island_theme();
+            taskbar::sync(&self.cfg.current, &self.dev, &self.tx);
+        }
+    }
+
     /// Tints the island with the playing music's colour, or stops.
     fn follow_music_colour(&mut self, live: Option<crate::config::Rgba>) {
         let want = music_colour(live, self.cfg.current.music.tint, self.size);
@@ -2438,8 +2526,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_SETTINGCHANGE => {
-                // Transparency effects switched on/off: glass or dense tint.
-                self.set_island_theme();
+                self.glass_may_change();
                 // The colours changed (the accent too): look again in a moment.
                 if colours_changed(lparam) {
                     if self.cfg.current.general.windows_accent {
@@ -2871,6 +2958,9 @@ impl App {
                 None
             }
             WM_POWERBROADCAST => {
+                if crate::controls::system::saver_from_broadcast(wparam, lparam) {
+                    self.glass_may_change();
+                }
                 if let Some(b) = sources::brightness_from_broadcast(wparam, lparam) {
                     if self.brightness_primed {
                         self.on_event(AppEvent::Brightness(b));
@@ -3156,7 +3246,7 @@ fn slim_glow(music: Option<crate::config::Rgba>, on: bool) -> Option<crate::conf
 }
 
 /// The rim round the thin line, whatever the theme.
-const LINE_RIM: crate::config::Rgba = crate::config::Rgba(0x1E, 0x13, 0x0C, 0xFF);
+const LINE_RIM: crate::config::Rgba = crate::config::Rgba(0x12, 0x12, 0x14, 0xFF);
 
 /// The thin line that stays of the island: bright, for dark windows, with a
 /// dark rim, for light ones.
@@ -3458,6 +3548,7 @@ mod tests {
             artist: "Artist".into(),
             lyric: Some("Current lyric line".into()),
             next_lyric_ms: Some(2_400),
+            played: None,
         };
         assert_eq!(live_subtitle(&live), "Current lyric line");
         live.lyric = Some(String::new());
@@ -3476,6 +3567,7 @@ mod tests {
             artist: "Artist".into(),
             lyric: Some("Line".into()),
             next_lyric_ms: Some(1_800),
+            played: None,
         };
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Normal, Some(&live)), Some(1_800));
         assert_eq!(closed_lyric_delay(SizeClass::Expanded, false, Presence::Normal, Some(&live)), None);
@@ -3483,6 +3575,11 @@ mod tests {
         assert_eq!(closed_lyric_delay(SizeClass::Slim, false, Presence::Slim, Some(&live)), None);
         assert_eq!(closed_lyric_delay(SizeClass::Music, true, Presence::Normal, Some(&live)), None);
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Hidden, Some(&live)), None);
+        // The ring moves in between.
+        let live = crate::panels::Live { played: Some((0.5, 1_200)), ..live };
+        assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Normal, Some(&live)), Some(1_200));
+        let live = crate::panels::Live { next_lyric_ms: None, ..live };
+        assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Normal, Some(&live)), Some(1_200));
         let paused = crate::panels::Live { playing: false, ..live };
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Normal, Some(&paused)), None);
     }
@@ -3641,8 +3738,8 @@ mod tests {
     fn picture_closed() {
         let theme = crate::config::Config::default().active_theme().clone();
         let dot = || Some(crate::panels::StripIndicator { glyph: '\u{E7E7}', color: theme.accent, badge: Some("3".into()) });
-        let (none, amber) = ([(0.0, theme.accent); 2], Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xB0));
-        let focus = [(1.0, amber), (0.4, amber)];
+        let (none, half) = ([(0.0, theme.accent); 2], Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xB0));
+        let focus = [(1.0, half), (0.4, half)];
         for (name, lens, dot, time) in [
             ("closed", none, None, None),
             ("closed_unread", none, dot(), None),
@@ -3652,7 +3749,7 @@ mod tests {
             ("closed_gauges", gauges(0.62, Some(80), theme.accent), None, None),
             ("closed_gauges_warn", gauges(0.95, Some(15), theme.accent), None, None),
         ] {
-            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, 1.0));
+            crate::ui::painter::shot::clear(name, 112, 30, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 112.0, h: 30.0 }, &theme, lens, dot, time, None, 1.0));
         }
         // The Dynamic Island while music plays; its bars move by themselves on
         // top of what is drawn, so they stand still here.
@@ -3663,12 +3760,32 @@ mod tests {
             let full = RectF { x: 0.0, y: 0.0, w, h };
             let art = crate::ui::painter::shot::landscape(p, 44, 44, 1);
             p.image(&art, RectF { x: LIVE_PAD, y: (h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART }, LIVE_ART / 2.0);
-            draw_idle(p, live_title_area(full), &theme, ClockDate::None, None, None, 1.0);
+            draw_idle(p, live_title_area(full), &theme, ClockDate::None, Face::default(), None, None, 1.0);
             for (i, tall) in [6.0, 12.0, 9.0, 14.0].into_iter().enumerate() {
                 let x = w - LIVE_PAD - 4.0 - LIVE_BARS_W + i as f32 * 5.5;
                 p.bar(RectF { x, y: (h - tall) / 2.0, w: 3.0, h: tall }, theme.accent);
             }
         });
-        crate::ui::painter::shot::clear("closed_clock", 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, None, None, 1.0));
+        crate::ui::painter::shot::clear("closed_clock", 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, Face::default(), None, None, 1.0));
+        // The song on the closed island, its ring, and the bars in it.
+        let (w, h) = (island_size_dip(&cfg.island, SizeClass::Music).0, crate::layout::MUSIC_TITLE_H);
+        crate::ui::painter::shot::clear("closed_song", w as u32, h as u32, |p| {
+            let art = crate::ui::painter::shot::landscape(p, 56, 56, 1);
+            let (cover, words, ring) = song_places(RectF { x: 0.0, y: 0.0, w, h });
+            p.image(&art, cover, 8.0);
+            let live = crate::panels::Live { art: None, color: Rgba(0xFF, 0xA8, 0x8C, 0xFF), playing: true, title: "Evening over the hills".into(), artist: "The Paper Lanterns".into(), lyric: None, next_lyric_ms: None, played: None };
+            draw_live_title(p, words, &live, &theme);
+            draw_ring(p, ring, 0.38, live.color, theme.text);
+            for (i, tall) in [4.0, 8.0, 6.0, 9.0].into_iter().enumerate() {
+                p.bar(RectF { x: ring.x + ring.w / 2.0 - 5.4 + i as f32 * 3.1, y: (h - tall) / 2.0, w: 1.7, h: tall }, live.color);
+            }
+        });
+        // The styles the time can have, alone and beside the glasses.
+        for style in crate::config::ClockStyle::ALL {
+            let face = Face { style, tint: true };
+            let name = format!("clock_{style:?}").to_lowercase();
+            crate::ui::painter::shot::clear(&name, 148, 32, |p| draw_logo(p, RectF { x: 0.0, y: 0.0, w: 148.0, h: 32.0 }, &theme, none, None, None, Some(face), 1.0));
+            crate::ui::painter::shot::clear(&format!("{name}_day"), 164, 32, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 164.0, h: 32.0 }, &theme, ClockDate::Day, face, None, None, 1.0));
+        }
     }
 }

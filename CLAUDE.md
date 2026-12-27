@@ -30,7 +30,8 @@ lettering, how the chosen one is marked, sliders, graphs. Panels never ask which
 theme it is; they draw with `Painter`'s parts (`card`, `choice`, `slider`,
 `bars`, `field_line`, `side_mark`, `top_mark`), which do as the look says. A new
 theme needs a look that differs from every other in three things at least.
-Browline's own: warm charcoal and amber, round, a dock along the bottom.
+Browline's own: near-black glass with white on it and no other colour, round, a
+dock along the bottom. (`amber` is what it was until 0.6.)
 
 - **The size:** `island.expanded_w` and `_h` are the open island without its
   tabs; `tabs::room` is added at a side or in height (`layout::island_size_dip`).
@@ -49,8 +50,17 @@ Browline's own: warm charcoal and amber, round, a dock along the bottom.
   click on what is under it keeps it closed.
 - **On its way to the line** the island takes the line's colour by its height
   (`IslandVisual::set_line`), so it arrives in it.
-- **The edge:** an amber line runs round the island (`IslandVisual::set_edge`),
-  and the thin line has a dark rim, so both show on dark and on light windows.
+- **The glass:** `island.transparency` (off, some, more) goes for every theme
+  (`Theme::see_through`). Without Windows' transparency effects, or with Energy
+  saver on, it is one solid colour (`render::glass_on`). Words must read over a
+  white window at every step (test in `config/accent.rs`).
+- **The time** has styles (`ui/timeface.rs`): fonts every Windows has, and
+  digits drawn line by line. No font is bundled.
+- **The song on the closed island** (`song_places` in `app.rs`): cover, title,
+  and a ring that is drawn again a hundredth of the song at a time.
+- **The edge:** a fine line runs round the island (`Theme::edge`, else the
+  accent; `IslandVisual::set_edge`), and the thin line has a dark rim, so both
+  show on dark and on light windows.
   Tests in `config/accent.rs` hold the contrast.
 - **The tabs** (`ui/tabs.rs`): a dock, a strip along the top, or a column at
   either side, with the glasses after them.

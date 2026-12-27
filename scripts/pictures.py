@@ -17,14 +17,14 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "pictures")
-TINT = (0x36, 0x30, 0x2C, 0xF5)  # the Browline theme
-EDGE = (0xFF, 0xB0, 0x3A)
+TINT = (0x12, 0x12, 0x14, 0xCC)  # the Browline theme
+EDGE = (0xFF, 0xFF, 0xFF, 0x59)
 S = 2  # pixels to a DIP
 HOLD = 0.66  # of the shoulders' curve
 
 
 def wallpaper(w, h):
-    """Soft evening hills."""
+    """Blue hills in the early morning."""
     n = 4  # drawn small: it is smooth, and the hills are drawn after
     sky = Image.new("RGB", (w // n, h // n))
     px = sky.load()
@@ -33,9 +33,9 @@ def wallpaper(w, h):
             u, v = x * n / w, y * n / h
             t = min(1, v * 1.25)
             glow = max(0, 1 - math.hypot(u - 0.72, (v - 0.55) * 0.8) * 1.9) ** 2
-            px[x, y] = tuple(int(min(255, a + (b - a) * t + g * glow)) for a, b, g in zip((44, 38, 110), (214, 120, 140), (90, 100, 60)))
+            px[x, y] = tuple(int(min(255, a + (b - a) * t + g * glow)) for a, b, g in zip((24, 44, 104), (126, 170, 214), (70, 66, 40)))
     img = sky.resize((w, h), Image.BICUBIC)
-    for i, c in enumerate([(128, 74, 128), (86, 52, 110), (52, 36, 84), (28, 22, 54)]):
+    for i, c in enumerate([(92, 132, 178), (58, 94, 146), (34, 60, 106), (18, 34, 68)]):
         hill = Image.new("L", (w, h), 0)
         top = [(x, h * (0.6 + 0.1 * i + 0.05 * math.sin(x / w * (5 + i * 1.7) + i * 2.1) + 0.015 * math.sin(x / w * 17 + i))) for x in range(0, w + 8, 8)]
         ImageDraw.Draw(hill).polygon(top + [(w, h), (0, h)], fill=255)
@@ -58,8 +58,9 @@ def put(img, drawn, shape, at):
     glass = img.filter(ImageFilter.GaussianBlur(30 * S))
     glass = Image.blend(glass, Image.new("RGB", img.size, TINT[:3]), TINT[3] / 255)
     img.paste(glass, mask=mask)
-    # The amber line round it, 1.5 DIP.
-    img.paste(EDGE, mask=ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(3 * S + 1))))
+    # The fine line round it, 1 DIP.
+    line = ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(2 * S + 1)))
+    img.paste(EDGE[:3], mask=line.point(lambda v: v * EDGE[3] // 255))
     img.paste(drawn, (at[0] + (shape.width - drawn.width) // 2, at[1] + (shape.height - drawn.height) // 2), drawn)
 
 
@@ -147,9 +148,16 @@ def main():
         save(strip.resize((1008, 70), Image.LANCZOS), to)
 
     strip = back.crop((190 * S, 60 * S, 910 * S, 112 * S))
-    pill = made["closed_pill"]
+    pill = made["closed_song"]
     put(strip, pill, floating(pill.width, pill.height, pill.height // 2), ((strip.width - pill.width) // 2, 8 * S))
     save(strip.resize((1008, 73), Image.LANCZOS), "dynamic")
+
+    strip = back.crop((100 * S, 60 * S, 1000 * S, 108 * S))
+    clocks = [made["clock_" + n] for n in ("simple", "digital", "serif", "neon", "thin")]
+    for i, d in enumerate(clocks):
+        shape = hanging(d.width, d.height, 15 * S, 12 * S)
+        put(strip, d, shape, (round((i + 0.5) * strip.width / len(clocks)) - shape.width // 2, 0))
+    save(strip.resize((1350, 72), Image.LANCZOS), "clocks")
 
 
 if __name__ == "__main__":

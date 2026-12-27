@@ -230,7 +230,6 @@ Lock screen	잠금 화면
 Looking outside…	바깥 날씨 확인 중…
 Looking…	찾는 중…
 Looking… Windows may ask for your location first	찾는 중… Windows에서 먼저 위치를 물을 수 있습니다
-Lower shows more of what is behind the island and the dock	낮출수록 아일랜드와 독 뒤가 더 잘 보입니다
 Lyrics and colours while something plays	재생 중 가사와 색상
 Magnifier	돋보기
 Main screen	기본 화면
@@ -329,7 +328,6 @@ Only icons on the buttons	버튼에는 아이콘만
 Only open apps	열린 앱만
 Only read: Browline never changes your calendar.	읽기 전용: Browline는 캘린더를 변경하지 않습니다.
 Only that screen's	해당 화면의 앱만
-Opacity	불투명도
 Open	열기
 Open Google Calendar's settings with the button below.	아래 단추로 Google Calendar 설정을 여세요.
 Open Outlook's shared calendar settings with the button below.	아래 단추로 Outlook의 공유 캘린더 설정을 여세요.
@@ -823,3 +821,17 @@ Write the note “{}”	메모 “{}” 적기
 Slide away	밖으로 숨기기
 Only a thin line stays; point at it and the island comes back	얇은 선만 남고, 가리키면 아일랜드가 돌아옵니다
 How thick the line is that stays	남는 선의 두께
+Glasses and time	안경과 시간
+Transparency	투명도
+How much of what is behind the island and the dock shows through	아일랜드와 독 뒤쪽이 비쳐 보이는 정도
+Some	조금
+More	많이
+Clock style	시계 스타일
+How the closed island writes the time	닫힌 아일랜드에 시간을 표시하는 방식
+Simple	심플
+Digital	디지털
+Serif	세리프
+Neon	네온
+Thin	얇게
+Clock in colour	색이 있는 시계
+Off: white, as the other words	끔: 다른 글자처럼 흰색

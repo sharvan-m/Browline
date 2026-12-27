@@ -250,7 +250,6 @@ Looking for apps on this PC…	מחפש יישומים במחשב זה…
 Looking outside…	בודק מה קורה בחוץ…
 Looking…	מחפש…
 Looking… Windows may ask for your location first	מחפש… ייתכן ש-Windows יבקש קודם את המיקום שלך
-Lower shows more of what is behind the island and the dock	ערך נמוך יותר מראה יותר ממה שמאחורי האי ותחנת העגינה
 Lyrics and colours while something plays	מילים וצבעים בזמן שמשהו מתנגן
 Magnifier	זכוכית מגדלת
 Main screen	המסך הראשי
@@ -362,7 +361,6 @@ One moment	רגע אחד
 Only icons on the buttons	סמלים בלבד על הלחצנים
 Only read: Browline never changes your calendar.	קריאה בלבד: Browline לעולם לא משנה את לוח השנה שלך.
 Only that screen's	רק של אותו מסך
-Opacity	אטימות
 Open	פתח
 Open Google Calendar's settings with the button below.	פתח את ההגדרות של Google Calendar באמצעות הלחצן שלמטה.
 Open island	פתח אי
@@ -824,3 +822,17 @@ Write the note “{}”	כתיבת הפתק "{}"
 Slide away	החלקה החוצה
 Only a thin line stays; point at it and the island comes back	נשאר רק קו דק; הצביעו עליו והאי חוזר
 How thick the line is that stays	עובי הקו שנשאר
+Glasses and time	משקפיים ושעה
+Transparency	שקיפות
+How much of what is behind the island and the dock shows through	כמה רואים ממה שמאחורי האי והעגינה
+Some	קצת
+More	יותר
+Clock style	סגנון השעון
+How the closed island writes the time	איך האי הסגור כותב את השעה
+Simple	פשוט
+Digital	דיגיטלי
+Serif	סריף
+Neon	ניאון
+Thin	דק
+Clock in colour	שעון בצבע
+Off: white, as the other words	כבוי: לבן, כמו שאר הטקסט

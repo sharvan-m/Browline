@@ -19,7 +19,7 @@ use windows::Win32::Graphics::Direct2D::{
 };
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP};
 use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
+    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
     DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
     DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
     DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
@@ -55,11 +55,13 @@ pub struct TextStyle {
     pub ellipsis: bool,
     /// Monospaced digits (times, counters).
     pub mono: bool,
+    /// Slanted, as in a book, whatever the theme's lettering.
+    pub serif: bool,
 }
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { size: 13.0, weight: 400, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Left, ellipsis: true, mono: false }
+        Self { size: 13.0, weight: 400, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Left, ellipsis: true, mono: false, serif: false }
     }
 }
 
@@ -68,6 +70,7 @@ enum Family {
     Text(Lettering),
     Icon,
     Mono,
+    Slanted,
 }
 
 /// Text formats are cached by (size, weight, family, align, single line,
@@ -212,6 +215,16 @@ impl Painter<'_> {
         Family::Text(self.look().letters)
     }
 
+    fn family(&self, st: &TextStyle) -> Family {
+        if st.serif {
+            Family::Slanted
+        } else if st.mono {
+            Family::Mono
+        } else {
+            self.letters()
+        }
+    }
+
     /// How round a corner asked to be `radius` gets.
     fn corner(&self, r: RectF, radius: f32) -> f32 {
         match self.look().corners {
@@ -277,7 +290,9 @@ impl Painter<'_> {
             Family::Icon if self.new_icons() => (ICON_FONT.name, size),
             Family::Icon => (w!("Segoe MDL2 Assets"), size),
             Family::Mono => (w!("Consolas"), size),
+            Family::Slanted => (w!("Georgia"), size),
         };
+        let style = if fam == Family::Slanted { DWRITE_FONT_STYLE_ITALIC } else { DWRITE_FONT_STYLE_NORMAL };
         unsafe {
             let f = self
                 .dwrite
@@ -285,7 +300,7 @@ impl Painter<'_> {
                     family,
                     None,
                     DWRITE_FONT_WEIGHT(weight as i32),
-                    DWRITE_FONT_STYLE_NORMAL,
+                    style,
                     DWRITE_FONT_STRETCH_NORMAL,
                     size,
                     &HSTRING::from(lang.locale()),
@@ -358,7 +373,7 @@ impl Painter<'_> {
     }
 
     pub fn text(&mut self, s: &str, r: RectF, st: &TextStyle) {
-        let fam = if st.mono { Family::Mono } else { self.letters() };
+        let fam = self.family(st);
         self.draw_string(s, r, st.size, st.weight, fam, st.align, st.ellipsis, st.color);
     }
 
@@ -367,7 +382,7 @@ impl Painter<'_> {
         if s.is_empty() {
             return 0.0;
         }
-        let fam = if st.mono { Family::Mono } else { self.letters() };
+        let fam = self.family(st);
         let Some(f) = self.format(st.size, st.weight, fam, Align::Left, true, false) else { return 0.0 };
         let wide: Vec<u16> = s.encode_utf16().collect();
         unsafe {
@@ -898,7 +913,7 @@ const CORNER_MAX: f32 = 5.0;
 fn ink_on(c: Rgba) -> Rgba {
     let l = crate::config::accent::luminance(c);
     // Against near-black and against white: which contrast is larger.
-    if (l + 0.05) / 0.058 >= 1.05 / (l + 0.05) { Rgba(0x1A, 0x14, 0x10, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
+    if (l + 0.05) / 0.058 >= 1.05 / (l + 0.05) { Rgba(0x12, 0x12, 0x14, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
 }
 
 /// Corners cut close, however round something is asked to be:

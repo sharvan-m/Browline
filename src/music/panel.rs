@@ -94,6 +94,12 @@ pub fn live_lyric(lines: &[LyricLine], pos_ms: u64) -> (Option<String>, Option<u
     (lyric, next_ms)
 }
 
+/// How much of a song has played, and when its ring has moved enough to be
+/// drawn again: a hundredth of it, but at most once a second.
+fn played(pos_ms: u64, duration_ms: u64) -> Option<(f32, u32)> {
+    (duration_ms > 0).then(|| ((pos_ms as f32 / duration_ms as f32).min(1.0), (duration_ms / 100).clamp(1_000, 5_000) as u32))
+}
+
 /// The note shown in place of lyrics once a lookup found none.
 fn lyric_note(on: bool, lines: Option<&Vec<LyricLine>>) -> Option<&'static str> {
     (on && lines.is_some_and(|l| l.is_empty())).then_some(NO_LYRICS)
@@ -966,6 +972,7 @@ impl Panel for MusicPanel {
             artist: s.artist.clone(),
             lyric,
             next_lyric_ms,
+            played: played(estimate_position(s, now_ms()), s.duration_ms),
         })
     }
 }
@@ -989,6 +996,15 @@ mod tests {
         assert_eq!(lyric_note(true, Some(&vec![line])), None);
         assert_eq!(lyric_note(true, None), None);
         assert_eq!(lyric_note(false, Some(&Vec::new())), None);
+    }
+
+    #[test]
+    fn the_ring_shows_how_much_has_played_and_moves_a_hundredth_at_a_time() {
+        assert_eq!(played(50_000, 200_000), Some((0.25, 2_000)));
+        assert_eq!(played(10, 20_000).unwrap().1, 1_000, "never more than once a second");
+        assert_eq!(played(0, 7_200_000).unwrap().1, 5_000);
+        assert_eq!(played(300, 200).unwrap().0, 1.0);
+        assert_eq!(played(300, 0), None, "a live stream has no end");
     }
 
     #[test]

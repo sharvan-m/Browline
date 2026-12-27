@@ -245,7 +245,7 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     p.block(side, Rgba(accent.0, accent.1, accent.2, if app.is_some() { 0x24 } else { 0xFF }));
     match app {
         Some(bmp) => p.scaled_image(&bmp, RectF { x: side.x + 12.0, y: side.y + (side.h - 32.0) / 2.0, w: 32.0, h: 32.0 }),
-        None => p.icon(c.glyph, side, 22.0, Rgba(0x1E, 0x13, 0x0C, 0xFF)),
+        None => p.icon(c.glyph, side, 22.0, p.ink_on(accent)),
     }
     let text = RectF { x: side.x + side.w + 14.0, w: r.w - side.w - 28.0, ..r };
     let title = TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() };

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Power::{
-    DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, GetSystemPowerStatus, POWERBROADCAST_SETTING, PowerSettingRegisterNotification, SYSTEM_POWER_STATUS,
+    DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, GetSystemPowerStatus, POWERBROADCAST_SETTING, PowerSettingRegisterNotification, RegisterPowerSettingNotification, SYSTEM_POWER_STATUS,
 };
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
@@ -17,7 +17,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, DEVICE_NOTIFY_CALLBACK, EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PBT_POWERSETTINGCHANGE, PostMessageW, SW_SHOWNORMAL, WM_CLOSE,
+    ASFW_ANY, AllowSetForegroundWindow, DEVICE_NOTIFY_CALLBACK, DEVICE_NOTIFY_WINDOW_HANDLE, EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PBT_POWERSETTINGCHANGE, PostMessageW, SW_SHOWNORMAL, WM_CLOSE,
 };
 use windows::core::{BOOL, GUID, HSTRING, w};
 
@@ -119,6 +119,30 @@ fn watch_saver_status() {
             crate::log::debug(&format!("energy saver status subscription failed: {}", r.0));
         }
     });
+}
+
+/// Has Windows tell `hwnd` when Energy saver goes on or off, for the life of
+/// the app (`saver_from_broadcast`).
+pub fn tell_saver(hwnd: windows::Win32::Foundation::HWND) {
+    watch_saver_status();
+    let r = unsafe { RegisterPowerSettingNotification(HANDLE(hwnd.0), &GUID_ENERGY_SAVER_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE) };
+    if let Err(e) = r {
+        crate::log::debug(&format!("energy saver notification failed: {e}"));
+    }
+}
+
+/// Whether a `WM_POWERBROADCAST` was about Energy saver; its new status is kept.
+pub fn saver_from_broadcast(wparam: windows::Win32::Foundation::WPARAM, lparam: windows::Win32::Foundation::LPARAM) -> bool {
+    if wparam.0 as u32 != PBT_POWERSETTINGCHANGE {
+        return false;
+    }
+    // SAFETY: for PBT_POWERSETTINGCHANGE, lparam points at a POWERBROADCAST_SETTING.
+    let Some(s) = (unsafe { (lparam.0 as *const POWERBROADCAST_SETTING).as_ref() }) else { return false };
+    if s.PowerSetting != GUID_ENERGY_SAVER_STATUS || s.DataLength < 4 {
+        return false;
+    }
+    SAVER_STATUS.store(unsafe { std::ptr::read_unaligned(s.Data.as_ptr().cast::<i32>()) }, Ordering::Relaxed);
+    true
 }
 
 /// Energy saver's live status (WinRT's PowerManager can report a stale one).

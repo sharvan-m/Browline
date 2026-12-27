@@ -230,7 +230,6 @@ Lock screen	Экран блокировки
 Looking outside…	Смотрим в окно…
 Looking…	Поиск…
 Looking… Windows may ask for your location first	Поиск… Windows может сначала запросить ваше расположение
-Lower shows more of what is behind the island and the dock	Чем ниже, тем лучше видно то, что за островом и доком
 Lyrics and colours while something plays	Текст песни и цвета во время воспроизведения
 Magnifier	Экранная лупа
 Main screen	Основной экран
@@ -329,7 +328,6 @@ Only icons on the buttons	Только значки на кнопках
 Only open apps	Только открытые
 Only read: Browline never changes your calendar.	Только чтение: Browline никогда не изменяет ваш календарь.
 Only that screen's	Только этого экрана
-Opacity	Непрозрачность
 Open	Открыть
 Open Google Calendar's settings with the button below.	Откройте настройки Google Календаря кнопкой ниже.
 Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.
@@ -823,3 +821,17 @@ Write the note “{}”	Записать заметку «{}»
 Slide away	Убирать за край
 Only a thin line stays; point at it and the island comes back	Остаётся только тонкая линия; наведите на неё, и островок вернётся
 How thick the line is that stays	Толщина остающейся линии
+Glasses and time	Очки и время
+Transparency	Прозрачность
+How much of what is behind the island and the dock shows through	Насколько видно то, что находится за островом и доком
+Some	Немного
+More	Больше
+Clock style	Стиль часов
+How the closed island writes the time	Как закрытый остров пишет время
+Simple	Простой
+Digital	Цифровой
+Serif	С засечками
+Neon	Неон
+Thin	Тонкий
+Clock in colour	Цветные часы
+Off: white, as the other words	Выкл.: белый, как остальной текст

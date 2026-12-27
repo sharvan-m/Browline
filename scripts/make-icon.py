@@ -1,5 +1,5 @@
-# Draws Browline's own icon: a pair of browline glasses (a heavy amber brow
-# bar over two thin lens rims) on a dark tile. Writes res/browline.ico with
+# Draws Browline's own icon: a pair of browline glasses (a heavy white brow
+# bar over two thin lens rims) on a near-black tile. Writes res/browline.ico with
 # every size Windows asks for, and docs/icon.png.
 #
 #   python scripts/make-icon.py
@@ -10,8 +10,8 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
 SS = 8  # supersampling
-TILE, EDGE = (0x24, 0x18, 0x11), (0x5A, 0x40, 0x2C)
-AMBER, RIM = (0xF6, 0xA9, 0x3B), (0xFB, 0xF0, 0xE2)
+TILE, EDGE = (0x16, 0x16, 0x18), (0x5C, 0x5C, 0x62)
+BROW, RIM = (0xFF, 0xFF, 0xFF), (0xD4, 0xD4, 0xDA)
 
 
 def draw(size):
@@ -29,8 +29,8 @@ def draw(size):
         box = (u(x0), top - u(0.13), u(x1), top + u(0.34))
         d.rounded_rectangle(box, u(0.09), outline=RIM, width=rim)
         d.rectangle((u(x0) - 1, top - u(0.14), u(x1) + 1, top), fill=TILE)
-        d.rounded_rectangle((u(x0 - 0.035), top - brow // 2, u(x1 + 0.02), top + brow // 2), max(1, brow // 6), fill=AMBER)
-    d.rectangle((u(0.44), top - rim // 2, u(0.56), top + rim // 2), fill=AMBER)
+        d.rounded_rectangle((u(x0 - 0.035), top - brow // 2, u(x1 + 0.02), top + brow // 2), max(1, brow // 6), fill=BROW)
+    d.rectangle((u(0.44), top - rim // 2, u(0.56), top + rim // 2), fill=BROW)
     return img.resize((size, size), Image.LANCZOS)
 
 

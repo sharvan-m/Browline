@@ -230,7 +230,6 @@ Lock screen	锁屏界面
 Looking outside…	正在获取天气…
 Looking…	正在查找…
 Looking… Windows may ask for your location first	正在查找… Windows 可能会先请求你的位置
-Lower shows more of what is behind the island and the dock	越低，越能看到灵动岛和程序坞后面的内容
 Lyrics and colours while something plays	播放时显示歌词和颜色
 Magnifier	放大镜
 Main screen	主屏幕
@@ -329,7 +328,6 @@ Only icons on the buttons	按钮上仅显示图标
 Only open apps	仅已打开的应用
 Only read: Browline never changes your calendar.	只读：Browline 绝不会更改你的日历。
 Only that screen's	仅该屏幕上的
-Opacity	不透明度
 Open	打开
 Open Google Calendar's settings with the button below.	使用下面的按钮打开 Google 日历的设置。
 Open Outlook's shared calendar settings with the button below.	使用下面的按钮打开 Outlook 的共享日历设置。
@@ -823,3 +821,17 @@ Write the note “{}”	写笔记“{}”
 Slide away	滑出屏幕
 Only a thin line stays; point at it and the island comes back	只留下一条细线;指向它,岛就会回来
 How thick the line is that stays	留下的细线有多粗
+Glasses and time	眼镜和时间
+Transparency	透明度
+How much of what is behind the island and the dock shows through	岛和程序坞后面的内容透出多少
+Some	少许
+More	更多
+Clock style	时钟样式
+How the closed island writes the time	关闭的岛如何显示时间
+Simple	简洁
+Digital	数码
+Serif	衬线
+Neon	霓虹
+Thin	纤细
+Clock in colour	彩色时钟
+Off: white, as the other words	关闭：与其他文字一样为白色

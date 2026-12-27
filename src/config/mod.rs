@@ -78,6 +78,40 @@ pub enum OpenOn {
     Click,
 }
 
+/// How see-through the island and the dock are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Transparency {
+    /// One solid colour.
+    Off,
+    /// As the theme has it.
+    #[default]
+    Some,
+    /// As much as words allow.
+    More,
+}
+
+/// How the closed island writes the time (`ui/timeface.rs`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClockStyle {
+    /// In the theme's lettering.
+    #[default]
+    Simple,
+    /// Seven segments, as on an alarm clock.
+    Digital,
+    /// A book's slanted digits.
+    Serif,
+    /// Glowing tubes.
+    Neon,
+    Thin,
+}
+
+impl ClockStyle {
+    #[cfg(test)]
+    pub const ALL: [ClockStyle; 5] = [ClockStyle::Simple, ClockStyle::Digital, ClockStyle::Serif, ClockStyle::Neon, ClockStyle::Thin];
+}
+
 /// What the closed island shows while nothing is going on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +121,8 @@ pub enum Idle {
     Logo,
     /// The time and the day.
     Clock,
+    /// The glasses and the time.
+    Both,
     /// Only the thin line at the top edge.
     Line,
     /// The empty pill.
@@ -206,6 +242,8 @@ pub struct IslandCfg {
     /// How solid the island and the dock are, in percent, whatever the theme
     /// says. Not there: as the theme has it.
     pub opacity: Option<f32>,
+    /// Goes before `opacity`. Not there: `some`.
+    pub transparency: Option<Transparency>,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
     /// While music plays, the closed island is wider and shows the song's
@@ -216,6 +254,9 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`).
     pub clock_size: f32,
+    pub clock_style: ClockStyle,
+    /// The style's own colour, not the theme's.
+    pub clock_tint: bool,
     /// Claude's 5-hour and weekly limits beside the clock (`usage.rs`).
     pub claude_usage: bool,
     /// The lenses show memory in use and the battery.
@@ -264,10 +305,13 @@ impl Default for IslandCfg {
             slim_h: 6.0,
             solid: false,
             opacity: None,
+            transparency: None,
             music_line: false,
-            music_title: false,
+            music_title: true,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            clock_style: ClockStyle::Simple,
+            clock_tint: true,
             claude_usage: false,
             gauges: false,
             nav: Look::Browline.parts().nav,
@@ -284,6 +328,8 @@ pub struct Theme {
     pub text: Rgba,
     pub subtext: Rgba,
     pub accent: Rgba,
+    /// The line round the island. Not there: the accent, on a dark theme.
+    pub edge: Option<Rgba>,
     /// Everything but the colours.
     pub look: Look,
     /// The user chose how solid it is: used as it is, even without a blur.
@@ -306,6 +352,7 @@ impl Default for Theme {
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
+            edge: None,
             look: Look::Browline,
             chosen: false,
         }
@@ -314,6 +361,9 @@ impl Default for Theme {
 
 /// The least of `[island] opacity`: below it words get hard to read.
 pub const OPACITY_MIN: f32 = 20.0;
+
+/// The least tint with which words still read over a white window.
+const MORE_ALPHA: u8 = 0xB2;
 
 impl Theme {
     /// How solid it is, in percent.
@@ -327,6 +377,18 @@ impl Theme {
         let a = (percent.clamp(OPACITY_MIN, 100.0) * 2.55).round() as u8;
         let backdrop = if a == 0xFF { Backdrop::Solid } else { Backdrop::Glass };
         Theme { backdrop, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() }
+    }
+
+    /// The same colours, as see-through as chosen.
+    fn see_through(&self, how: Transparency) -> Theme {
+        let Rgba(r, g, b, a) = self.tint;
+        let soft = self.subtext;
+        match how {
+            Transparency::Some => self.clone(),
+            Transparency::Off => Theme { backdrop: Backdrop::Solid, tint: Rgba(r, g, b, 0xFF), ..self.clone() },
+            // The softer words get stronger, or a bright window swallows them.
+            Transparency::More => Theme { backdrop: Backdrop::Glass, tint: Rgba(r, g, b, a.min(MORE_ALPHA)), subtext: Rgba(soft.0, soft.1, soft.2, soft.3.max(0xD9)), ..self.clone() },
+        }
     }
 }
 
@@ -372,19 +434,18 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 12] {
+fn builtin_themes() -> [(&'static str, Theme); 13] {
     let solid = |tint, accent, look| Theme { backdrop: Backdrop::Solid, tint, accent, look, ..Theme::default() };
     let glass = |(r, g, b), accent, look| Theme { tint: Rgba(r, g, b, 0xD8), accent, look, ..Theme::default() };
     [
         (
+            // Near-black glass, white on it, and nothing else.
             "browline",
             Theme {
-                // Light enough to be told from a dark window; the amber edge
-                // (`IslandVisual::set_edge`) does the rest.
-                tint: Rgba(0x36, 0x30, 0x2C, 0xF5),
-                text: Rgba(0xFF, 0xF7, 0xEC, 0xFF),
-                subtext: Rgba(0xF0, 0xE4, 0xD6, 0xA8),
-                accent: Rgba(0xFF, 0xB0, 0x3A, 0xFF),
+                tint: Rgba(0x12, 0x12, 0x14, 0xCC),
+                subtext: Rgba(0xFF, 0xFF, 0xFF, 0xB8),
+                accent: Rgba(0xF2, 0xF2, 0xF5, 0xFF),
+                edge: Some(Rgba(0xFF, 0xFF, 0xFF, 0x59)),
                 ..Theme::default()
             },
         ),
@@ -397,7 +458,12 @@ fn builtin_themes() -> [(&'static str, Theme); 12] {
         // A page of a book.
         (
             "light",
-            Theme { backdrop: Backdrop::Solid, tint: Rgba(0xF7, 0xF1, 0xE6, 0xFF), text: INK, subtext: INK_DIM, accent: Rgba(0xB2, 0x3A, 0x1C, 0xFF), look: Look::Light, chosen: false },
+            Theme { backdrop: Backdrop::Solid, tint: Rgba(0xF7, 0xF1, 0xE6, 0xFF), text: INK, subtext: INK_DIM, accent: Rgba(0xB2, 0x3A, 0x1C, 0xFF), look: Look::Light, ..Theme::default() },
+        ),
+        // What Browline looked like until 0.6.
+        (
+            "amber",
+            Theme { tint: Rgba(0x36, 0x30, 0x2C, 0xF5), text: Rgba(0xFF, 0xF7, 0xEC, 0xFF), subtext: Rgba(0xF0, 0xE4, 0xD6, 0xA8), accent: Rgba(0xFF, 0xB0, 0x3A, 0xFF), ..Theme::default() },
         ),
         ("ocean", glass((0x0E, 0x44, 0x6B), Rgba(0x74, 0xD4, 0xFF, 0xFF), Look::Ocean)),
         ("forest", glass((0x1B, 0x48, 0x30), Rgba(0x8F, 0xEB, 0xAD, 0xFF), Look::Forest)),
@@ -1090,7 +1156,9 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     })?;
     cfg.add_builtin_themes();
     accent::apply(&mut cfg, text);
-        if let Some(percent) = cfg.island.opacity {
+    if let Some(how) = cfg.island.transparency {
+        cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.see_through(how))).collect();
+    } else if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
     cfg.add_later_panels();
@@ -1143,6 +1211,32 @@ mod tests {
         assert_eq!(parse("[island]\nopacity = 100").unwrap().active_theme().backdrop, Backdrop::Solid);
         // Never so little that the words can't be read.
         assert_eq!(parse("[island]\nopacity = 0").unwrap().active_theme().opacity(), OPACITY_MIN);
+    }
+
+    #[test]
+    fn transparency_is_off_some_or_more_for_every_theme() {
+        let at = |how: &str, theme: &str| parse(&format!("theme = \"{theme}\"\n[island]\ntransparency = \"{how}\"\nopacity = 40")).unwrap().active_theme().clone();
+        let plain = parse("").unwrap().active_theme().clone();
+        assert_eq!(at("some", "browline"), plain, "as the theme is, and before an old opacity");
+        assert_eq!((at("off", "browline").backdrop, at("off", "browline").tint.3), (Backdrop::Solid, 0xFF));
+        assert!(at("more", "browline").tint.3 < plain.tint.3);
+        // A plain theme turns to glass only when more is asked for.
+        assert_eq!(at("some", "black").backdrop, Backdrop::Solid);
+        assert_eq!(at("more", "black").backdrop, Backdrop::Glass);
+        assert!(parse("[island]\ntransparency = \"lots\"").is_err());
+    }
+
+    #[test]
+    fn a_file_without_a_theme_has_the_new_look_and_the_old_one_is_a_choice() {
+        // As the installed copies have it: other settings, no theme.
+        let c = parse("[island]\nslim_h = 4\nidle = \"logo\"").unwrap();
+        let t = c.active_theme();
+        assert_eq!((c.theme.as_str(), t.backdrop), ("browline", Backdrop::Glass));
+        // Not a trace of colour in it.
+        for x in [t.tint, t.text, t.accent] {
+            assert!(x.0.abs_diff(x.2) <= 4 && x.0.abs_diff(x.1) <= 4, "{x:?}");
+        }
+        assert_eq!(parse("theme = \"amber\"").unwrap().active_theme().accent, Rgba(0xFF, 0xB0, 0x3A, 0xFF));
     }
 
     #[test]

@@ -106,8 +106,10 @@ Clipboard history
 Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
+Clock in colour
 Clock on the dock
 Clock size
+Clock style
 Clock while music plays
 Close
 Close after leaving
@@ -158,6 +160,7 @@ Delete it?
 Delete settings and history too
 Desktop PCs only
 Device Manager
+Digital
 Disconnect
 Disconnected
 Disk Management
@@ -225,6 +228,7 @@ GitHub couldn't be asked
 Glance
 Glass
 Glasses
+Glasses and time
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
@@ -241,7 +245,9 @@ How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
+How much of what is behind the island and the dock shows through
 How quickly the island opens and closes
+How the closed island writes the time
 How thick the dock is
 How thick the line is that stays
 IME mode
@@ -310,7 +316,6 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
-Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
 Magnifier
@@ -334,6 +339,7 @@ Mobile hotspot
 Mobile hotspot isn't available on this connection
 Mono
 Mono audio
+More
 More Bluetooth settings
 More Wi-Fi settings
 More accessibility settings
@@ -354,6 +360,7 @@ Nature
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
+Neon
 Network and internet
 Network connections
 Network on the dock
@@ -424,6 +431,7 @@ Ocean
 Of the words in the island, the dock and Settings
 Off
 Off: the Windows key still opens Start
+Off: white, as the other words
 Office couldn't be started
 Office couldn't convert that file
 Office took too long
@@ -437,7 +445,6 @@ Only icons on the buttons
 Only open apps
 Only read: Browline never changes your calendar.
 Only that screen's
-Opacity
 Open
 Open Browline when you sign in
 Open Google Calendar's settings with the button below.
@@ -535,6 +542,7 @@ Search on the dock
 Search the web for “{}”
 Second screen only
 Secured
+Serif
 Set up
 Setting up
 Settings
@@ -557,10 +565,12 @@ Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Side
 Sign-in options
+Simple
 Size
 Slide away
 Snow
 Solid when closed
+Some
 Some files are still in use: {}
 Song title on the closed island
 Sound
@@ -643,6 +653,7 @@ There is no room to work in
 There is no update
 There is no wallpaper of your own to go back to
 These never pop up
+Thin
 Thin line
 Thin line thickness
 Thin line while music plays
@@ -667,6 +678,7 @@ Tomorrow
 Top
 Touchpad
 Town or city
+Transparency
 Tray icons
 Troubleshoot
 Try a larger area, or zoom in first

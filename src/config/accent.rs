@@ -128,6 +128,9 @@ pub fn under_text(bg: Rgba, text: Rgba) -> Rgba {
 /// The line round the island and its thin line: what tells a dark island
 /// from a dark window. None for a light theme, which stands out by itself.
 pub fn edge(t: &Theme) -> Option<Rgba> {
+    if t.edge.is_some() {
+        return t.edge;
+    }
     (luminance(t.tint) < 0.4).then(|| readable_on(t.accent, t.tint))
 }
 
@@ -153,9 +156,34 @@ mod tests {
         [Rgba(0, 0, 0, 0xFF), Rgba(0x17, 0x20, 0x32, 0xFF), Rgba(0x1F, 0x1F, 0x1F, 0xFF), Rgba(0x20, 0x21, 0x24, 0xFF), Rgba(0x2B, 0x2B, 0x2B, 0xFF), Rgba(0x3C, 0x3C, 0x3C, 0xFF)];
     const LIGHT_WINDOWS: [Rgba; 3] = [Rgba(0xFF, 0xFF, 0xFF, 0xFF), Rgba(0xF3, 0xF3, 0xF3, 0xFF), Rgba(0xDE, 0xE1, 0xE6, 0xFF)];
 
+    /// `top` over `under`, as see-through as it is.
+    fn over(top: Rgba, under: Rgba) -> Rgba {
+        let a = f32::from(top.3) / 255.0;
+        mix(under, Rgba(top.0, top.1, top.2, 0xFF), a)
+    }
+
     #[test]
-    fn the_island_shows_on_dark_and_light_windows() {
-        let theme = parse("").unwrap().active_theme().clone();
+    fn words_on_the_glass_read_over_any_window_however_see_through_it_is() {
+        for how in ["some", "more"] {
+            let theme = parse(&format!("[island]\ntransparency = \"{how}\"")).unwrap().active_theme().clone();
+            for w in DARK_WINDOWS.into_iter().chain(LIGHT_WINDOWS) {
+                let glass = over(theme.tint, w);
+                // A card lies a little lighter on it.
+                for ground in [glass, over(Rgba(0xFF, 0xFF, 0xFF, 0x14), glass)] {
+                    for c in [theme.text, theme.subtext, theme.accent] {
+                        assert!(contrast(over(c, ground), ground) >= 4.5, "{how}: {c:?} on {ground:?} over {w:?}");
+                    }
+                }
+                // Dark on light windows; on dark ones the fine line shows it.
+                let seen = contrast(glass, w).max(contrast(over(edge(&theme).unwrap(), glass), w));
+                assert!(seen >= 1.9, "{how}: {seen:.2} over {w:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_amber_island_shows_on_dark_and_light_windows() {
+        let theme = parse("theme = \"amber\"").unwrap().active_theme().clone();
         let edge = edge(&theme).unwrap();
         for w in DARK_WINDOWS {
             println!("dark {w:?}: edge {:.1}, fill {:.2}", contrast(edge, w), contrast(theme.tint, w));
@@ -170,7 +198,7 @@ mod tests {
 
     #[test]
     fn words_read_and_the_edge_shows_whatever_colour_the_music_has() {
-        let theme = parse("").unwrap().active_theme().clone();
+        let theme = parse("theme = \"amber\"").unwrap().active_theme().clone();
         for i in 0..27u32 {
             let v = |k: u32| (i / 3u32.pow(k) % 3 * 127) as u8;
             let tint = under_text(crate::render::music_tint(theme.tint, Rgba(v(0), v(1), v(2), 0xFF)), theme.text);

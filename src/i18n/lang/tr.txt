@@ -242,7 +242,6 @@ Lock screen	Kilit ekranı
 Looking outside…	Hava durumu alınıyor…
 Looking…	Aranıyor…
 Looking… Windows may ask for your location first	Aranıyor… Windows önce konumunuzu sorabilir
-Lower shows more of what is behind the island and the dock	Düşürdükçe ada ve dock'un arkası daha çok görünür
 Lyrics and colours while something plays	Bir şey çalarken şarkı sözleri ve renkler
 Magnifier	Büyüteç
 Main screen	Ana ekran
@@ -347,7 +346,6 @@ Only icons on the buttons	Düğmelerde yalnızca simgeler
 Only open apps	Yalnızca açık olanlar
 Only read: Browline never changes your calendar.	Salt okunur: Browline takviminizi asla değiştirmez.
 Only that screen's	Yalnızca o ekrandakiler
-Opacity	Opaklık
 Open	Aç
 Open Google Calendar's settings with the button below.	Aşağıdaki düğmeyle Google Takvim ayarlarını açın.
 Open Outlook's shared calendar settings with the button below.	Aşağıdaki düğmeyle Outlook paylaşılan takvim ayarlarını açın.
@@ -823,3 +821,17 @@ Write the note “{}”	“{}” notunu yaz
 Slide away	Kayarak gizlen
 Only a thin line stays; point at it and the island comes back	Yalnızca ince bir çizgi kalır; üzerine gelince ada geri döner
 How thick the line is that stays	Kalan çizginin kalınlığı
+Glasses and time	Gözlük ve saat
+Transparency	Saydamlık
+How much of what is behind the island and the dock shows through	Adanın ve dock’un arkasındakilerin ne kadar göründüğü
+Some	Biraz
+More	Daha çok
+Clock style	Saat stili
+How the closed island writes the time	Kapalı adanın saati yazma biçimi
+Simple	Sade
+Digital	Dijital
+Serif	Serifli
+Neon	Neon
+Thin	İnce
+Clock in colour	Renkli saat
+Off: white, as the other words	Kapalı: diğer yazılar gibi beyaz

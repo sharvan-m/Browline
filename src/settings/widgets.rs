@@ -10,14 +10,14 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 thread_local! {
     /// The windows' ground and what is written on it: the chosen theme's
     /// (the setup's until there is one).
-    static COLOURS: std::cell::Cell<(Rgba, Rgba)> = const { std::cell::Cell::new((Rgba(0x24, 0x20, 0x1D, 0xFF), Rgba(0xFF, 0xF7, 0xEC, 0xFF))) };
+    static COLOURS: std::cell::Cell<(Rgba, Rgba)> = const { std::cell::Cell::new((Rgba(0x12, 0x12, 0x14, 0xFF), Rgba(0xFF, 0xFF, 0xFF, 0xFF))) };
 }
 
 /// The window takes `theme`'s colours and look; what to draw it with.
 pub fn wear(theme: &Theme) -> Theme {
     let t = theme.tint;
     // A little deeper than the island, so its picture stands out on it.
-    let k = |v: u8| (f32::from(v) * if luminance(t) < 0.4 { 0.62 } else { 0.96 }) as u8;
+    let k = |v: u8| (f32::from(v) * if luminance(t) < 0.012 { 1.0 } else if luminance(t) < 0.4 { 0.62 } else { 0.96 }) as u8;
     let solid = |c: Rgba| Rgba(c.0, c.1, c.2, 0xFF);
     COLOURS.set((Rgba(k(t.0), k(t.1), k(t.2), 0xFF), solid(theme.text)));
     Theme { text: white(), subtext: faint(0x9E), accent: solid(theme.accent), look: theme.look, ..Theme::default() }

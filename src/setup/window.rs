@@ -434,9 +434,8 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
 fn draw_head(p: &mut Painter) {
     let accent = p.theme.accent;
     p.round_rect(RectF { x: 0.0, y: 0.0, w: W, h: H }, 0.0, ground());
-    p.block(RectF { x: 0.0, y: 0.0, w: SIDE, h: H }, accent);
-    let ink = p.ink_on(accent);
-    p.glasses((SIDE - 104.0) / 2.0, H / 2.0 - 36.0, 104.0, ink, ink);
+    p.block(RectF { x: 0.0, y: 0.0, w: SIDE, h: H }, faint(0x12));
+    p.glasses((SIDE - 104.0) / 2.0, H / 2.0 - 36.0, 104.0, accent, accent);
     let title = TextStyle { size: 28.0, weight: 700, color: white(), ..TextStyle::default() };
     let w = p.text_width("Browline", &title).ceil() + 2.0;
     p.text("Browline", RectF { x: LEFT, y: 24.0, w, h: 38.0 }, &title);

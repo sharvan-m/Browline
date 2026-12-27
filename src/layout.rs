@@ -90,8 +90,12 @@ const IDLE_WIDTH: f32 = 164.0;
 const IDLE_HEIGHT: f32 = 32.0;
 /// With the glasses: they, and a running timer's time beside them.
 const LOGO_SIZE: (f32, f32) = (112.0, 30.0);
+/// With the glasses and the time side by side.
+const BOTH_SIZE: (f32, f32) = (148.0, 32.0);
 /// What the song's title and artist add to the closed island.
-pub const MUSIC_TITLE_W: f32 = 150.0;
+pub const MUSIC_TITLE_W: f32 = 78.0;
+/// How high the closed island is with them, at least.
+pub const MUSIC_TITLE_H: f32 = 42.0;
 /// The open island without its tabs; narrower than this, the tabs' contents would overlap.
 pub const OPEN_WIDTH_MIN: f32 = 510.0;
 /// How thin and thick the thin line may be (DIP).
@@ -110,7 +114,11 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
         SizeClass::Idle => {
             let scale = cfg.clock_scale();
             let shoulders = 2.0 * shoulder_dip(cfg, size);
-            let (body_w, body_h) = if cfg.idle == Idle::Logo { LOGO_SIZE } else { (IDLE_WIDTH, IDLE_HEIGHT) };
+            let (body_w, body_h) = match cfg.idle {
+                Idle::Logo => LOGO_SIZE,
+                Idle::Both => BOTH_SIZE,
+                _ => (IDLE_WIDTH, IDLE_HEIGHT),
+            };
             if scale <= 1.0 {
                 ((body_w + shoulders).min(cfg.collapsed_w) + usage_width(cfg), body_h.min(cfg.collapsed_h))
             } else {
@@ -122,7 +130,7 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
             }
         }
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
-        SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h),
+        SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h.max(MUSIC_TITLE_H)),
         SizeClass::Level | SizeClass::Popup => {
             let (w, h) = if size == SizeClass::Level { LEVEL_SIZE } else { POPUP_SIZE };
             ((w + 2.0 * shoulder_dip(cfg, size)).min(cfg.expanded_w), h)
@@ -347,7 +355,7 @@ mod tests {
     #[test]
     fn the_closed_island_with_a_song_title_is_wider_but_never_wider_than_open() {
         let cfg = IslandCfg::default();
-        assert_eq!(island_size_dip(&cfg, SizeClass::Music), (cfg.collapsed_w + MUSIC_TITLE_W, cfg.collapsed_h));
+        assert_eq!(island_size_dip(&cfg, SizeClass::Music), (cfg.collapsed_w + MUSIC_TITLE_W, MUSIC_TITLE_H));
         let narrow = IslandCfg { expanded_w: OPEN_WIDTH_MIN, collapsed_w: 500.0, ..cfg.clone() };
         assert_eq!(island_size_dip(&narrow, SizeClass::Music).0, OPEN_WIDTH_MIN);
         assert_eq!(corner_radius(&cfg, SizeClass::Music, 1.0), corner_radius(&cfg, SizeClass::Collapsed, 1.0));

@@ -230,7 +230,6 @@ Lock screen	Sperrbildschirm
 Looking outside…	Blick nach draußen…
 Looking…	Suche läuft…
 Looking… Windows may ask for your location first	Suche läuft… Windows fragt evtl. zuerst nach Ihrem Standort
-Lower shows more of what is behind the island and the dock	Niedriger zeigt mehr von dem, was hinter Insel und Dock liegt
 Lyrics and colours while something plays	Songtexte und Farben während der Wiedergabe
 Magnifier	Bildschirmlupe
 Main screen	Hauptbildschirm
@@ -329,7 +328,6 @@ Only icons on the buttons	Nur Symbole auf den Schaltflächen
 Only open apps	Nur geöffnete
 Only read: Browline never changes your calendar.	Nur lesend: Browline ändert Ihren Kalender nie.
 Only that screen's	Nur die dieses Bildschirms
-Opacity	Deckkraft
 Open	Öffnen
 Open Google Calendar's settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen von Google Kalender.
 Open Outlook's shared calendar settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen für freigegebene Kalender in Outlook.
@@ -823,3 +821,17 @@ Write the note “{}”	Notiz „{}“ schreiben
 Slide away	Wegschieben
 Only a thin line stays; point at it and the island comes back	Nur eine dünne Linie bleibt; zeig darauf und die Insel kommt zurück
 How thick the line is that stays	Wie dick die Linie ist, die bleibt
+Glasses and time	Brille und Uhrzeit
+Transparency	Transparenz
+How much of what is behind the island and the dock shows through	Wie viel von dem durchscheint, was hinter Insel und Dock liegt
+Some	Etwas
+More	Mehr
+Clock style	Stil der Uhr
+How the closed island writes the time	Wie die geschlossene Insel die Uhrzeit schreibt
+Simple	Schlicht
+Digital	Digital
+Serif	Serifen
+Neon	Neon
+Thin	Dünn
+Clock in colour	Uhr in Farbe
+Off: white, as the other words	Aus: weiß wie der übrige Text

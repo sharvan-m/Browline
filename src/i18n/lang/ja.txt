@@ -230,7 +230,6 @@ Lock screen	ロック画面
 Looking outside…	天気を取得中…
 Looking…	検索中…
 Looking… Windows may ask for your location first	検索中… 先に Windows から位置情報を求められる場合があります
-Lower shows more of what is behind the island and the dock	下げるほど、アイランドとドックの後ろがよく見えます
 Lyrics and colours while something plays	再生中の歌詞と色
 Magnifier	拡大鏡
 Main screen	メイン画面
@@ -329,7 +328,6 @@ Only icons on the buttons	ボタンにはアイコンのみ
 Only open apps	開いているアプリのみ
 Only read: Browline never changes your calendar.	読み取りのみ：Browline がカレンダーを変更することはありません。
 Only that screen's	その画面のアプリのみ
-Opacity	不透明度
 Open	開く
 Open Google Calendar's settings with the button below.	下のボタンで Google カレンダーの設定を開きます。
 Open Outlook's shared calendar settings with the button below.	下のボタンで Outlook の共有カレンダーの設定を開きます。
@@ -823,3 +821,17 @@ Write the note “{}”	メモ「{}」を書く
 Slide away	画面外に隠す
 Only a thin line stays; point at it and the island comes back	細い線だけが残り、ポイントするとアイランドが戻ります
 How thick the line is that stays	残る線の太さ
+Glasses and time	メガネと時刻
+Transparency	透明度
+How much of what is behind the island and the dock shows through	アイランドとドックの背後がどれだけ透けて見えるか
+Some	少し
+More	多め
+Clock style	時計のスタイル
+How the closed island writes the time	閉じたアイランドでの時刻の書き方
+Simple	シンプル
+Digital	デジタル
+Serif	セリフ
+Neon	ネオン
+Thin	細字
+Clock in colour	時計に色を付ける
+Off: white, as the other words	オフ：ほかの文字と同じ白

@@ -803,7 +803,7 @@ impl View {
     fn draw(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
         p.block(RectF { x: 0.0, y: 0.0, w, h }, ground());
-        p.block(RectF { x: 0.0, y: 0.0, w, h: 4.0 }, p.theme.accent);
+        if p.look().brow { p.block(RectF { x: 0.0, y: 0.0, w, h: 4.0 }, p.theme.accent); }
         draw_brand(p);
         for (i, (page, r)) in self.pages.iter().zip(nav_places(self.pages.len(), w)).enumerate() {
             nav_item(p, r, self.ptr.look(r), i == self.page, page.glyph, tr(page.title));
@@ -899,9 +899,8 @@ impl View {
         let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
         let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
         let hangs = isl.shape == Shape::Hanging;
-        let light = |a: u8| Rgba(theme.text.0, theme.text.1, theme.text.2, a);
         // A notch hangs from the frame, as from the screen's edge.
-        let cw = if isl.idle == Idle::Logo { cw.min(120.0) } else { cw };
+        let cw = if matches!(isl.idle, Idle::Logo | Idle::Both) { cw.min(140.0) } else { cw };
         let y = if hangs { r.y } else { r.y + r.h / 2.0 - isl.collapsed_h / 2.0 };
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y, w: cw, h: isl.collapsed_h };
         let radius = isl.radius_collapsed.min(closed.h / 2.0);
@@ -917,12 +916,11 @@ impl View {
                 p.round_rect_stroke(closed, closed.h / 2.0, 1.0, Rgba(c.0, c.1, c.2, 0xC0));
             }
         }
+        let face = crate::ui::timeface::Face::of(isl);
         match isl.idle {
             Idle::Logo => p.glasses(closed.x + closed.w / 2.0 - 18.0, closed.y + closed.h / 2.0 - 7.0, 36.0, theme.accent, theme.text),
-            Idle::Clock => {
-                p.block(RectF { x: closed.x + 14.0, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.25, h: 5.0 }, light(0xD0));
-                p.block(RectF { x: closed.x + closed.w * 0.62, y: closed.y + closed.h / 2.0 - 1.0, w: closed.w * 0.3, h: 5.0 }, light(0x70));
-            }
+            Idle::Clock => crate::app::draw_idle(p, closed, theme, isl.clock_date, face, None, None, 1.0),
+            Idle::Both => crate::app::draw_logo(p, closed, theme, [(0.0, theme.accent); 2], None, None, Some(face), 1.0),
             _ => {}
         }
         let (w, h) = crate::layout::island_size_dip(isl, crate::layout::SizeClass::Expanded);

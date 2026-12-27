@@ -230,7 +230,6 @@ Lock screen	Écran de verrouillage
 Looking outside…	Coup d'œil dehors…
 Looking…	Recherche…
 Looking… Windows may ask for your location first	Recherche… Windows peut d'abord demander votre position
-Lower shows more of what is behind the island and the dock	Plus bas, on voit mieux ce qui est derrière l'îlot et le dock
 Lyrics and colours while something plays	Paroles et couleurs pendant la lecture
 Magnifier	Loupe
 Main screen	Écran principal
@@ -329,7 +328,6 @@ Only icons on the buttons	Uniquement les icônes sur les boutons
 Only open apps	Ouvertes seulement
 Only read: Browline never changes your calendar.	Lecture seule : Browline ne modifie jamais votre calendrier.
 Only that screen's	Celles de cet écran
-Opacity	Opacité
 Open	Ouvrir
 Open Google Calendar's settings with the button below.	Ouvrez les paramètres de Google Agenda avec le bouton ci-dessous.
 Open Outlook's shared calendar settings with the button below.	Ouvrez les paramètres des calendriers partagés d'Outlook avec le bouton ci-dessous.
@@ -823,3 +821,17 @@ Write the note “{}”	Écrire la note « {} »
 Slide away	Glisser hors de l’écran
 Only a thin line stays; point at it and the island comes back	Seule une ligne fine reste ; pointez-la et l’îlot revient
 How thick the line is that stays	Épaisseur de la ligne qui reste
+Glasses and time	Lunettes et heure
+Transparency	Transparence
+How much of what is behind the island and the dock shows through	Ce qui transparaît de l’arrière-plan de l’île et du dock
+Some	Un peu
+More	Plus
+Clock style	Style de l’horloge
+How the closed island writes the time	Comment l’île fermée écrit l’heure
+Simple	Simple
+Digital	Numérique
+Serif	Serif
+Neon	Néon
+Thin	Fin
+Clock in colour	Horloge en couleur
+Off: white, as the other words	Désactivé : blanc, comme le reste du texte

@@ -53,7 +53,7 @@ pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, m
         (Presence::Slim, _, _) | (_, false, Idle::Line | Idle::Hidden) => SizeClass::Slim,
         (_, true, _) if music_line => SizeClass::Slim,
         (_, true, _) if music_title => SizeClass::Music,
-        (_, false, Idle::Logo | Idle::Clock) => SizeClass::Idle,
+        (_, false, Idle::Logo | Idle::Clock | Idle::Both) => SizeClass::Idle,
         _ => SizeClass::Collapsed,
     }
 }
@@ -148,13 +148,14 @@ pub fn hover_zone(window: RectI, monitor_top: i32) -> RectI {
 }
 
 /// The area that counts as "on" the closed island. At the screen's top edge
-/// that is the island: the edge stops the pointer on it. Below a bar
+/// that is the island, and the gap above a floating one: the edge stops the
+/// pointer there. Below a bar
 /// (`area_top` lower than `monitor_top`) nothing stops it there, and the slim
 /// line is a few px tall, so the strip runs from the bar's edge (`clear` px
 /// up) to at least `catch` px below the island's top.
 pub fn catch_zone(island: RectI, area_top: i32, monitor_top: i32, clear: i32, catch: i32) -> RectI {
     if area_top <= monitor_top {
-        return island;
+        return RectI { top: monitor_top.min(island.top), ..island };
     }
     RectI { top: area_top - clear, bottom: island.bottom.max(area_top + catch), ..island }
 }
@@ -166,8 +167,12 @@ mod tests {
     #[test]
     fn below_a_bar_the_closed_island_catches_the_pointer_in_a_taller_strip() {
         let line = RectI { left: 900, top: 53, right: 1020, bottom: 57 };
+        let edge = RectI { top: 0, bottom: 4, ..line };
         // At the screen's top edge the edge stops the pointer: the island as it is.
-        assert_eq!(catch_zone(line, 0, 0, 5, 35), line);
+        assert_eq!(catch_zone(edge, 0, 0, 5, 35), edge);
+        // The gap above the Dynamic Island is part of it.
+        let pill = RectI { left: 800, top: 10, right: 1100, bottom: 62 };
+        assert_eq!(catch_zone(pill, 0, 0, 5, 35), RectI { top: 0, ..pill });
         // Below a bar: from the bar's edge down to `catch` below it.
         assert_eq!(catch_zone(line, 53, 0, 5, 35), RectI { top: 48, bottom: 88, ..line });
         // An island taller than that keeps its own height.

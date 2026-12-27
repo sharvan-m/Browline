@@ -273,6 +273,9 @@ pub struct Live {
     pub lyric: Option<String>,
     /// Delay until the next lyric timestamp (ms), for a one-shot redraw.
     pub next_lyric_ms: Option<u32>,
+    /// How much of the song has played (0 to 1), when the player says, and
+    /// how long until that is worth drawing again (ms).
+    pub played: Option<(f32, u32)>,
 }
 
 #[cfg(test)]

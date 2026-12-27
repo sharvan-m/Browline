@@ -25,6 +25,8 @@ bottom. Move away and it gets out of your way.
 
 ![The closed notch](docs/pictures/closed.png)
 
+- **Clear.** Near-black glass: what is behind it shows through, softly blurred.
+  Choose how much in **Settings, Appearance, Transparency**.
 - **Light.** One file of about 3 MB, with no web view.
 - **Private.** No account, no tracking. Your data stays in one folder on your PC.
 - **Up to date.** New versions go in by themselves while you are away.
@@ -93,13 +95,17 @@ time) are in **Settings, Tabs** as well.
 With **Settings, General, Lenses as gauges** on, the left lens shows the memory in
 use and the right one the battery.
 
-The notch can show the **time and date** instead of the glasses (**Settings,
-General, When nothing is playing**). A running timer and unread notifications
+The notch can show the **time**, beside the glasses or instead of them
+(**Settings, General, When nothing is playing**), in one of five styles
+(**Settings, Appearance, Clock style**). A running timer and unread notifications
 show beside them. Browline also tells you when the PC's **memory is nearly
 full**, and which app uses the most of it.
 
-Prefer a floating pill to a notch? Turn on **Settings, Appearance, Dynamic
-Island**. While music plays it shows the cover, the time and the sound.
+![The five styles of the time](docs/pictures/clocks.png)
+
+While music plays, the closed notch shows the cover, the song and how much of it
+has played. Prefer a floating pill to a notch? Turn on **Settings, Appearance,
+Dynamic Island**.
 
 ![The Dynamic Island while music plays](docs/pictures/dynamic.png)
 
@@ -116,9 +122,9 @@ and 13 **languages**.
 
 *The pictures are drawn by the app itself, with made-up content.*
 
-### Twelve themes, twelve designs
+### Thirteen themes
 
-A theme is more than its colours. Each one puts the tabs somewhere else and has
+A theme is more than its colours. Almost every one puts the tabs somewhere else and has
 its own lettering, corners, sliders and graphs, and the Settings window wears it
 too. Choose one in **Settings, Appearance**.
 

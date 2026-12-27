@@ -8,6 +8,7 @@ pub mod scroll;
 pub mod painter;
 pub mod tabs;
 pub mod textbox;
+pub mod timeface;
 pub mod brand;
 pub mod curves;
 pub mod touch;
