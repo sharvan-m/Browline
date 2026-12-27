@@ -115,6 +115,12 @@ fn start_menu(player: &str) -> Option<String> {
     shortcut_in(["ProgramData", "APPDATA"].into_iter().filter_map(folder).collect(), player)
 }
 
+/// Starts a player that isn't running; false: it isn't known here.
+pub fn start(player: &str, pinned: &[String]) -> bool {
+    let known: Vec<String> = pinned.iter().cloned().chain(start_menu(player)).collect();
+    player_target(player, &known, opens).is_some_and(|t| crate::taskbar::pins::launch(&t))
+}
+
 pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
     let mut known = pinned.to_vec();
     let mut player = player;

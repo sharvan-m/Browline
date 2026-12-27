@@ -8,9 +8,7 @@
 A note before events
 A round pill that floats below the top edge, instead of the notch
 A thin strip at the end of the dock
-AI
-AI apps on this PC, a website, or any program
-AI assistants
+AI chip
 About Browline
 About this PC
 Accessibility
@@ -19,7 +17,6 @@ Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add the task “{}”
-Add your own
 Adjust
 Airplane mode
 All
@@ -30,6 +27,7 @@ Alt+Space
 Alt+`
 Always
 Always show clock in fullscreen
+Android emulator
 Animation speed
 Anime
 App
@@ -41,11 +39,8 @@ Apps show up here once they play something.
 Apps, processor and memory
 Apps, settings, files, sums and commands
 Area
-Ask
-Ask is full: hide one to add another.
 Ask {}
 Ask {}: {}
-Assistants
 Auto
 Auto-hide
 Automatic
@@ -75,7 +70,6 @@ Browline's glasses, or the Windows logo
 Browline's own dock
 Built-in screen
 Busy
-CPU
 Calendar
 Calendar and reminders
 Calm
@@ -106,8 +100,6 @@ Clear sky
 Clear unpinned?
 Clear?
 Click
-Click one to show or hide it under Ask
-Click to add
 Clicking an item also pastes it where you were typing
 Clipboard
 Clipboard history
@@ -130,6 +122,7 @@ Closing…
 Cloudy
 Color filters
 Colors
+Compressed memory
 Connect
 Connected
 Connected, secured
@@ -154,7 +147,6 @@ Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
 Ctrl+Space
-DISK
 Daily
 Data & about
 Data folder
@@ -167,17 +159,21 @@ Default apps
 Delete it?
 Delete settings and history too
 Desktop PCs only
+Desktop Window Manager
 Device Manager
 Digital
 Disconnect
 Disconnected
+Disk
 Disk Management
 Display
 Do
 Do it
+Does the thinking. Very busy for long makes the laptop warm and slow.
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Draws what you see: windows, videos and games.
 Drives
 Drizzle
 Drop files here
@@ -202,6 +198,7 @@ Find
 Find an app
 Find it, work it out or get it done
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
+Fine
 Fit
 Fitted to its apps, or along the whole edge like Windows' taskbar
 Focus
@@ -223,7 +220,6 @@ From the section you switch "Daily" on for under Decorate
 From the top
 Full over maximised windows
 Full width
-GPU
 Game Mode
 Games and videos get the whole screen
 Gap from edge
@@ -238,6 +234,7 @@ Glass
 Glasses
 Glasses and time
 Google Calendar, Outlook or Todoist, by their secret link
+Graphics
 Graphite
 Group Policy
 Hang from the edge like the notch, or float above it
@@ -248,6 +245,7 @@ Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hold it down and drag
+Holds the apps that are open. When it is nearly full, closing one helps.
 Hover
 How fast the dock moves
 How large the app icons are
@@ -272,6 +270,7 @@ Install update
 Installed apps
 Installing. Windows asks for your permission for notifications…
 Installing…
+Internet
 Into Word it needs Office or LibreOffice
 Into another format
 Island
@@ -281,7 +280,6 @@ It couldn't be saved
 It couldn't be started: {}
 It is in {}
 It is only for this account and doesn't start with Windows unless you choose so in Settings.
-It is under Ask already.
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
 Its level; a click opens the volume, the wheel over it turns it
@@ -320,7 +318,6 @@ Lock screen
 Lock the PC
 Look back
 Look up: your focus session is over
-Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
@@ -354,6 +351,8 @@ More accessibility settings
 More apps
 More display settings
 More files
+Most memory
+Most processor
 Mostly clear
 Mouse
 Move
@@ -361,8 +360,6 @@ Multitasking
 Music
 Muted
 Muted apps
-NET
-NPU
 Narrator
 Nature
 Nearby sharing
@@ -385,7 +382,6 @@ Next to the original, which is unchanged
 Next: {}
 Night light
 Night light can't be changed on this Windows build
-No AI apps found on this PC.
 No Wi-Fi adapter
 No app is playing sound
 No app matches
@@ -449,6 +445,7 @@ On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
 Only a thin line stays; point at it and the island comes back
+Only an administrator can close this app
 Only icons on the buttons
 Only open apps
 Only read: Browline never changes your calendar.
@@ -470,8 +467,8 @@ Open width
 Open {}
 Opens Find from any app
 Opens Windows' search
+Opens and saves your files. Busy for a while is normal.
 Opens or closes the island from any app
-Or copy a website's link or a program's path, then press Paste link.
 Other screen
 Over maximised windows
 PC screen only
@@ -504,6 +501,7 @@ Press Enter twice to look it up on Google
 Preview files with Space
 Printers and scanners
 Privacy and security
+Processor
 Programs and Features
 Project
 Project page
@@ -512,7 +510,6 @@ Quick
 Quick settings
 Quick settings button
 Quit
-RAM
 Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
@@ -529,6 +526,7 @@ Restore
 Restore and restart
 Right
 Rose
+Runs AI features without tiring the processor.
 Same as Windows
 Saved as {}
 Saved just now
@@ -593,6 +591,7 @@ Speakers
 Start
 Start at the top and add below, or centred along the side
 Start button
+Start it, then click the song again
 Start on the dock
 Start settings
 Start with Windows
@@ -639,7 +638,6 @@ That time is over
 The 5-hour and weekly limits, asked from Claude Code on this PC
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
-The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
 The last ones show here
@@ -671,6 +669,7 @@ This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted
 This file isn't whole ({} names)
+This is Browline itself
 This is Browline {}
 This is no Browline backup, or it is damaged.
 This is the newest
@@ -720,6 +719,7 @@ Updated {} min ago
 Use Browline's taskbar
 VPN
 Version {}
+Very busy
 Violet
 Voice access
 Volume
@@ -734,10 +734,10 @@ Wallpapers
 Watch
 Weather
 Weather, drives and a timer
-Website
 Weekday
 Weekly limit: {}% used
 Weekly limit: {}% used, resets {}
+What comes in and what goes out, right now.
 What drops down from the island
 What is playing
 What the closed island shows
@@ -751,7 +751,6 @@ When several apps have music, the island shows this one
 Where Browline goes
 Where things are kept, and the version
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English
-Which assistants show under Ask
 Which monitor shows the island
 Which one?
 Which tabs the open island has, and their keys
@@ -779,11 +778,15 @@ Windows features
 Windows go under the dock
 Windows has no support for this file's format
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows itself
 Windows kept {} on
 Windows needs a language with text recognition
 Windows notifications in the island
+Windows protects this app
 Windows refused the change
 Windows refused the change ({})
+Windows services
+Windows system
 Windows tool
 Windows' folder wasn't found
 Windows' picture support is missing
@@ -806,7 +809,6 @@ Your calendars
 Your info
 Your {} minute timer
 Yours
-admin
 min
 not on this PC yet
 now
@@ -827,9 +829,11 @@ under 1 min
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings.
+{} isn't open
 {} min
 {} min. Rest your eyes for a moment.
 {} more, scroll here
+{} of {} GB
 {} on the shelf
 {} pictures
 {} presentations

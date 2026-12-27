@@ -10,9 +10,9 @@ use std::sync::OnceLock;
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
 use windows::Win32::Foundation::POINT;
-use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_F, D2D1_COLOR_F};
+use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT};
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_LAYER_PARAMETERS1, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
     D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT,
     D2D1_STROKE_STYLE_PROPERTIES, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SvgDocument, ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush,
     D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
@@ -24,6 +24,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
     DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
 };
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
@@ -32,6 +33,7 @@ use crate::config::look::{Corners, Graph, Lettering, Mark, Parts, Slide};
 use crate::config::{Rgba, Theme};
 use crate::i18n::Lang;
 use crate::layout::RectF;
+use crate::render::device::RenderDevice;
 use crate::ui::hover::Shape;
 
 /// Drawings are this many units wide and high.
@@ -141,6 +143,31 @@ fn draw_once<F: FnOnce(&mut Painter)>(
         let mut p = Painter { ctx, theme, dwrite, cache, brush, shapes: None };
         f(&mut p);
         interop.EndDraw()
+    }
+}
+
+/// What `f` draws, `w` by `h` DIP, as a picture (its corner at 0, 0).
+pub fn picture(dev: &RenderDevice, cache: &TextCache, theme: &Theme, scale: f32, (w, h): (f32, f32), f: impl FnOnce(&mut Painter)) -> Result<ID2D1Bitmap1> {
+    unsafe {
+        let ctx = dev.d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+        let how = D2D1_BITMAP_PROPERTIES1 {
+            pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET,
+            ..Default::default()
+        };
+        let size = D2D_SIZE_U { width: (w * scale).ceil().max(1.0) as u32, height: (h * scale).ceil().max(1.0) as u32 };
+        let target = ctx.CreateBitmap(size, None, 0, &how)?;
+        ctx.SetTarget(&target);
+        ctx.BeginDraw();
+        place(&ctx, scale, POINT::default());
+        ctx.Clear(Some(&D2D1_COLOR_F::default()));
+        let brush = ctx.CreateSolidColorBrush(&d2d_color(theme.text), None)?;
+        f(&mut Painter { ctx: ctx.clone(), theme, dwrite: &dev.dwrite, cache, brush, shapes: None });
+        ctx.EndDraw(None, None)?;
+        ctx.SetTarget(None);
+        Ok(target)
     }
 }
 
@@ -357,6 +384,30 @@ impl Painter<'_> {
     }
 
     /// Clips drawing to `r` until `pop_clip`.
+    /// Draws `f` moved `by` (DIP) and as solid as `opacity` says, and only
+    /// what of it is in `clip`.
+    pub fn moved(&mut self, clip: RectF, by: (f32, f32), opacity: f32, f: impl FnOnce(&mut Painter)) {
+        let mut was = Matrix3x2::default();
+        let (dx, dy) = by;
+        unsafe {
+            self.ctx.GetTransform(&mut was);
+            let layer = D2D1_LAYER_PARAMETERS1 {
+                contentBounds: d2d_rect(clip),
+                maskAntialiasMode: D2D1_ANTIALIAS_MODE_ALIASED,
+                maskTransform: Matrix3x2 { m11: 1.0, m22: 1.0, ..Default::default() },
+                opacity: opacity.clamp(0.0, 1.0),
+                ..Default::default()
+            };
+            self.ctx.PushLayer(&layer, None);
+            self.ctx.SetTransform(&Matrix3x2 { m31: was.m31 + dx * was.m11, m32: was.m32 + dy * was.m22, ..was });
+        }
+        f(self);
+        unsafe {
+            self.ctx.SetTransform(&was);
+            self.ctx.PopLayer();
+        }
+    }
+
     pub fn push_clip(&mut self, r: RectF) {
         unsafe { self.ctx.PushAxisAlignedClip(&d2d_rect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
     }
@@ -1032,7 +1083,7 @@ pub mod shot {
         clear(name, w as u32, h as u32, |p| {
             let mut hits = Vec::new();
             let full = RectF { x: 0.0, y: 0.0, w, h };
-            let area = crate::ui::tabs::draw_tabs(p, full, &order, id, None, false, &mut hits);
+            let area = crate::ui::tabs::draw_tabs(p, full, &order, id, &mut Default::default(), false, &mut hits);
             f(p, area, &mut hits);
         });
     }

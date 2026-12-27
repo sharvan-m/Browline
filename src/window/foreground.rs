@@ -5,6 +5,8 @@
 //! - `EVENT_SYSTEM_FOREGROUND`, system-wide;
 //! - windows being minimised or brought back, system-wide: a game left with
 //!   Alt+Tab goes a moment after another window has come to the front;
+//! - `EVENT_OBJECT_HIDE` and `CLOAKED`, system-wide, for windows that close
+//!   with none coming to the front;
 //! - `EVENT_OBJECT_LOCATIONCHANGE`, scoped to the foreground window's
 //!   process only (a system-wide one would fire on every mouse move).
 //!
@@ -17,9 +19,9 @@ use windows::Win32::Graphics::Gdi::{HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorF
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+    EVENT_OBJECT_CLOAKED, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW, GetWindowRect,
     GetWindowThreadProcessId, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
+    WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_CHILD, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -33,6 +35,10 @@ thread_local! {
     static TARGET: Cell<isize> = const { Cell::new(0) };
     static FG_HOOK: Cell<isize> = const { Cell::new(0) };
     static MIN_HOOK: Cell<isize> = const { Cell::new(0) };
+    /// Windows that go without another one coming to the front.
+    static HIDE_HOOK: Cell<isize> = const { Cell::new(0) };
+    static CLOAK_HOOK: Cell<isize> = const { Cell::new(0) };
+    static HID_AT: Cell<u64> = const { Cell::new(0) };
     static LOC_HOOK: Cell<isize> = const { Cell::new(0) };
     static LOC_PID: Cell<u32> = const { Cell::new(0) };
     static MOVED_AT: Cell<u64> = const { Cell::new(0) };
@@ -126,6 +132,14 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             if walk.found.iter().any(|w| !w.topmost) && !zoomed && !snapped && !is_fullscreen(rect, walk.screen, "") {
                 return BOOL(1);
             }
+            #[cfg(feature = "measure")]
+            {
+                let mut name = [0u16; 32];
+                let n = windows::Win32::UI::WindowsAndMessaging::GetWindowTextW(hwnd, &mut name);
+                if String::from_utf16_lossy(&name[..n.max(0) as usize]) != "Browline test" {
+                    return BOOL(1);
+                }
+            }
             let f = facts(hwnd);
             let desktop = is_desktop(&f.class) && is_fullscreen(rect, walk.screen, "");
             if desktop || counts_as_task(&f) {
@@ -144,11 +158,17 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
     walk.found
 }
 
-fn post() {
+/// What `WM_APP_FOREGROUND` says in its WPARAM when a window came to the front,
+/// was minimised or brought back, rather than moved.
+pub const GONE_OR_COME: usize = 1;
+/// Windows that hide within this of another aren't told apart.
+const HID_GAP_MS: u64 = 100;
+
+fn post(why: usize) {
     let h = TARGET.with(|t| t.get());
     if h != 0 {
         unsafe {
-            let _ = PostMessageW(Some(HWND(h as *mut _)), WM_APP_FOREGROUND, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(HWND(h as *mut _)), WM_APP_FOREGROUND, WPARAM(why), LPARAM(0));
         }
     }
 }
@@ -209,11 +229,26 @@ unsafe extern "system" fn on_event(
 ) {
     if event == EVENT_SYSTEM_FOREGROUND {
         rehook_location_for(Some(hwnd));
-        post();
+        post(GONE_OR_COME);
         return;
     }
     if event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND {
-        post();
+        post(GONE_OR_COME);
+        return;
+    }
+    if event == EVENT_OBJECT_HIDE || event == EVENT_OBJECT_CLOAKED {
+        if id_object != OBJID_WINDOW.0 || id_child != 0 {
+            return;
+        }
+        // Tips, menus and parts of windows come and go all the time. One that
+        // is gone altogether has no style left, and may have been any.
+        let (style, ex) = unsafe { (GetWindowLongW(hwnd, GWL_STYLE) as u32, GetWindowLongW(hwnd, GWL_EXSTYLE) as u32) };
+        let now = unsafe { GetTickCount64() };
+        // The quick looks after one see to those right behind it.
+        if style & WS_CHILD.0 == 0 && ex & WS_EX_TOOLWINDOW.0 == 0 && now.saturating_sub(HID_AT.get()) >= HID_GAP_MS {
+            HID_AT.set(now);
+            post(GONE_OR_COME);
+        }
         return;
     }
     // Location: only the foreground window itself, not carets/cursors/children.
@@ -221,7 +256,7 @@ unsafe extern "system" fn on_event(
         let now = unsafe { GetTickCount64() };
         if look_at_move(MOVED_AT.get(), now) {
             MOVED_AT.set(now);
-            post();
+            post(0);
         }
     }
 }
@@ -245,13 +280,17 @@ pub fn start(hwnd: HWND) {
         FG_HOOK.with(|c| c.set(h.0 as isize));
         let h = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         MIN_HOOK.with(|c| c.set(h.0 as isize));
+        for (event, hook) in [(EVENT_OBJECT_HIDE, &HIDE_HOOK), (EVENT_OBJECT_CLOAKED, &CLOAK_HOOK)] {
+            let h = SetWinEventHook(event, event, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            hook.with(|c| c.set(h.0 as isize));
+        }
     }
     rehook_location_for(None);
 }
 
 /// Stops watching (hide_in_fullscreen and dodge both off, or shutdown).
 pub fn stop() {
-    for hook in [&FG_HOOK, &MIN_HOOK, &LOC_HOOK] {
+    for hook in [&FG_HOOK, &MIN_HOOK, &HIDE_HOOK, &CLOAK_HOOK, &LOC_HOOK] {
         let old = hook.with(|h| h.replace(0));
         if old != 0 {
             unsafe {

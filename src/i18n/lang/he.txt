@@ -13,15 +13,12 @@
 7 days	7 ימים
 A note before events	תזכורת לפני אירועים
 A thin strip at the end of the dock	פס דק בקצה תחנת העגינה
-AI	בינה מלאכותית
-AI apps on this PC, a website, or any program	יישומי בינה מלאכותית במחשב זה, אתר אינטרנט או כל תוכנה
 About this PC	אודות
 Accessibility	נגישות
 Activation	הפעלה
 Add a reminder, e.g. Meeting 15:30	הוסף תזכורת, לדוגמה פגישה 15:30
 Add a task, e.g. Pay rent friday	הוסף משימה, לדוגמה Pay rent friday
 Add a time, like 6pm or tomorrow	הוסף שעה, כמו 6pm או tomorrow
-Add your own	הוסף משלך
 Airplane mode	מצב טיסה
 All	הכול
 All apps	כל היישומים
@@ -38,7 +35,6 @@ Apps not kept	יישומים שלא נשמרים
 Apps on each screen	יישומים בכל מסך
 Apps show up here once they play something.	יישומים יופיעו כאן כשהם ינגנו משהו.
 Area	אזור
-Assistants	עוזרים
 Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Automatic	אוטומטי
@@ -57,7 +53,6 @@ Brightness can't be changed on this screen	לא ניתן לשנות את הבה�
 Built-in screen	מסך מובנה
 Busy	תפוס
 Click	לחיצה
-CPU	CPU
 Calendar	לוח שנה
 Calm	רגוע
 Camera	מצלמה
@@ -76,7 +71,6 @@ Clear all?	לנקות הכול?
 Clear sky	שמיים בהירים
 Clear unpinned?	לנקות את מה שלא הוצמד?
 Clear?	לנקות?
-Click to add	לחץ כדי להוסיף
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
 Clipboard	לוח העתקה
 Clipboard history	היסטוריית לוח ההעתקה
@@ -119,7 +113,6 @@ Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Shift+Space	Ctrl+Shift+רווח
 Ctrl+Space	Ctrl+רווח
-DISK	דיסק
 Daily	יומי
 Data & about	נתונים ואודות
 Data folder	תיקיית הנתונים
@@ -172,7 +165,6 @@ Found {} events in {} ✓	נמצאו {} אירועים ב-{} ✓
 Frequent	תכופים
 Full over maximised windows	מלא מעל חלונות מוגדלים
 Full width	רוחב מלא
-GPU	GPU
 Game Mode	מצב משחק
 Games and videos get the whole screen	משחקים וסרטונים מקבלים את כל המסך
 Gap from edge	מרווח מהקצה
@@ -246,7 +238,6 @@ Loading controls…	טוען פקדים…
 Local Security Policy	מדיניות אבטחה מקומית
 Location	מיקום
 Lock screen	מסך נעילה
-Looking for apps on this PC…	מחפש יישומים במחשב זה…
 Looking outside…	בודק מה קורה בחוץ…
 Looking…	מחפש…
 Looking… Windows may ask for your location first	מחפש… ייתכן ש-Windows יבקש קודם את המיקום שלך
@@ -282,8 +273,6 @@ Multitasking	ריבוי משימות
 Music	מוזיקה
 Muted	מושתק
 Muted apps	יישומים מושתקים
-NET	רשת
-NPU	NPU
 Narrator	קריין
 Nature	טבע
 Nearby sharing	שיתוף בקרבת מקום
@@ -302,7 +291,6 @@ Next to the original, which is unchanged	ליד המקור, שנשאר ללא ש
 Next: {}	הבא: {}
 Night light	אור לילה
 Night light can't be changed on this Windows build	לא ניתן לשנות את אור הלילה בגרסת Windows זו
-No AI apps found on this PC.	לא נמצאו יישומי בינה מלאכותית במחשב זה.
 No Wi-Fi adapter	אין מתאם Wi-Fi
 No app is playing sound	אף יישום לא משמיע קול
 No app matches	אין יישום מתאים
@@ -378,7 +366,6 @@ Open width	רוחב במצב פתוח
 Open {}	פתח את {}
 Opens or closes the island from any app	פותח או סוגר את האי מכל אפליקציה
 Opens Windows' search	פותח את החיפוש של Windows
-Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
 Over maximised windows	מעל חלונות מוגדלים
 When a window is open	כשיש חלון פתוח
 PC screen only	מסך המחשב בלבד
@@ -423,7 +410,6 @@ Quick	מהיר
 Quick settings	הגדרות מהירות
 Quick settings button	לחצן ההגדרות המהירות
 Quit	יציאה
-RAM	RAM
 Rain	גשם
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
@@ -522,7 +508,6 @@ That kind of file can't be converted	לא ניתן להמיר קובץ מסוג 
 That link gives a web page, not a calendar: copy the secret (iCal) address.	הקישור מוביל לדף אינטרנט ולא ללוח שנה: העתק את הכתובת הסודית (iCal).
 That picture couldn't be written	לא ניתן היה לשמור את התמונה
 That time is over	הזמן הזה כבר עבר
-The clipboard has no link or program path.	אין בלוח ההעתקה קישור או נתיב של תוכנה.
 The closed island stays a thin line; hover it to see the music	האי הסגור נשאר קו דק; רחף מעליו כדי לראות את המוזיקה
 The dock sits in the middle of this edge	תחנת העגינה ממוקמת באמצע הקצה הזה
 The last ones show here	האחרונים מוצגים כאן
@@ -597,7 +582,6 @@ Wait for this one first	המתן קודם לזה
 Wallpaper	תמונת רקע
 Wallpapers	תמונות רקע
 Weather	מזג אוויר
-Website	אתר אינטרנט
 What drops down from the island	מה יורד מהאי
 What the closed island shows	מה האי הסגור מציג
 What you copy, kept for later	מה שאתה מעתיק, שמור לאחר כך
@@ -656,7 +640,6 @@ Your calendars	לוחות השנה שלך
 Your info	המידע שלך
 Your {} minute timer	הטיימר שלך ל-{} דקות
 Yours	שלך
-admin	מנהל
 min	דק'
 not on this PC yet	עדיין לא במחשב זה
 now	עכשיו
@@ -751,19 +734,15 @@ Update ready	העדכון מוכן
 {}: open the island and click Update	{}: פתח את האי ולחץ על "עדכן"
 There is no update	אין עדכון
 The update is being fetched again	העדכון מורד שוב
-AI assistants	עוזרי AI
 Add the task “{}”	הוספת המשימה "{}"
 Adjust	כוונון
 Apps listed under Watch	אפליקציות שמופיעות במעקב
 Apps, processor and memory	אפליקציות, מעבד וזיכרון
 Apps, settings, files, sums and commands	אפליקציות, הגדרות, קבצים, חישובים ופקודות
-Ask	שאלה
-Ask is full: hide one to add another.	הלשונית שאלה מלאה: הסתירו אחד כדי להוסיף אחר.
 Ask {}	לשאול את {}
 Ask {}: {}	לשאול את {}: {}
 Calendar and reminders	לוח שנה ותזכורות
 Catch up	התעדכנות
-Click one to show or hide it under Ask	לחצו על אחד כדי להציג או להסתיר אותו בשאלה
 Copied, and kept under Make	הועתק ונשמר ביצירה
 Copy text	העתקת טקסט
 Decorate	קישוט
@@ -777,7 +756,6 @@ Focus for {} min	ריכוז ל-{} דקות
 For the weather under Glance	עבור מזג האוויר במבט
 From the section you switch "Daily" on for under Decorate	מהמדור שבו מפעילים "יומי" בקישוט
 Glance	מבט
-It is under Ask already.	זה כבר בשאלה.
 Jot	רישום
 Keep	שמירה כאן
 Kept under Make	נשמר ביצירה
@@ -814,7 +792,6 @@ Watch	מעקב
 Weather, drives and a timer	מזג אוויר, כוננים וטיימר
 What is playing	מה מתנגן
 What you copied	מה שהעתקתם
-Which assistants show under Ask	אילו עוזרים מופיעים בשאלה
 Work it out	לחשב
 Write the note “{}”	כתיבת הפתק "{}"
 {} min. Rest your eyes for a moment.	{} דקות. תנו לעיניים לנוח רגע.
@@ -852,3 +829,30 @@ Updated {} h ago	עודכן לפני {} שע׳
 {}% used	{}% נוצלו
 Sign in	התחברות
 Check now	בדיקה עכשיו
+AI chip	שבב AI
+Android emulator	אמולטור אנדרואיד
+Compressed memory	זיכרון דחוס
+Desktop Window Manager	מנהל החלונות
+Disk	דיסק
+Does the thinking. Very busy for long makes the laptop warm and slow.	הוא שחושב. עומס רב לאורך זמן מחמם ומאט את המחשב.
+Draws what you see: windows, videos and games.	מצייר את מה שרואים: חלונות, סרטונים ומשחקים.
+Fine	תקין
+Graphics	גרפיקה
+Holds the apps that are open. When it is nearly full, closing one helps.	מחזיק את האפליקציות הפתוחות. כשהוא כמעט מלא, כדאי לסגור אחת.
+Internet	אינטרנט
+Most memory	הכי הרבה זיכרון
+Most processor	הכי הרבה מעבד
+Only an administrator can close this app	רק מנהל מערכת יכול לסגור את האפליקציה
+Opens and saves your files. Busy for a while is normal.	פותח ושומר את הקבצים. עומס לזמן מה הוא רגיל.
+Processor	מעבד
+Runs AI features without tiring the processor.	מריץ תכונות AI בלי להעמיס על המעבד.
+This is Browline itself	זה Browline עצמו
+Very busy	עמוס מאוד
+What comes in and what goes out, right now.	מה נכנס ומה יוצא כרגע.
+Windows itself	Windows עצמו
+Windows protects this app	Windows מגן על האפליקציה הזו
+Windows services	שירותי Windows
+Windows system	מערכת Windows
+{} of {} GB	{} מתוך {} GB
+{} isn't open	{} לא פתוח
+Start it, then click the song again	הפעילו אותו ולחצו שוב על השיר

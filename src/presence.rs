@@ -68,7 +68,7 @@ pub fn unseen(size: SizeClass, live: bool, island: &IslandCfg) -> bool {
 
 /// The line is where browser tabs and window buttons are: the pointer rests
 /// on it this much longer than on the closed island before it opens.
-const LINE_DELAY_MS: u32 = 100;
+const LINE_DELAY_MS: u32 = 50;
 
 pub fn hover_delay(size: SizeClass, delay_ms: u32) -> u32 {
     if size == SizeClass::Slim { delay_ms + LINE_DELAY_MS } else { delay_ms }
@@ -288,7 +288,7 @@ mod tests {
 
     #[test]
     fn the_line_waits_longer_than_the_island() {
-        assert_eq!(hover_delay(SizeClass::Slim, 250), 350);
+        assert_eq!(hover_delay(SizeClass::Slim, 250), 300);
         assert_eq!(hover_delay(SizeClass::Idle, 250), 250);
     }
 

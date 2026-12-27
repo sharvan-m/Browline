@@ -292,10 +292,10 @@ impl Default for IslandCfg {
             radius_collapsed: Look::Browline.parts().radius.0,
             radius_expanded: Look::Browline.parts().radius.1,
             top_offset: 8.0,
-            collapse_delay_ms: 350,
+            collapse_delay_ms: 150,
             open_on: OpenOn::Hover,
             key: Hotkey::default(),
-            hover_delay_ms: 250,
+            hover_delay_ms: 150,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
             dodge: Dodge::Windows,
@@ -393,12 +393,12 @@ impl Theme {
 }
 
 /// Every tab, in the usual order.
-pub const PANELS: [&str; 15] = [
-    "music", "search", "ai", "calendar", "todo", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
+pub const PANELS: [&str; 14] = [
+    "music", "search", "calendar", "todo", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
 ];
 
 /// The tabs that are on at first; the others wait in Settings.
-pub const DEFAULT_PANELS: [&str; 7] = ["music", "search", "ai", "tools", "taskmgr", "clipboard", "controls"];
+pub const DEFAULT_PANELS: [&str; 6] = ["music", "search", "tools", "taskmgr", "clipboard", "controls"];
 /// Which tabs there were when `panels` was written.
 pub const PANELS_VERSION: u32 = 2;
 
@@ -518,25 +518,15 @@ pub struct MusicCfg {
     pub clock: bool,
 }
 
-/// The AI tab: which of the well-known assistants it shows, and the
-/// user's own, apps on this PC or websites.
+/// Which assistant's website "ask ..." in Find goes to. This was written by
+/// the Ask tab, gone since 0.7; what else it wrote is passed over.
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct AiCfg {
-    /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
+    /// Those left out.
     pub hidden: Vec<String>,
-    /// Display order of tiles, by key (`Link::id` or `app:<target>`).
+    /// The first of them is asked.
     pub order: Vec<String>,
-    /// Added ones, after the built-in ones.
-    pub apps: Vec<AiApp>,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct AiApp {
-    pub name: String,
-    /// What opens: `https://…`, a program's path or `shell:AppsFolder\<id>`.
-    pub target: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -1111,6 +1101,15 @@ impl Config {
     }
 
     /// Adds the tabs that are newer than the user's list of them.
+    /// The Ask tab is gone: a list that still has it keeps the others.
+    fn drop_gone_panels(&mut self) {
+        let before = self.panels.len();
+        self.panels.retain(|p| !p.eq_ignore_ascii_case("ai"));
+        if self.panels.is_empty() && before > 0 {
+            self.panels = DEFAULT_PANELS.map(String::from).to_vec();
+        }
+    }
+
     fn add_later_panels(&mut self) {
         // Browline's own first list lacks them on purpose.
         if self.panels.is_empty() || self.panels == DEFAULT_PANELS {
@@ -1161,6 +1160,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     } else if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
+    cfg.drop_gone_panels();
     cfg.add_later_panels();
     cfg.follow_look(text);
     Ok(cfg)
@@ -1458,6 +1458,11 @@ speed = \"quick\"
     #[test]
     fn new_tabs_join_an_older_list_once() {
         let panels = |text: &str| parse(text).unwrap().panels;
+        // The Ask tab was taken out.
+        assert_eq!(panels("panels = [\"tools\", \"ai\", \"music\"]\npanels_version = 2"), ["tools", "music"]);
+        assert_eq!(panels("panels = [\"AI\"]\npanels_version = 2"), DEFAULT_PANELS);
+        let old = parse("[ai]\nhidden = [\"chatgpt\"]\norder = [\"grok\"]\napps = [{ name = \"X\", target = \"https://x.example\" }]\n[music]\nlyrics = true").unwrap();
+        assert!(old.music.lyrics && old.ai.order == ["grok"]);
         assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "notes", "shelf", "screentime", "clipboard"]);
         assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "notes", "tools", "shelf", "screentime"]);
         assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "tools"]);
@@ -1523,7 +1528,7 @@ speed = \"quick\"
     #[test]
     fn island_defaults_include_hover_dwell_and_sliding_away() {
         let i = parse("").unwrap().island;
-        assert_eq!(i.hover_delay_ms, 250);
+        assert_eq!(i.hover_delay_ms, 150);
         assert_eq!(i.dodge, Dodge::Windows);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]

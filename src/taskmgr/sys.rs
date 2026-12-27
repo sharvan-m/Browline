@@ -140,9 +140,11 @@ pub fn memory() -> (u64, u64) {
 }
 
 /// Total octets moved on hardware interfaces that are up.
-pub fn net_octets() -> u64 {
-    let (down, up) = net_octets_each_way();
-    down + up
+/// Windows' own folder.
+pub fn windows_folder() -> String {
+    let mut buf = [0u16; 260];
+    let n = unsafe { windows::Win32::System::SystemInformation::GetWindowsDirectoryW(Some(&mut buf)) } as usize;
+    String::from_utf16_lossy(&buf[..n.min(buf.len())])
 }
 
 /// Octets received and sent on hardware interfaces that are up. Filter-layer
@@ -174,6 +176,7 @@ pub struct Pdh {
     query: PDH_HQUERY,
     gpu: Option<PDH_HCOUNTER>,
     disk: Option<PDH_HCOUNTER>,
+    disk_idle: Option<PDH_HCOUNTER>,
 }
 
 impl Pdh {
@@ -188,20 +191,27 @@ impl Pdh {
         };
         let gpu = add(w!("\\GPU Engine(*)\\Utilization Percentage"));
         let disk = add(w!("\\PhysicalDisk(_Total)\\Disk Bytes/sec"));
-        Some(Pdh { query, gpu, disk })
+        let disk_idle = add(w!("\\PhysicalDisk(_Total)\\% Idle Time"));
+        Some(Pdh { query, gpu, disk, disk_idle })
     }
 
     pub fn collect(&self) {
         unsafe { PdhCollectQueryData(self.query) };
     }
 
-    pub fn disk_bps(&self) -> u64 {
-        let Some(c) = self.disk else { return 0 };
+    fn value(&self, counter: Option<PDH_HCOUNTER>) -> Option<f64> {
         let mut v = PDH_FMT_COUNTERVALUE::default();
-        if unsafe { PdhGetFormattedCounterValue(c, PDH_FMT_DOUBLE, None, &mut v) } != 0 {
-            return 0;
-        }
-        unsafe { v.Anonymous.doubleValue }.max(0.0) as u64
+        let read = unsafe { PdhGetFormattedCounterValue(counter?, PDH_FMT_DOUBLE, None, &mut v) };
+        (read == 0).then(|| unsafe { v.Anonymous.doubleValue })
+    }
+
+    pub fn disk_bps(&self) -> u64 {
+        self.value(self.disk).unwrap_or(0.0).max(0.0) as u64
+    }
+
+    /// How much of the time a drive had something to do (0 to 100).
+    pub fn disk_busy(&self) -> Option<f32> {
+        self.value(self.disk_idle).map(|idle| (100.0 - idle).clamp(0.0, 100.0) as f32)
     }
 
     /// (instance name, utilisation %) for every GPU engine instance.
@@ -433,7 +443,7 @@ mod tests {
         many("processes", || drop(ProcReader::default().read()));
         many("graphics card", || { let _ = nvidia_luid(); });
         many("npu", || { let _ = npu_luids(); });
-        many("network", || { let _ = net_octets(); });
+        many("network", || { let _ = net_octets_each_way(); });
         many("counters opened", || { let _ = Pdh::open(); });
         many("counters read", || {
             if let Some(p) = Pdh::open() {
@@ -457,8 +467,12 @@ mod tests {
         }
         let mut procs = ProcReader::default();
         cost("processes", || drop(procs.read()));
-        cost("machine", || drop((system_times(), memory())));
-        cost("network", || drop(net_octets()));
+        cost("machine", || {
+            let _ = (system_times(), memory());
+        });
+        cost("network", || {
+            let _ = net_octets_each_way();
+        });
         let t = std::time::Instant::now();
         let all = Pdh::open().unwrap();
         println!("counters opened: {} ms", t.elapsed().as_millis());

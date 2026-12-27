@@ -67,15 +67,15 @@ Get-FileHash .\Browline-Setup.exe -Algorithm SHA256
 
 ## Features
 
-These seven tabs are on at first:
+These six tabs are on at first:
 
 | | |
 |---|---|
-| **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Several players at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
-| **Ask**: your AI assistants as logos, one click away in your browser.<br>![Ask tab](docs/pictures/ai.png) | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) |
-| **Watch**: processor, memory, graphics, disk and network, and an ✕ to end an app.<br>![Watch tab](docs/pictures/taskmgr.png) | **Paste**: what you copied, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) |
-| **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) | **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) |
-| **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) | **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) |
+| **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Click the song to go to its tab or player. Several at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
+| **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) | **Watch**: how busy your PC is, in plain words, and which apps use the most. Click a number for its graph, or ✕ to close an app.<br>![Watch tab](docs/pictures/taskmgr.png) |
+| **Paste**: what you copied, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) |
+| **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
+| **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) |  |
 
 Jot (notes), Decorate (wallpapers), Keep (files for later) and Look back (screen
 time) are in **Settings, Tabs** as well.
@@ -86,7 +86,7 @@ time) are in **Settings, Tabs** as well.
 |---|---|
 | `focus 25` or `focus 1h30` | starts a focus session; the glasses on the notch fill as it passes |
 | `10 km in miles`, `72 f to c`, `12*7+3` | works it out, ready to copy |
-| `ask why is the sky blue` | opens your first assistant that takes a question (ChatGPT, Claude, Perplexity or Grok) with it |
+| `ask why is the sky blue` | opens ChatGPT with it, in your browser |
 | `todo pay rent friday`, `note …` | adds a task or a note, if those tabs are on |
 | `shot`, `copy text`, `lock` | takes a screenshot, copies words from the screen, locks the PC |
 
@@ -238,7 +238,7 @@ and say what you did, what happened, and your Windows version.
 ## Licence
 
 Browline is free under the [MIT licence](LICENSE). It is built on code from
-PixelPerch, Copyright (c) 2026 Rover1218, under the same licence. The AI logos are from
-[Lobe Icons](https://github.com/lobehub/lobe-icons) and others; see
+PixelPerch, Copyright (c) 2026 Rover1218, under the same licence. The YouTube logos are
+from [Simple Icons](https://simpleicons.org); see
 [res/brands/LICENSE.txt](res/brands/LICENSE.txt). All names and logos belong to
 their owners, who have no part in this project.

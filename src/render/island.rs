@@ -67,6 +67,7 @@ pub struct IslandVisual {
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
     bars: ContainerVisual,
+    bars_layer: ContainerVisual,
     bar_sprites: Vec<SpriteVisual>,
     bars_on: bool,
     hwnd: isize,
@@ -84,6 +85,8 @@ pub struct IslandVisual {
     /// The next shape goes with its content at once (see
     /// `snap_content_next_shape`).
     snap_content: bool,
+    /// See `grow_content`.
+    grows: bool,
     /// The island's size as last set.
     shape_size: Vector2,
     /// How long its animations take next to the usual ones.
@@ -99,6 +102,8 @@ const SEEN_IN_MS: i64 = 80;
 const SEEN_OUT_MS: i64 = 250;
 /// The hover highlight's fade in and out.
 const HIGHLIGHT_FADE_MS: i64 = 120;
+/// How large the lit place under a pressed button is.
+const PRESSED: f32 = 0.94;
 /// A popup's entrance: it grows from this scale while fading in, and leaves
 /// shrinking back to it while fading out (ms).
 const POP_SCALE: f32 = 0.92;
@@ -166,10 +171,11 @@ fn damping_to(from: f32, to: f32) -> f32 {
 }
 
 /// The heights at which the island is all in the line's colour, and not at all:
-/// well below the closed island's, which the spring may dip under.
+/// the first third of the way only, or a pale notch would flash up before the
+/// dark one.
 fn line_heights(low: f32, high: f32) -> (f32, f32) {
-    let all = (high * 0.6).max(low + 1.0);
-    (all, (high * 0.85).max(all + 1.0))
+    let all = low + 1.0;
+    (all, (low + (high - low) * 0.35).max(all + 1.0))
 }
 
 impl IslandVisual {
@@ -225,7 +231,10 @@ impl IslandVisual {
         kids.InsertAtTop(&content)?;
         let bars = c.CreateContainerVisual()?;
         bars.SetIsVisible(false)?;
-        kids.InsertAtTop(&bars)?;
+        // In the content's frame, like the scrollbar.
+        let bars_layer = c.CreateContainerVisual()?;
+        bars_layer.Children()?.InsertAtTop(&bars)?;
+        kids.InsertAtTop(&bars_layer)?;
         // The scrollbar lies over the content, in the content's frame.
         let bar_layer = c.CreateContainerVisual()?;
         let bar = c.CreateSpriteVisual()?;
@@ -289,6 +298,7 @@ impl IslandVisual {
             edge_from: 0.0,
             surface,
             bars,
+            bars_layer,
             bar_sprites: Vec::new(),
             bars_on: false,
             hwnd: hwnd.0 as isize,
@@ -298,6 +308,7 @@ impl IslandVisual {
             content_from_island: false,
             content_after: None,
             snap_content: false,
+            grows: false,
             shape_size: Vector2 { x: 0.0, y: 0.0 },
             pace: 1.0,
         })
@@ -309,6 +320,16 @@ impl IslandVisual {
     /// draw from the window's corner.
     pub fn content_from_island(&mut self) {
         self.content_from_island = true;
+        // The bars too: drawn while a shrink goes on, they stand still.
+        let pin = || {
+            let pin = self.dev_compositor.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
+            pin.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+            pin.SetReferenceParameter(&HSTRING::from("anchor"), &self.anchor)?;
+            self.bars_layer.StartAnimation(&HSTRING::from("Offset"), &pin)
+        };
+        if let Err(e) = pin() {
+            crate::log::debug(&format!("bars not pinned: {e}"));
+        }
     }
 
     /// The next `set_shape` moves the content to its new place at once, even
@@ -316,6 +337,25 @@ impl IslandVisual {
     /// size: waiting for the shrink would show it at the old place first.
     pub fn snap_content_next_shape(&mut self) {
         self.snap_content = true;
+    }
+
+    /// With `on`, the content grows with the island, from the top middle: as
+    /// large as the island is high next to the height it is going to.
+    pub fn grow_content(&mut self, on: bool) -> Result<()> {
+        if on == self.grows && !on {
+            return Ok(());
+        }
+        self.grows = on;
+        let scale = HSTRING::from("Scale");
+        if !on {
+            self.content.StopAnimation(&scale)?;
+            return self.content.SetScale(Vector3 { x: 1.0, y: 1.0, z: 1.0 });
+        }
+        self.content.SetCenterPoint(Vector3 { x: self.shape_size.x / 2.0, y: 0.0, z: 0.0 })?;
+        let by_height = self.dev_compositor.CreateExpressionAnimationWithExpression(&HSTRING::from("Vector3(Clamp(island.Size.Y / high, 0.2, 1), Clamp(island.Size.Y / high, 0.2, 1), 1)"))?;
+        by_height.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+        by_height.SetScalarParameter(&HSTRING::from("high"), self.shape_size.y.max(1.0))?;
+        self.content.StartAnimation(&scale, &by_height)
     }
 
     /// A shrink has settled: the content goes where the island now is.
@@ -527,6 +567,16 @@ impl IslandVisual {
             self.bar.StartAnimation(&opacity, &a)?;
         }
         Ok(())
+    }
+
+    /// The lit place gives way a little while the button is down on it, and
+    /// springs back.
+    pub fn press(&self, down: bool) -> Result<()> {
+        let size = self.hl.Size()?;
+        self.hl.SetCenterPoint(Vector3 { x: size.x / 2.0, y: size.y / 2.0, z: 0.0 })?;
+        let k = if down { PRESSED } else { 1.0 };
+        let c = &self.dev_compositor;
+        self.hl.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, Vector3 { x: k, y: k, z: 1.0 })?)
     }
 
     fn highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool) -> Result<()> {

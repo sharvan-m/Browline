@@ -3,6 +3,7 @@
 
 pub mod empty;
 pub mod lyrics;
+pub mod open;
 pub mod panel;
 pub mod session;
 pub mod timeline;
@@ -49,4 +50,6 @@ pub enum MusicAction {
     Pick(usize),
     /// Opens or closes the list of players.
     Players,
+    /// Goes to the window, and the tab, it plays in.
+    Open,
 }

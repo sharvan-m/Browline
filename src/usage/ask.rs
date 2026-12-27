@@ -330,6 +330,10 @@ mod tests {
     fn one_limit_may_be_missing_or_have_no_reset() {
         let f = understand("Current week (all models): 40% used \u{B7} resets Dec 28, 11:30am (Asia/Calcutta)", now(), &Kolkata).unwrap();
         assert!(f.five_hour.is_none() && f.seven_day.is_some());
+        // As it really was, with other percentages after it.
+        let real = "Current session: 13% used \u{B7} resets Dec 28, 2:40am (Asia/Kolkata)\nCurrent week (all models): 45% used \u{B7} resets Dec 28, 11:30am (Asia/Kolkata)\n\n94% of your usage was at >150k context";
+        let f = understand(real, now(), &Kolkata).unwrap();
+        assert_eq!((f.five_hour.unwrap().used_percentage, f.seven_day.unwrap().used_percentage), (13.0, 45.0));
         let f = understand("Current session: 0% used\r\n", now(), &Kolkata).unwrap();
         assert_eq!((f.five_hour, f.seven_day), (Some(Window { used_percentage: 0.0, resets_at: 0 }), None));
     }

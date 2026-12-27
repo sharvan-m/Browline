@@ -43,6 +43,9 @@ pub const WM_APP_NET: u32 = WM_APP + 14;
 pub const WM_APP_FRAME: u32 = WM_APP + 15;
 /// Drawing failed because the graphics device is gone.
 pub const WM_APP_GPU_LOST: u32 = WM_APP + 16;
+/// To another tab (WPARAM: which), without a click.
+#[cfg(feature = "measure")]
+pub const WM_APP_NEXT_TAB: u32 = WM_APP + 17;
 
 #[derive(Debug)]
 pub enum AppEvent {
@@ -122,6 +125,8 @@ pub enum AppEvent {
     MemoryHigh { percent: u32, app: Option<(String, u64)> },
     /// The open tab is done (something was opened from it).
     CloseIsland,
+    /// The song's player was clicked, but it is closed and can't be started.
+    NoPlayer(String),
     /// Notifications were set up from their tab, or not.
     Identity(crate::setup::identity::Outcome),
     /// An app added, changed or removed a tray icon.

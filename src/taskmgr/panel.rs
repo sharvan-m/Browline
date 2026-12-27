@@ -17,7 +17,7 @@ use crate::render::image::exe_icon;
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TaskAction {
@@ -29,26 +29,111 @@ pub enum TaskAction {
     OpenTaskManager,
     /// The search box was clicked.
     Find,
+    /// A meter was clicked: its last minutes, or the apps again.
+    Look(Meter),
+    /// Windows' own programs, one by one, or together again.
+    Windows,
+    /// A row was tapped: its close button shows (a finger can't hover).
+    Pick(String),
+}
+
+/// What is measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Meter {
+    Processor,
+    Memory,
+    Graphics,
+    Ai,
+    Disk,
+    Internet,
+}
+
+impl Meter {
+    fn name(self) -> &'static str {
+        match self {
+            Meter::Processor => tr("Processor"),
+            Meter::Memory => tr("Memory"),
+            Meter::Graphics => tr("Graphics"),
+            Meter::Ai => tr("AI chip"),
+            Meter::Disk => tr("Disk"),
+            Meter::Internet => tr("Internet"),
+        }
+    }
+
+    fn glyph(self) -> char {
+        match self {
+            Meter::Processor => '\u{E950}',
+            Meter::Memory => '\u{E964}',
+            Meter::Graphics => '\u{E7F4}',
+            Meter::Ai => '\u{E99A}',
+            Meter::Disk => '\u{EDA2}',
+            Meter::Internet => '\u{E774}',
+        }
+    }
+
+    /// What it is, for someone who never had to know.
+    fn about(self) -> &'static str {
+        match self {
+            Meter::Processor => tr("Does the thinking. Very busy for long makes the laptop warm and slow."),
+            Meter::Memory => tr("Holds the apps that are open. When it is nearly full, closing one helps."),
+            Meter::Graphics => tr("Draws what you see: windows, videos and games."),
+            Meter::Ai => tr("Runs AI features without tiring the processor."),
+            Meter::Disk => tr("Opens and saves your files. Busy for a while is normal."),
+            Meter::Internet => tr("What comes in and what goes out, right now."),
+        }
+    }
+
+    /// From how many percent it is busy, and very busy.
+    fn limits(self) -> (f32, f32) {
+        match self {
+            // Windows fills memory on purpose: half full is nothing.
+            Meter::Memory => (80.0, 92.0),
+            _ => (60.0, 85.0),
+        }
+    }
+}
+
+/// How something is doing, in a word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mood {
+    Fine,
+    Busy,
+    VeryBusy,
+}
+
+fn mood(m: Meter, percent: f32) -> Mood {
+    let (busy, very) = m.limits();
+    if percent >= very { Mood::VeryBusy } else if percent >= busy { Mood::Busy } else { Mood::Fine }
 }
 
 pub const MIB: u64 = 1024 * 1024;
-/// The meters' column, at the left of the list.
-const METERS_W: f32 = 158.0;
-const METER_MAX_H: f32 = 56.0;
+/// The meters, side by side over the list.
+const METER_H: f32 = 86.0;
 const GAP: f32 = 6.0;
+const CARD_R: f32 = 12.0;
 const LIST_HEAD_H: f32 = 24.0;
-const ROW_H: f32 = 26.0;
-const ICON: f32 = 16.0;
+const ROW_H: f32 = 28.0;
+const ICON: f32 = 18.0;
 /// Rates below this scale as if they were this (keeps idle sparklines flat).
 const RATE_FLOOR: f32 = 256.0 * 1024.0;
 
 const C_HOT: Rgba = Rgba(0xFF, 0xB8, 0x4D, 0xFF);
 const C_DANGER: Rgba = Rgba(0xFF, 0x45, 0x3A, 0xFF);
-const TILE_VALUE: f32 = 12.0;
+const TILE_VALUE: f32 = 21.0;
+/// The numbers' columns and the place of the close button, from the right.
+const END_W: f32 = 36.0;
+const MEM_W: f32 = 66.0;
+const CPU_W: f32 = 52.0;
+/// A row's place in the list, by name, for Windows' own together.
+const WINDOWS: &str = "\u{0}windows";
 const GLYPH_CLOSE: char = '\u{E711}';
 const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_APP: char = '\u{ECAA}';
 const GLYPH_FIND: char = '\u{E721}';
+const GLYPH_LOCK: char = '\u{E72E}';
+const GLYPH_MORE: char = '\u{E70D}';
+const GLYPH_LESS: char = '\u{E70E}';
+
 pub fn fmt_mem(bytes: u64) -> String {
     if bytes < 1024 * MIB {
         format!("{} MB", bytes / MIB)
@@ -166,6 +251,34 @@ pub struct TaskPanel {
     scroll: f32,
     /// Typed to find an app among all of them, not only the top ones.
     find: Field,
+    /// The meter that was clicked.
+    look: Option<Meter>,
+    /// Windows' own programs are shown one by one.
+    unfolded: bool,
+    /// Where the pointer is, and the row (by key) it was over when drawn.
+    pointer: Option<(f32, f32)>,
+    over: Option<String>,
+    picked: Option<String>,
+    /// The rows as last drawn.
+    places: Vec<(RectF, String)>,
+}
+
+/// One line of the list.
+enum Line {
+    App(AppRow),
+    /// All of Windows' own.
+    Windows,
+    /// One of them.
+    Part(AppRow),
+}
+
+impl Line {
+    fn key(&self) -> &str {
+        match self {
+            Line::App(r) | Line::Part(r) => &r.key,
+            Line::Windows => WINDOWS,
+        }
+    }
 }
 
 impl TaskPanel {
@@ -181,6 +294,12 @@ impl TaskPanel {
             end_procs: Vec::new(),
             scroll: 0.0,
             find: Field::default(),
+            look: None,
+            unfolded: false,
+            pointer: None,
+            over: None,
+            picked: None,
+            places: Vec::new(),
         }
     }
 
@@ -191,7 +310,7 @@ impl TaskPanel {
 
     fn take_sample(&mut self, s: &SystemSample, ctx: &Ctx) {
         self.hist.record(s);
-        for path in s.apps.iter().filter_map(|r| r.exe_path.as_ref()) {
+        for path in s.apps.iter().chain(&s.system).filter_map(|r| r.exe_path.as_ref()) {
             if !self.icons.contains_key(path) {
                 self.icons.insert(path.clone(), exe_icon(ctx.dev, path).ok());
             }
@@ -242,6 +361,9 @@ impl TaskPanel {
             TaskAction::Cancel => self.end = end_step(&self.end, EndEvent::Cancel, now),
             TaskAction::OpenTaskManager => endtask::open_task_manager(),
             TaskAction::Find => {}
+            TaskAction::Look(m) => self.look = (self.look != Some(*m)).then_some(*m),
+            TaskAction::Windows => self.unfolded = !self.unfolded,
+            TaskAction::Pick(key) => self.picked = (self.picked.as_ref() != Some(key)).then(|| key.clone()),
         }
     }
 
@@ -254,10 +376,19 @@ impl TaskPanel {
     }
 }
 
-struct Tile<'a> {
-    label: &'a str,
+/// A meter's tile: its number, what that means, and how full it is.
+struct Tile {
+    meter: Meter,
     value: String,
-    points: Vec<f32>,
+    /// The same in other words, or the other half of it.
+    more: String,
+    percent: Option<f32>,
+}
+
+impl Tile {
+    fn mood(&self) -> Mood {
+        self.percent.map_or(Mood::Fine, |v| mood(self.meter, v))
+    }
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -269,53 +400,146 @@ fn value_size(w: f32, room: f32) -> f32 {
     if w <= room { TILE_VALUE } else { TILE_VALUE * room / w }
 }
 
-/// One meter: its name and number over its last minute, as thin bars.
-fn draw_tile(p: &mut Painter, r: RectF, t: &Tile) {
+/// The colour of what needs a look; the rest stays calm.
+fn mood_color(m: Mood) -> Option<Rgba> {
+    match m {
+        Mood::Fine => None,
+        Mood::Busy => Some(C_HOT),
+        Mood::VeryBusy => Some(C_DANGER),
+    }
+}
+
+fn mood_word(m: Mood) -> &'static str {
+    match m {
+        Mood::Fine => tr("Fine"),
+        Mood::Busy => tr("Busy"),
+        Mood::VeryBusy => tr("Very busy"),
+    }
+}
+
+/// Text in one line that gets smaller rather than cut.
+fn fitting(p: &mut Painter, words: &str, r: RectF, st: TextStyle) {
+    let w = p.text_width(words, &st);
+    let size = if w > r.w { (st.size * r.w / w * 0.96).max(st.size * 0.7) } else { st.size };
+    p.text(words, r, &TextStyle { size, ..st });
+}
+
+fn draw_tile(p: &mut Painter, r: RectF, t: &Tile, on: bool) {
     let theme = p.theme.clone();
-    let line = RectF { h: 16.0, ..r };
-    let label = TextStyle { size: 10.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
-    p.text(t.label, line, &label);
-    let value = TextStyle { size: TILE_VALUE, weight: 700, color: theme.text, align: Align::Right, ..TextStyle::default() };
-    let room = line.w - p.text_width(t.label, &label) - 5.0;
-    let size = value_size(p.text_width(&t.value, &value), room);
-    p.text(&t.value, line, &TextStyle { size, ..value });
-    let graph = RectF { y: r.y + 18.0, h: r.h - 21.0, ..r };
-    p.block(RectF { y: graph.y + graph.h, h: 1.0, ..graph }, faint(theme.text, 0x24));
-    p.bars(&t.points, HISTORY, graph, theme.accent);
+    let mood = t.mood();
+    let hue = mood_color(mood);
+    p.round_rect(r, CARD_R, match hue {
+        Some(c) => faint(c, 0x24),
+        None => faint(theme.text, if on { 0x20 } else { 0x0E }),
+    });
+    if on {
+        p.round_rect_stroke(r, CARD_R, 1.2, faint(theme.text, 0x80));
+    }
+    let line = RectF { x: r.x + 9.0, w: r.w - 18.0, ..r };
+    p.icon(t.meter.glyph(), RectF { y: r.y + 8.0, w: 12.0, h: 14.0, ..line }, 11.0, hue.unwrap_or(theme.subtext));
+    let name = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
+    fitting(p, t.meter.name(), RectF { x: line.x + 17.0, w: line.w - 17.0, y: r.y + 8.0, h: 14.0 }, name);
+    let value = TextStyle { size: TILE_VALUE, weight: 700, color: theme.text, ..TextStyle::default() };
+    let size = value_size(p.text_width(&t.value, &value), line.w);
+    p.text(&t.value, RectF { y: r.y + 23.0, h: 27.0, ..line }, &TextStyle { size, ..value });
+    // Memory says how much under it, so its word stands beside the number.
+    if let Some(c) = hue.filter(|_| t.meter == Meter::Memory) {
+        let used = p.text_width(&t.value, &value) + 6.0;
+        let st = TextStyle { size: 11.0, weight: 600, color: c, align: Align::Right, ..TextStyle::default() };
+        if p.text_width(mood_word(mood), &st) * 0.7 <= line.w - used {
+            fitting(p, mood_word(mood), RectF { x: line.x + used, w: line.w - used, y: r.y + 27.0, h: 22.0 }, st);
+        }
+    }
+    let small = TextStyle { size: 10.5, color: theme.subtext, ..TextStyle::default() };
+    let low = RectF { y: r.y + 65.0, h: 14.0, ..line };
+    let Some(v) = t.percent else {
+        // No measure of full: the other half stands there.
+        return fitting(p, &t.more, RectF { y: r.y + 52.0, ..low }, small);
+    };
+    let bar = RectF { y: r.y + 54.0, h: 4.0, ..line };
+    p.round_rect(bar, 2.0, faint(theme.text, 0x22));
+    p.round_rect(RectF { w: (bar.w * v / 100.0).clamp(4.0, bar.w), ..bar }, 2.0, hue.unwrap_or(theme.text));
+    // The word first; what it means beside it, where there is more to say.
+    if t.more.is_empty() || mood != Mood::Fine && t.meter != Meter::Memory {
+        return fitting(p, mood_word(mood), low, TextStyle { weight: 600, color: hue.unwrap_or(theme.subtext), ..small });
+    }
+    fitting(p, &t.more, low, TextStyle { color: if hue.is_some() { theme.text } else { theme.subtext }, ..small });
+}
+
+/// The part of `r` that shows in `list`.
+fn shown(r: RectF, list: RectF) -> RectF {
+    let (top, bottom) = (r.y.max(list.y), (r.y + r.h).min(list.y + list.h));
+    RectF { y: top, h: (bottom - top).max(0.0), ..r }
+}
+
+/// `used` of `total`, both in GB.
+fn of_total(used: u64, total: u64) -> String {
+    let gb = |b: u64| format!("{:.1}", b as f64 / (1024 * MIB) as f64);
+    trf("{} of {} GB", &[&gb(used), &gb(total)])
 }
 
 impl TaskPanel {
-    fn tiles(&self, s: &SystemSample) -> Vec<Tile<'static>> {
-        let h = &self.hist;
-        let gpu = match (s.gpu, s.gpu_temp_c) {
-            (Some(g), Some(t)) => format!("{g:.0}% {t}°"),
-            (Some(g), None) => format!("{g:.0}%"),
-            (None, _) => "—".into(),
-        };
-        let mem_pct = if s.mem_total > 0 { s.mem_used * 100 / s.mem_total } else { 0 };
+    fn tiles(&self, s: &SystemSample) -> Vec<Tile> {
+        let percent = |v: f32| format!("{v:.0}%");
+        let known = |v: Option<f32>| v.map_or("—".into(), percent);
+        let mem = if s.mem_total > 0 { s.mem_used as f32 * 100.0 / s.mem_total as f32 } else { 0.0 };
         let mut tiles = vec![
-            Tile { label: tr("CPU"), value: format!("{:.0}%", s.cpu), points: h.cpu.points(100.0) },
-            Tile { label: tr("RAM"), value: format!("{mem_pct}%"), points: h.mem.points(100.0) },
-            Tile { label: tr("GPU"), value: gpu, points: h.gpu.points(100.0) },
+            Tile { meter: Meter::Processor, value: percent(s.cpu), more: String::new(), percent: Some(s.cpu) },
+            Tile { meter: Meter::Memory, value: percent(mem), more: of_total(s.mem_used, s.mem_total), percent: Some(mem) },
+            Tile { meter: Meter::Graphics, value: known(s.gpu), more: s.gpu_temp_c.map(|t| format!("{} · {t}°", tr("Fine"))).unwrap_or_default(), percent: Some(s.gpu.unwrap_or(0.0)) },
         ];
-        if s.npu.is_some() {
-            tiles.push(Tile { label: tr("NPU"), value: format!("{:.0}%", s.npu.unwrap_or(0.0)), points: h.npu.points(100.0) });
+        if let Some(n) = s.npu {
+            tiles.push(Tile { meter: Meter::Ai, value: percent(n), more: String::new(), percent: Some(n) });
         }
-        tiles.push(Tile { label: tr("DISK"), value: fmt_rate(s.disk_bps), points: h.disk.points(RATE_FLOOR) });
-        tiles.push(Tile { label: tr("NET"), value: fmt_rate(s.net_bps), points: h.net.points(RATE_FLOOR) });
+        tiles.push(Tile { meter: Meter::Disk, value: known(s.disk_busy), more: String::new(), percent: Some(s.disk_busy.unwrap_or(0.0)) });
+        tiles.push(Tile { meter: Meter::Internet, value: format!("↓ {}", fmt_rate(s.net_down)), more: format!("↑ {}", fmt_rate(s.net_up)), percent: None });
         tiles
+    }
+
+    /// One meter's last minutes, in place of the apps.
+    fn draw_look(&self, p: &mut Painter, r: RectF, t: &Tile, s: &SystemSample) {
+        let theme = p.theme.clone();
+        let h = &self.hist;
+        let points = match t.meter {
+            Meter::Processor => h.cpu.points(100.0),
+            Meter::Memory => h.mem.points(100.0),
+            Meter::Graphics => h.gpu.points(100.0),
+            Meter::Ai => h.npu.points(100.0),
+            Meter::Disk => h.disk.points(RATE_FLOOR),
+            Meter::Internet => h.net.points(RATE_FLOOR),
+        };
+        let mood = t.mood();
+        let head = RectF { h: 18.0, ..r };
+        let right = match t.meter {
+            Meter::Disk => fmt_rate(s.disk_bps),
+            Meter::Internet => format!("{}   {}", t.value, t.more),
+            Meter::Memory => t.more.clone(),
+            _ => t.value.clone(),
+        };
+        let bold = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let name_w = p.text_width(t.meter.name(), &bold) + 8.0;
+        p.text(t.meter.name(), head, &bold);
+        if t.percent.is_some() {
+            let st = TextStyle { size: 12.0, weight: 600, color: mood_color(mood).unwrap_or(theme.subtext), ..TextStyle::default() };
+            p.text(mood_word(mood), RectF { x: r.x + name_w, w: r.w - name_w, ..head }, &st);
+        }
+        p.text(&right, head, &TextStyle { size: 12.0, align: Align::Right, ..bold });
+        fitting(p, t.meter.about(), RectF { y: r.y + 19.0, h: 16.0, ..r }, TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() });
+        let graph = RectF { y: r.y + 42.0, h: (r.h - 46.0).max(10.0), ..r };
+        p.block(RectF { y: graph.y + graph.h, h: 1.0, ..graph }, faint(theme.text, 0x24));
+        p.bars(&points, HISTORY, graph, mood_color(mood).unwrap_or(theme.accent));
     }
 
     fn draw_list_head(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let open = RectF { x: r.x + r.w - 24.0, w: 24.0, ..r };
+        let open = RectF { x: r.x + r.w - 26.0, w: 26.0, ..r };
         p.icon(GLYPH_OPEN, open, 12.0, theme.subtext);
         hits.push(HitRegion { rect: open, action: Action::Task(TaskAction::OpenTaskManager), drag: false });
         let sort = self.sort.unwrap_or_default();
         let mut x = open.x - 6.0;
-        for (label, by, least) in [(tr("Memory"), SortBy::Memory, 56.0), (tr("CPU"), SortBy::Cpu, 40.0)] {
-            let pill_st = TextStyle { size: 10.5, weight: 600, ..TextStyle::default() };
-            let w = (p.text_width(label, &pill_st).ceil() + 16.0).max(least);
+        for (label, by) in [(tr("Most memory"), SortBy::Memory), (tr("Most processor"), SortBy::Cpu)] {
+            let pill_st = TextStyle { size: 11.5, weight: 700, ..TextStyle::default() };
+            let w = (p.text_width(label, &pill_st).ceil() + 20.0).min(132.0);
             x -= w;
             let pill = RectF { x, w, ..r };
             p.choice(pill, label, 11.5, sort == by);
@@ -329,39 +553,85 @@ impl TaskPanel {
         hits.push(HitRegion { rect: find, action: Action::Task(TaskAction::Find), drag: false });
     }
 
-    fn draw_row(&self, p: &mut Painter, r: RectF, row: &AppRow, hits: &mut Vec<HitRegion>) {
+    /// What is in the list, from the top.
+    fn lines(&self, s: &SystemSample) -> Vec<Line> {
+        let mut lines: Vec<Line> = s.apps.iter().cloned().map(Line::App).collect();
+        if !s.system.is_empty() {
+            lines.push(Line::Windows);
+            if self.unfolded {
+                lines.extend(s.system.iter().cloned().map(Line::Part));
+            }
+        }
+        lines
+    }
+
+    /// The two numbers of a row; the one the list goes by stands out.
+    fn draw_numbers(&self, p: &mut Painter, r: RectF, (cpu, mem): (f32, u64)) {
         let theme = p.theme.clone();
+        let sort = self.sort.unwrap_or_default();
+        let st = |on: bool| TextStyle { size: 12.0, weight: if on { 700 } else { 400 }, color: if on { theme.text } else { theme.subtext }, align: Align::Right, ..TextStyle::default() };
+        let right = r.x + r.w - END_W - 4.0;
+        let share = if cpu < 0.05 { "0%".into() } else if cpu < 9.95 { format!("{cpu:.1}%") } else { format!("{cpu:.0}%") };
+        p.text(&share, RectF { x: right - MEM_W - CPU_W, w: CPU_W, ..r }, &st(sort == SortBy::Cpu));
+        p.text(&fmt_mem(mem), RectF { x: right - MEM_W, w: MEM_W, ..r }, &st(sort == SortBy::Memory));
+    }
+
+    /// One line; the words for its lock, when the pointer is on that.
+    fn draw_line(&self, p: &mut Painter, r: RectF, line: &Line, used: (f32, u64), hits: &mut Vec<HitRegion>) -> Option<&'static str> {
+        let theme = p.theme.clone();
+        let over = self.over.as_deref() == Some(line.key());
+        let icon = RectF { x: r.x + 6.0, y: r.y + (r.h - ICON) / 2.0, w: ICON, h: ICON };
+        let end = RectF { x: r.x + r.w - END_W, y: r.y + 1.0, w: END_W - 4.0, h: r.h - 2.0 };
+        let name = |x: f32| RectF { x: r.x + x, w: r.w - x - END_W - MEM_W - CPU_W - 8.0, ..r };
+        let st = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
+        if over {
+            p.round_rect(r, 8.0, faint(theme.text, 0x0C));
+        }
+        let row = match line {
+            Line::Windows => {
+                for (x, y) in [(3.0, 3.0), (9.5, 3.0), (3.0, 9.5), (9.5, 9.5)] {
+                    p.round_rect(RectF { x: icon.x + x, y: icon.y + y, w: 5.5, h: 5.5 }, 1.0, theme.subtext);
+                }
+                p.text(tr("Windows itself"), name(32.0), &st);
+                self.draw_numbers(p, r, used);
+                p.icon(if self.unfolded { GLYPH_LESS } else { GLYPH_MORE }, end, 9.0, theme.subtext);
+                hits.push(HitRegion { rect: r, action: Action::Task(TaskAction::Windows), drag: false });
+                return None;
+            }
+            Line::Part(row) => {
+                p.text(&row.display, name(46.0), &TextStyle { size: 12.0, color: theme.subtext, ..st });
+                self.draw_numbers(p, r, (row.cpu, row.mem));
+                return None;
+            }
+            Line::App(row) => row,
+        };
         let ending = endtask::target(&self.end) == Some(row.key.as_str());
         if ending {
-            p.round_rect(r, 7.0, faint(C_DANGER, 0x26));
+            p.round_rect(r, 8.0, faint(C_DANGER, 0x26));
         }
-        let icon = RectF { x: r.x + 4.0, y: r.y + (r.h - ICON) / 2.0, w: ICON, h: ICON };
         match row.exe_path.as_ref().and_then(|p| self.icons.get(p)).and_then(Option::as_ref) {
             Some(bmp) => p.image(bmp, icon, 3.0),
-            None => p.icon(GLYPH_APP, icon, 12.0, theme.subtext),
+            None => p.icon(GLYPH_APP, icon, 13.0, theme.subtext),
         }
-        let right = r.x + r.w;
-        let name = RectF { x: r.x + 28.0, y: r.y, w: r.w - 28.0 - 150.0, h: r.h };
-        let st = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
-        p.text(&row.display, name, &st);
+        p.text(&row.display, name(32.0), &st);
         if ending {
-            self.draw_end_controls(p, RectF { x: right - 146.0, w: 146.0, ..r }, hits);
-            return;
+            self.draw_end_controls(p, RectF { x: r.x + r.w - 156.0, w: 152.0, ..r }, hits);
+            return None;
         }
-        let cpu_c = if row.cpu >= 50.0 { C_HOT } else { theme.text };
-        let num = TextStyle { size: 12.0, color: cpu_c, align: Align::Right, ..TextStyle::default() };
-        p.text(&format!("{:.1}%", row.cpu), RectF { x: right - 150.0, w: 46.0, ..r }, &num);
-        let mem = TextStyle { color: theme.subtext, ..num };
-        p.text(&fmt_mem(row.mem), RectF { x: right - 102.0, w: 62.0, ..r }, &mem);
-        let end = RectF { x: right - 34.0, y: r.y + 1.0, w: 30.0, h: r.h - 2.0 };
-        if row.admin {
-            let st = TextStyle { size: 9.5, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr("admin"), end, &st);
-        } else if !row.protected {
-            p.round_rect(end, 7.0, faint(theme.text, 0x10));
-            p.icon(GLYPH_CLOSE, end, 9.0, theme.subtext);
+        self.draw_numbers(p, r, (row.cpu, row.mem));
+        if row.admin || row.protected {
+            p.icon(GLYPH_LOCK, end, 11.0, faint(theme.subtext, 0xA0));
+            let on = self.pointer.is_some_and(|(x, y)| end.contains(x, y));
+            return on.then(|| if row.key == "browline.exe" { tr("This is Browline itself") } else if row.protected { tr("Windows protects this app") } else { tr("Only an administrator can close this app") });
+        }
+        // The whole row answers a finger, which can't hover.
+        hits.push(HitRegion { rect: RectF { w: r.w - END_W, ..r }, action: Action::Task(TaskAction::Pick(row.key.clone())), drag: false });
+        if over || self.picked.as_deref() == Some(row.key.as_str()) {
+            p.round_rect(end, 8.0, faint(theme.text, 0x1C));
+            p.icon(GLYPH_CLOSE, end, 10.0, theme.text);
             hits.push(HitRegion { rect: end, action: Action::Task(TaskAction::End(row.key.clone())), drag: false });
         }
+        None
     }
 
     /// Confirm / Closing… / Force end, and Cancel, right-aligned in `r`.
@@ -426,6 +696,7 @@ impl Panel for TaskPanel {
         self.find.release();
         self.find.text.clear();
         self.open = false;
+        (self.look, self.pointer, self.over, self.picked, self.unfolded) = (None, None, None, None, false);
         if let Some(s) = &self.sampler {
             s.close();
         }
@@ -443,13 +714,17 @@ impl Panel for TaskPanel {
         };
         let tiles = self.tiles(&s);
         let n = tiles.len() as f32;
-        let th = ((area.h - GAP * (n - 1.0)) / n).min(METER_MAX_H);
+        let w = (area.w - GAP * (n - 1.0)) / n;
         for (i, t) in tiles.iter().enumerate() {
-            draw_tile(p, RectF { y: area.y + i as f32 * (th + GAP), w: METERS_W, h: th, ..area }, t);
+            let r = RectF { x: area.x + i as f32 * (w + GAP), w, h: METER_H, ..area };
+            draw_tile(p, r, t, self.look == Some(t.meter));
+            hits.push(HitRegion { rect: r, action: Action::Task(TaskAction::Look(t.meter)), drag: false });
         }
-        // The list has the rest, beside them.
-        let x = area.x + METERS_W + 16.0;
-        let area = RectF { x, w: area.x + area.w - x, ..area };
+        let area = RectF { y: area.y + METER_H + 12.0, h: (area.h - METER_H - 12.0).max(0.0), ..area };
+        self.places.clear();
+        if let Some(t) = tiles.iter().find(|t| self.look == Some(t.meter)) {
+            return self.draw_look(p, area, t, &s);
+        }
         let head = RectF { h: LIST_HEAD_H, ..area };
         self.draw_list_head(p, head, hits);
         let top = head.y + LIST_HEAD_H + 6.0;
@@ -457,23 +732,39 @@ impl Panel for TaskPanel {
             let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("No app matches"), RectF { y: top, h: ROW_H * 2.0, ..area }, &st);
         }
-        let n = rows_that_fit(area.y + area.h - top, s.apps.len());
+        let lines = self.lines(&s);
+        let n = rows_that_fit(area.y + area.h - top, lines.len());
         let list = RectF { x: area.x, y: top, w: area.w, h: n as f32 * ROW_H };
-        let (first, into, scroll) = rows_from(self.scroll, s.apps.len(), n);
+        let (first, into, scroll) = rows_from(self.scroll, lines.len(), n);
         self.scroll = scroll;
-        crate::ui::scroll::report(list, scroll, s.apps.len() as f32 * ROW_H, false, WHEEL_STEP);
+        crate::ui::scroll::report(list, scroll, lines.len() as f32 * ROW_H, false, WHEEL_STEP);
+        for (i, line) in lines.iter().skip(first).take(n + 1).enumerate() {
+            let r = shown(RectF { y: top + i as f32 * ROW_H - into, h: ROW_H, ..list }, list);
+            self.places.push((r, line.key().to_string()));
+        }
+        // The rows may have moved under a pointer that stands still.
+        self.over = self.pointer.and_then(|(x, y)| self.places.iter().find(|(r, _)| r.contains(x, y))).map(|(_, k)| k.clone());
         // A row that is half scrolled out is drawn and clicked only where it shows.
         p.push_clip(list);
-        for (i, row) in s.apps.iter().skip(first).take(n + 1).enumerate() {
+        let mut tip = None;
+        for (i, line) in lines.iter().skip(first).take(n + 1).enumerate() {
             let r = RectF { y: top + i as f32 * ROW_H - into, h: ROW_H, ..list };
             let before = hits.len();
-            self.draw_row(p, r, row, hits);
+            if let Some(words) = self.draw_line(p, r, line, s.system_use, hits) {
+                tip = Some((r, words));
+            }
             for h in &mut hits[before..] {
-                let (top, bottom) = (h.rect.y.max(list.y), (h.rect.y + h.rect.h).min(list.y + list.h));
-                h.rect = RectF { y: top, h: (bottom - top).max(0.0), ..h.rect };
+                h.rect = shown(h.rect, list);
             }
         }
         p.pop_clip();
+        if let Some((r, words)) = tip {
+            let st = TextStyle { size: 11.5, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+            let w = (p.text_width(words, &st).ceil() + 20.0).min(r.w - END_W);
+            let b = RectF { x: r.x + r.w - END_W - w - 2.0, y: r.y + 3.0, w, h: r.h - 6.0 };
+            p.round_rect(b, b.h / 2.0, Rgba(0x3A, 0x3A, 0x3E, 0xFF));
+            fitting(p, words, b.inset(4.0), st);
+        }
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -507,6 +798,12 @@ impl Panel for TaskPanel {
 
     fn holds_open(&self) -> bool {
         self.find.has_keyboard()
+    }
+
+    fn on_point(&mut self, at: Option<(f32, f32)>) -> bool {
+        self.pointer = at;
+        let over = at.and_then(|(x, y)| self.places.iter().find(|(r, _)| r.contains(x, y))).map(|(_, k)| k.clone());
+        over != self.over
     }
 
     fn smooth_wheel(&self) -> bool {
@@ -550,6 +847,14 @@ mod tests {
         assert_eq!(fmt_rate(0), "0 KB/s");
         assert_eq!(fmt_rate(500 * 1024), "500 KB/s");
         assert_eq!(fmt_rate(12 * MIB + MIB / 2), "12.5 MB/s");
+    }
+
+    #[test]
+    fn a_word_says_when_something_needs_a_look() {
+        assert_eq!(mood(Meter::Memory, 60.0), Mood::Fine);
+        assert_eq!(mood(Meter::Memory, 86.0), Mood::Busy);
+        assert_eq!(mood(Meter::Memory, 95.0), Mood::VeryBusy);
+        assert_eq!((mood(Meter::Processor, 59.0), mood(Meter::Processor, 90.0)), (Mood::Fine, Mood::VeryBusy));
     }
 
     #[test]
@@ -636,6 +941,7 @@ mod tests {
             mem: mem * MIB,
             protected: false,
             admin: false,
+            windows: false,
         };
         let apps = vec![row(1, "Browser", 6.2, 1240), row(2, "Photo editor", 3.8, 910), row(3, "Music", 0.9, 310), row(4, "Mail", 0.4, 220), row(5, "Notes", 0.1, 84)];
         let mut t = TaskPanel::new();
@@ -647,7 +953,8 @@ mod tests {
             t.hist.disk.push(w(0.9, 3.0e6, 1.4e6));
             t.hist.net.push(w(0.6, 2.0e6, 0.9e6));
         }
-        t.sample = Some(SystemSample { cpu: 23.0, mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51), npu: None, disk_bps: 3 * MIB, net_bps: 2 * MIB, apps, reading: true, past: Vec::new() });
+        t.sample = Some(SystemSample { cpu: 23.0, mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51), npu: None, disk_bps: 3 * MIB, disk_busy: Some(4.0), net_down: 2 * MIB, net_up: 40 * 1024, apps, system: vec![row(9, "Windows services", 0.6, 640), row(10, "Windows Defender", 0.2, 210)], system_use: (1.4, 2300 * MIB), reading: true, past: Vec::new() });
+        t.pointer = Some((60.0, 158.0));
         shot::tab(PanelId::TaskMgr, |p, area, hits| {
             for (name, glyph, c) in [
                 ("Browser", '\u{E774}', Rgba(0x3B, 0x82, 0xF6, 0xFF)),
@@ -660,5 +967,18 @@ mod tests {
             }
             t.draw(p, area, hits);
         });
+        // For a look: a full memory, one meter's minutes, the end of the list.
+        let full = |t: &mut TaskPanel| t.sample.as_mut().unwrap().mem_used = 14090 * MIB;
+        full(&mut t);
+        t.icons.clear();
+        t.pointer = None;
+        t.look = Some(Meter::Memory);
+        shot::tab_as("tab-taskmgr2-meter", PanelId::TaskMgr, |p, area, hits| t.draw(p, area, hits));
+        (t.look, t.scroll, t.unfolded) = (None, 999.0, true);
+        t.sample.as_mut().unwrap().apps[4].admin = true;
+        t.pointer = Some((470.0, 158.0));
+        shot::tab_as("tab-taskmgr3-end", PanelId::TaskMgr, |p, area, hits| t.draw(p, area, hits));
+        (t.scroll, t.pointer) = (ROW_H * 2.0, Some((476.0, 216.0)));
+        shot::tab_as("tab-taskmgr4-lock", PanelId::TaskMgr, |p, area, hits| t.draw(p, area, hits));
     }
 }

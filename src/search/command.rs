@@ -32,20 +32,19 @@ pub struct Can {
     pub focused: bool,
 }
 
-/// Assistants whose page takes the question in its address.
-const ASKED: [(&str, &str); 4] = [
-    ("chatgpt", "https://chatgpt.com/?q="),
-    ("claude", "https://claude.ai/new?q="),
-    ("perplexity", "https://www.perplexity.ai/search?q="),
-    ("grok", "https://grok.com/?q="),
+/// Assistants whose page takes the question in its address, by id.
+const ASKED: [(&str, &str, &str); 4] = [
+    ("chatgpt", "ChatGPT", "https://chatgpt.com/?q="),
+    ("claude", "Claude", "https://claude.ai/new?q="),
+    ("perplexity", "Perplexity", "https://www.perplexity.ai/search?q="),
+    ("grok", "Grok", "https://grok.com/?q="),
 ];
 
-/// The first of the user's assistants that can be asked from here.
+/// The first of them the user hasn't left out, in their order.
 pub fn assistant(cfg: &AiCfg) -> Option<(&'static str, &'static str)> {
-    crate::ai::tiles(cfg).iter().find_map(|t| {
-        let (id, address) = ASKED.iter().find(|(id, _)| *id == t.key)?;
-        crate::ai::LINKS.iter().find(|l| l.id == *id).map(|l| (l.name, *address))
-    })
+    let place = |id: &str| cfg.order.iter().position(|o| o.eq_ignore_ascii_case(id)).unwrap_or(usize::MAX);
+    let left = ASKED.iter().filter(|(id, ..)| !cfg.hidden.iter().any(|h| h == id));
+    left.min_by_key(|(id, ..)| place(id)).map(|(_, name, address)| (*name, *address))
 }
 
 fn row(name: String, what: Do) -> Found {

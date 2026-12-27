@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use super::calc::{AppRow, ProcId, display_fallback, find_rows, group, top_n};
+use super::calc::{AppRow, ProcId, find_rows, group, is_windows, known_as, tidy, top_n};
 use super::sys::{self, Names, Pdh, ProcReader};
 use crate::config::SortBy;
 use crate::events::{AppEvent, EventSender};
@@ -51,8 +51,16 @@ pub struct SystemSample {
     /// Busiest NPU engine; None without an NPU.
     pub npu: Option<f32>,
     pub disk_bps: u64,
-    pub net_bps: u64,
+    /// How busy the drives are (0 to 100), once that is known.
+    pub disk_busy: Option<f32>,
+    pub net_down: u64,
+    pub net_up: u64,
+    /// The user's own apps; what a search finds, from all of them.
     pub apps: Vec<AppRow>,
+    /// Windows' own programs, the largest ones (none while searching), and
+    /// what all of them use: processor and memory.
+    pub system: Vec<AppRow>,
+    pub system_use: (f32, u64),
     /// A new timed reading; false for rows sent again after a sort or a
     /// search, which must not move the graphs.
     pub reading: bool,
@@ -63,7 +71,7 @@ pub struct SystemSample {
 impl SystemSample {
     pub fn totals(&self) -> Reading {
         let mem = if self.mem_total > 0 { self.mem_used as f32 * 100.0 / self.mem_total as f32 } else { 0.0 };
-        Reading { cpu: self.cpu, mem, gpu: self.gpu, npu: self.npu, disk_bps: self.disk_bps as f32, net_bps: self.net_bps as f32 }
+        Reading { cpu: self.cpu, mem, gpu: self.gpu, npu: self.npu, disk_bps: self.disk_bps as f32, net_bps: (self.net_down + self.net_up) as f32 }
     }
 }
 
@@ -193,12 +201,14 @@ struct State {
     query: String,
     procs: ProcReader,
     names: Names,
+    /// Windows' own.
+    folder: String,
     pdh: Option<Pdh>,
     npu_luids: Vec<u32>,
     nvidia: Option<windows::Win32::Foundation::LUID>,
     prev_cpu: HashMap<ProcId, u64>,
     prev_sys: Option<(u64, u64)>,
-    prev_net: u64,
+    prev_net: (u64, u64),
     prev_at: Instant,
     /// When the processes were last read.
     procs_at: Instant,
@@ -218,12 +228,13 @@ impl State {
             query: String::new(),
             procs: ProcReader::default(),
             names: Names::default(),
+            folder: sys::windows_folder(),
             pdh: None,
             npu_luids: Vec::new(),
             nvidia: None,
             prev_cpu: HashMap::new(),
             prev_sys: None,
-            prev_net: 0,
+            prev_net: (0, 0),
             prev_at: Instant::now(),
             procs_at: Instant::now(),
             cpus: std::thread::available_parallelism().map_or(1, |n| n.get() as u32),
@@ -249,7 +260,7 @@ impl State {
     fn prime(&mut self) {
         self.prev_cpu = self.procs.read().into_iter().map(|p| (p.id, p.cpu_100ns)).collect();
         self.prev_sys = sys::system_times();
-        self.prev_net = sys::net_octets();
+        self.prev_net = sys::net_octets_each_way();
         self.prev_at = Instant::now();
         self.procs_at = self.prev_at;
     }
@@ -284,13 +295,14 @@ impl State {
         };
         self.prev_sys = sys_now;
 
-        let net = sys::net_octets();
-        let net_bps = (net.saturating_sub(self.prev_net) as f64 / secs) as u64;
+        let net = sys::net_octets_each_way();
+        let rate = |now: u64, before: u64| (now.saturating_sub(before) as f64 / secs) as u64;
+        let (net_down, net_up) = (rate(net.0, self.prev_net.0), rate(net.1, self.prev_net.1));
         self.prev_net = net;
 
-        let (gpu, gpu_temp_c, npu, disk_bps) = self.gpu_and_disk();
+        let (gpu, gpu_temp_c, npu, disk_bps, disk_busy) = self.gpu_and_disk();
         let (mem_used, mem_total) = sys::memory();
-        self.last = SystemSample { cpu, mem_used, mem_total, gpu, gpu_temp_c, npu, disk_bps, net_bps, apps: Vec::new(), reading: false, past: Vec::new() };
+        self.last = SystemSample { cpu, mem_used, mem_total, gpu, gpu_temp_c, npu, disk_bps, disk_busy, net_down, net_up, ..SystemSample::default() };
         if self.past.len() == HISTORY {
             self.past.pop_front();
         }
@@ -300,22 +312,31 @@ impl State {
     /// The last machine totals with the rows re-sorted (after a sort change).
     fn resend(&mut self) -> SystemSample {
         let searching = !self.query.trim().is_empty();
-        // A search looks through every app, by the names people know them by.
-        let mut rows = if searching { self.all_rows.clone() } else { top_n(self.all_rows.clone(), self.sort, self.rows) };
+        // Every app, by the names people know them by: a search looks through
+        // them all, and Windows' own go by where they are.
+        let mut rows = self.all_rows.clone();
         for row in &mut rows {
             let (path, desc) = self.names.resolve(&row.key, &row.procs);
-            row.display = desc.unwrap_or_else(|| display_fallback(&row.display));
+            row.display = known_as(&row.key, path.as_deref()).map_or_else(|| tidy(desc.as_deref().unwrap_or(&row.display)), Into::into);
+            row.windows = is_windows(&row.key, path.as_deref(), &self.folder);
             row.exe_path = path;
+        }
+        let (mut apps, mut system, mut system_use) = (rows, Vec::new(), (0.0, 0));
+        if searching {
+            apps = find_rows(apps, &self.query, self.rows);
+        } else {
+            let (own, users): (Vec<_>, Vec<_>) = apps.into_iter().partition(|r| r.windows);
+            system_use = own.iter().fold((0.0, 0), |(cpu, mem), r| (cpu + r.cpu, mem + r.mem));
+            (apps, system) = (top_n(users, self.sort, self.rows), top_n(own, self.sort, self.rows));
+        }
+        for row in &mut apps {
             row.admin = !row.protected && row.procs.iter().any(|&id| self.names.admin(id));
         }
-        if searching {
-            rows = find_rows(rows, &self.query, self.rows);
-        }
-        SystemSample { apps: rows, ..self.last.clone() }
+        SystemSample { apps, system, system_use, ..self.last.clone() }
     }
 
-    fn gpu_and_disk(&mut self) -> (Option<f32>, Option<u32>, Option<f32>, u64) {
-        let Some(pdh) = &self.pdh else { return (None, None, None, 0) };
+    fn gpu_and_disk(&mut self) -> (Option<f32>, Option<u32>, Option<f32>, u64, Option<f32>) {
+        let Some(pdh) = &self.pdh else { return (None, None, None, 0, None) };
         pdh.collect();
         let inst = pdh.gpu_instances();
         let disk = pdh.disk_bps();
@@ -327,7 +348,7 @@ impl State {
         // sleeping laptop dGPU would wake it and cost battery.
         let awake = self.nvidia.filter(|luid| super::calc::luid_busy(&inst, luid.LowPart));
         let temp = awake.and_then(sys::gpu_temperature);
-        (gpu, temp, npu, disk)
+        (gpu, temp, npu, disk, pdh.disk_busy())
     }
 }
 

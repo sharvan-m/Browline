@@ -11,6 +11,8 @@ use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFOR
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON, VK_LWIN, VK_MENU, VK_TAB};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
@@ -155,6 +157,32 @@ pub fn enum_tasks() -> Vec<TaskWindow> {
         let _ = EnumWindows(Some(each), LPARAM(&mut out as *mut Vec<TaskWindow> as isize));
     }
     out
+}
+
+/// The same with the windows on the other virtual desktops. Those are hidden
+/// the way suspended apps are, so Windows is asked which desktop each is on.
+pub fn enum_everywhere() -> Vec<TaskWindow> {
+    unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
+        // SAFETY: lp is the &mut Vec passed below, alive for the call.
+        let out = unsafe { &mut *(lp.0 as *mut Vec<HWND>) };
+        let f = facts(hwnd);
+        if f.cloaked && counts_as_task(&WinFacts { cloaked: false, ..f }) {
+            out.push(hwnd);
+        }
+        BOOL(1)
+    }
+    let mut all = enum_tasks();
+    let mut hidden: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut hidden as *mut Vec<HWND> as isize));
+        if hidden.is_empty() {
+            return all;
+        }
+        let Ok(desktops) = CoCreateInstance::<_, IVirtualDesktopManager>(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) else { return all };
+        let elsewhere = |h: &HWND| desktops.IsWindowOnCurrentVirtualDesktop(*h).is_ok_and(|on| !on.as_bool()) && desktops.GetWindowDesktopId(*h).is_ok_and(|id| id != windows::core::GUID::zeroed());
+        all.extend(hidden.into_iter().filter(elsewhere).filter_map(describe));
+    }
+    all
 }
 
 /// The windows that have a button right now: cheaper than `enum_tasks`.

@@ -15,9 +15,10 @@ use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
+    GetCursorPos, HWND_TOPMOST, IDC_HAND, KillTimer, LoadCursorW, SetCursor, WM_SETCURSOR, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
     SPI_SETDESKWALLPAPER, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
     WM_LBUTTONUP,
     DefWindowProcW, WM_CHAR, WM_CLIPBOARDUPDATE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
@@ -100,6 +101,13 @@ const TIMER_AREA: usize = 13;
 const TIMER_ACCENT: usize = 15;
 /// The graphics device is gone: starts again once there is one.
 const TIMER_GPU: usize = 17;
+/// What was on the closed island has faded: what is on it now can come.
+const TIMER_CONTENT: usize = 20;
+/// Windows says that a window goes before it has gone: looks again very soon,
+/// a few times.
+const TIMER_LOOK: usize = 21;
+const LOOK_MS: u32 = 40;
+const QUICK_LOOKS: u32 = 6;
 const GPU_CHECK_MS: u32 = 2000;
 /// The island has been closed for a while: spare memory goes back.
 const TIMER_REST: usize = 16;
@@ -166,7 +174,7 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// One wheel notch: a finger's swipe turns the tabs by this much.
 const WHEEL_NOTCH: i32 = 120;
 /// Content fades: out fast when closing, in once the shape has mostly grown.
-const FADE_OUT_MS: i64 = 90;
+const FADE_OUT_MS: i64 = 60;
 const FADE_IN_MS: i64 = 120;
 const FADE_IN_DELAY_MS: i64 = 40;
 
@@ -198,6 +206,10 @@ pub struct App {
     target_rect: RectI,
     /// An interrupted spring also posts a completion. Only the last one can restore the clip.
     shape_animations: usize,
+    /// The closed island's new content is still to be drawn (`TIMER_CONTENT`).
+    content_due: bool,
+    /// How many quick looks at the windows are left (`TIMER_LOOK`).
+    quick_looks: u32,
     shrinking: bool,
     /// Where the island may sit: the screen less any bar along its top.
     area: RectI,
@@ -241,6 +253,8 @@ pub struct App {
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
     tab_slide: TabSlide,
+    /// Where the open tab's page was last drawn.
+    page_area: RectF,
     /// A finger on the open island, from touch-down to lift.
     touch: Option<TouchDrag>,
     /// The active panel follows the pointer until the button is up.
@@ -564,7 +578,6 @@ fn idle_fit_scaled(w: f32, tw: f32, dw: f32, mark: f32, gap: f32, pad: f32) -> (
 fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     match id {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
-        PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
         PanelId::Calendar => Box::new(crate::calendar::panel::CalendarPanel::new(tx)),
         PanelId::Todo => Box::new(crate::todo::panel::TodoPanel::new()),
         PanelId::Notes => Box::new(crate::notes::panel::NotesPanel::new()),
@@ -669,6 +682,8 @@ impl App {
             window_rect: RectI::default(),
             target_rect: RectI::default(),
             shape_animations: 0,
+            content_due: false,
+            quick_looks: 0,
             shrinking: false,
             area: RectI::default(),
             reserved: None,
@@ -695,6 +710,7 @@ impl App {
             press: None,
             tab_wheel: TabWheel::default(),
             tab_slide: TabSlide::default(),
+            page_area: RectF::default(),
             touch: None,
             pressed_in: false,
             half_char: None,
@@ -1120,6 +1136,8 @@ impl App {
             return;
         };
         if self.size != size {
+            self.drop_closed_content();
+            let _ = self.visual.grow_content(false);
             let _ = self.visual.set_content_opacity(0.0);
             let _ = self.visual.set_bars(None);
             // A shrink (from the music's wider island) would show the popup at
@@ -1146,10 +1164,7 @@ impl App {
 
     /// Back to the closed island from a popup.
     fn close_popup(&mut self) {
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
-        if let Err(e) = self.place(self.rest_size(), true) {
-            log::debug(&format!("popup close failed: {e}"));
-        }
+        self.go_to_rest(true);
     }
 
     fn hwnd(&self) -> HWND {
@@ -1182,11 +1197,56 @@ impl App {
         if !self.rest_changed() {
             return;
         }
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
+        self.go_to_rest(true);
+    }
+
+    /// The island takes the size it has while closed, and what belongs on it
+    /// comes with it: at once when it grows out of the line, else as soon as
+    /// what was there has faded. It never waits for the shape to settle, which
+    /// a spring does long after it looks still.
+    fn go_to_rest(&mut self, animate: bool) {
+        let bare = self.size == SizeClass::Slim || !self.visual.is_seen();
+        let before = self.shape_animations;
+        if !bare {
+            let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
+        }
         let _ = self.visual.set_bars(None);
-        if let Err(e) = self.place(self.rest_size(), true) {
+        if let Err(e) = self.place(self.rest_size(), animate) {
             log::debug(&format!("rest size failed: {e}"));
         }
+        let moves = self.shape_animations != before;
+        if let Err(e) = self.visual.grow_content(moves && bare) {
+            log::debug(&format!("content growth failed: {e}"));
+        }
+        self.content_due = true;
+        if bare || !moves {
+            self.show_closed_content();
+        } else {
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_CONTENT, FADE_OUT_MS as u32, None);
+            }
+        }
+    }
+
+    /// Draws what belongs on the closed island and fades it in.
+    fn show_closed_content(&mut self) {
+        if !self.drop_closed_content() || self.size == SizeClass::Expanded {
+            return;
+        }
+        if let Err(e) = self.visual.settle_content() {
+            log::debug(&format!("content settle failed: {e}"));
+        }
+        self.redraw();
+        let _ = self.visual.fade_content(1.0, FADE_IN_MS, 0);
+        self.update_bars();
+    }
+
+    /// Something else is drawn now; whether anything was still to come.
+    fn drop_closed_content(&mut self) -> bool {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_CONTENT);
+        }
+        std::mem::take(&mut self.content_due)
     }
 
     /// The content surface is always expanded-size; the island clip reveals part of it.
@@ -1217,7 +1277,7 @@ impl App {
             self.come_to_front();
         }
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
-        let animate = animate && !moved;
+        let animate = animate && !moved && crate::ui::hover::animations_on();
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate)?;
         if animate {
             self.shape_animations += 1;
@@ -1307,7 +1367,7 @@ impl App {
         overlay::set_region(hwnd, region);
     }
 
-    /// A shape animation finished: fade the closed island's content back in.
+    /// A shape animation finished: the closed island takes clicks again.
     fn finish_shrink(&mut self) {
         self.shape_animations = self.shape_animations.saturating_sub(1);
         if self.shape_animations != 0 {
@@ -1315,18 +1375,20 @@ impl App {
         }
         self.shrinking = false;
         self.sync_closed_input(true);
-        if let Err(e) = self.visual.settle_content() {
+        if let Err(e) = self.visual.settle_content().and_then(|()| self.visual.grow_content(false)) {
             log::debug(&format!("content settle failed: {e}"));
         }
-        if self.size != SizeClass::Expanded {
-            self.redraw();
-            let _ = self.visual.fade_content(1.0, FADE_IN_MS, 0);
-        }
-        self.update_bars();
+        self.show_closed_content();
     }
 
     /// Redraws the content surface for the current state.
     fn redraw(&mut self) {
+        log::mark("draws");
+        self.redraw_now();
+        log::mark("drawn");
+    }
+
+    fn redraw_now(&mut self) {
         let theme = self.cfg.current.active_theme().clone();
         let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
         // Draw inside the body: a hanging notch's shoulders take the outer columns.
@@ -1334,7 +1396,7 @@ impl App {
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
         let size = self.size;
         let active = self.active;
-        let marker = self.tab_slide.frame(Self::now_ms());
+        self.tab_slide.at(Self::now_ms());
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
@@ -1357,19 +1419,34 @@ impl App {
         let face = Face::of(&self.cfg.current.island);
         let beside = (self.cfg.current.island.idle == Idle::Both).then_some(face);
         let gauges_on = self.cfg.current.island.gauges;
+        let slide = &mut self.tab_slide;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
+        let mut page = self.page_area;
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
                 SizeClass::Expanded => {
                     p.keep_shapes();
                     let new = matches!(update::status(), Status::Ready(_));
-                    let area = draw_tabs(p, full, &order, order[active], marker, new, &mut hits);
+                    let area = draw_tabs(p, full, &order, order[active], slide, new, &mut hits);
                     if new {
                         draw_update(p, full, order.len(), &mut hits);
                     }
-                    panels[active].draw(p, area, &mut hits);
+                    match slide.pages() {
+                        Some((old, (out, old_solid), (rest, solid))) => {
+                            // Along the tabs: sideways, or up and down.
+                            let by = |d: f32| if p.look().nav.is_side() { (0.0, d) } else { (d, 0.0) };
+                            let (out, rest) = (by(out), by(rest));
+                            let clip = area.inset(-6.0);
+                            if old_solid > 0.0 {
+                                p.moved(clip, out, old_solid, |p| p.crisp_image(old, area));
+                            }
+                            p.moved(clip, rest, solid, |p| panels[active].draw(p, area, &mut hits));
+                        }
+                        None => panels[active].draw(p, area, &mut hits),
+                    }
+                    page = area;
                     shapes = p.take_shapes();
                 }
                 SizeClass::Slim => {
@@ -1441,6 +1518,7 @@ impl App {
             log::debug(&format!("redraw failed: {e}"));
         }
         let seen = crate::ui::scroll::take();
+        self.page_area = page;
         self.hits = hits;
         self.hover.set_shapes(shapes);
         // What is under a pointer that stands still may have changed.
@@ -1500,6 +1578,14 @@ impl App {
         let now = std::time::Instant::now();
         let dt = self.last_frame.map_or(0.016, |t| now.duration_since(t).as_secs_f32());
         self.last_frame = Some(now);
+        if self.tab_slide.running() && self.size == SizeClass::Expanded {
+            self.redraw();
+            match &self.frames {
+                Some(f) if self.tab_slide.running() || self.glide.moving() => f.done(),
+                _ => self.stop_glide(),
+            }
+            return;
+        }
         if self.size != SizeClass::Expanded || !self.glide.moving() {
             self.glide = Default::default();
             return self.stop_glide();
@@ -1584,7 +1670,8 @@ impl App {
     fn update_tick(&self) {
         let want = if self.size == SizeClass::Expanded {
             let panel = self.panels[self.active].tick_ms();
-            if self.tab_slide.running() { Some(panel.unwrap_or(16).min(16)) } else { panel }
+            // A way to another tab follows the display instead.
+            panel
         } else {
             None
         };
@@ -1684,6 +1771,8 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
         }
+        self.drop_closed_content();
+        let _ = self.visual.grow_content(false);
         let _ = self.visual.set_content_opacity(0.0);
         let _ = self.visual.set_bars(None);
         if let Err(e) = self.place(SizeClass::Expanded, true) {
@@ -1719,11 +1808,8 @@ impl App {
             }
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
         }
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
         self.with_active(|p, ctx| p.on_close(ctx));
-        if let Err(e) = self.place(self.rest_size(), true) {
-            log::debug(&format!("collapse failed: {e}"));
-        }
+        self.go_to_rest(true);
         if self.cursor_inside() {
             self.dwell.block_until_leave();
         } else {
@@ -1797,15 +1883,38 @@ impl App {
         if idx == self.active {
             return;
         }
+        log::mark("tab");
+        let slides = self.size == SizeClass::Expanded && !matches!(self.tab_drag, Some((_, _, true))) && crate::ui::hover::animations_on();
+        let page = slides.then(|| self.picture_of_page()).flatten();
         self.with_active(|p, ctx| p.on_close(ctx));
         self.glide = Default::default();
         self.stop_glide();
-        if !matches!(self.tab_drag, Some((_, _, true))) {
-            self.tab_slide.start(self.active, idx, Self::now_ms());
+        if slides {
+            self.tab_slide.start(self.active, idx, page, Self::now_ms());
         }
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
+        if self.tab_slide.running() {
+            self.start_glide();
+        }
+    }
+
+    /// The open tab's page as it is now, to go while the next one comes.
+    fn picture_of_page(&mut self) -> Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1> {
+        let area = self.page_area;
+        if area.w < 1.0 || area.h < 1.0 {
+            return None;
+        }
+        let theme = self.cfg.current.active_theme().clone();
+        let panel = self.panels[self.active].as_mut();
+        let made = crate::ui::painter::picture(&self.dev, &self.text, &theme, self.monitor.scale, (area.w, area.h), |p| {
+            // Drawn where it is, and taken from there.
+            p.moved(RectF { x: 0.0, y: 0.0, w: area.w, h: area.h }, (-area.x, -area.y), 1.0, |p| panel.draw(p, area, &mut Vec::new()));
+        });
+        // It has said how far it scrolls; that is over.
+        crate::ui::scroll::take();
+        made.inspect_err(|e| log::debug(&format!("no picture of the tab: {e}"))).ok()
     }
 
     /// Moves the pressed tab to the place under the pointer.
@@ -1898,6 +2007,16 @@ impl App {
         }
     }
 
+    /// Whether the pointer is on the song, which opens its player.
+    fn over_link(&self) -> bool {
+        let mut pt = POINT::default();
+        if unsafe { GetCursorPos(&mut pt).is_err() || !ScreenToClient(self.hwnd(), &mut pt).as_bool() } {
+            return false;
+        }
+        let s = self.monitor.scale;
+        hit_test(&self.hits, pt.x as f32 / s, pt.y as f32 / s).is_some_and(|h| h.action == Action::Music(crate::music::MusicAction::Open))
+    }
+
     fn on_click(&mut self, x_px: i32, y_px: i32) {
         let s = self.monitor.scale;
         let Some(hit) = hit_test(&self.hits, x_px as f32 / s, y_px as f32 / s).cloned() else { return };
@@ -1937,6 +2056,7 @@ impl App {
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
+            AppEvent::NoPlayer(name) => self.note('\u{E8D6}', &trf("{} isn't open", &[&name]), tr("Start it, then click the song again")),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
                 self.route_to_panels(&AppEvent::Tool(n));
@@ -2278,9 +2398,11 @@ impl App {
         if new == self.presence {
             return;
         }
+        log::mark(&format!("notices {new:?}"));
         let was_hidden = self.presence == Presence::Hidden;
         self.presence = new;
         if new == Presence::Hidden {
+            let _ = self.visual.set_bars(None);
             self.collapse();
             self.dwell = HoverDwell::default();
         } else if new == Presence::FullscreenClock {
@@ -2292,23 +2414,20 @@ impl App {
             if let Err(e) = self.place(self.rest_size(), !was_hidden) {
                 log::debug(&format!("presence place failed: {e}"));
             }
+            self.drop_closed_content();
+            let _ = self.visual.set_bars(None);
             self.redraw();
             let _ = self.visual.set_content_opacity(1.0);
         } else if self.size != SizeClass::Expanded {
-            let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
             // Coming back from hidden: jump, don't animate from a stale shape.
-            if let Err(e) = self.place(self.rest_size(), !was_hidden) {
-                log::debug(&format!("presence place failed: {e}"));
-            }
+            self.go_to_rest(!was_hidden);
             if was_hidden {
                 if !crate::monitors::game_holds_screen() {
                     self.come_to_front();
                 }
-                self.redraw();
                 let _ = self.visual.set_content_opacity(1.0);
             }
         }
-        let _ = self.visual.set_bars(None);
         self.apply_visibility();
     }
 
@@ -2527,6 +2646,28 @@ impl App {
 
     pub fn handle_message(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
+            #[cfg(feature = "measure")]
+            crate::events::WM_APP_NEXT_TAB => {
+                let to = wparam.0.min(self.panels.len() - 1);
+                self.select_tab(self.panels[to].id());
+                return Some(LRESULT(0));
+            }
+            // A hand over what opens another program.
+            WM_SETCURSOR if self.size == SizeClass::Expanded && self.over_link() => {
+                unsafe {
+                    if let Ok(hand) = LoadCursorW(None, IDC_HAND) {
+                        SetCursor(Some(hand));
+                    }
+                }
+                return Some(LRESULT(1));
+            }
+            // Whatever the press does, what is under it gives way.
+            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_CAPTURECHANGED | WM_MOUSELEAVE if self.size == SizeClass::Expanded && crate::ui::hover::animations_on() => {
+                let _ = self.visual.press(msg == WM_LBUTTONDOWN);
+            }
+            _ => {}
+        }
+        match msg {
             WM_APP_EVENT => {
                 while let Ok(e) = self.rx.try_recv() {
                     self.on_event(e);
@@ -2562,15 +2703,22 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_APP_ANIM_DONE => {
+                log::mark("settled");
                 self.finish_shrink();
                 Some(LRESULT(0))
             }
             WM_APP_FOREGROUND => {
+                log::mark("told");
                 // Once more in a moment: some change after they have said so.
                 self.recheck_looks = RECHECK_LOOKS;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SETTLE, SETTLE_MS, None);
                     SetTimer(Some(self.hwnd()), TIMER_RECHECK, RECHECK_MS, None);
+                    // Not while one is being dragged about.
+                    if wparam.0 == foreground::GONE_OR_COME {
+                        self.quick_looks = QUICK_LOOKS;
+                        SetTimer(Some(self.hwnd()), TIMER_LOOK, LOOK_MS, None);
+                    }
                 }
                 if self.size != SizeClass::Expanded {
                     self.follow_cursor();
@@ -2700,6 +2848,20 @@ impl App {
                 if self.size == SizeClass::Music && !self.paused && self.presence != Presence::Hidden {
                     self.redraw();
                 }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_CONTENT => {
+                self.show_closed_content();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_LOOK => {
+                self.quick_looks = self.quick_looks.saturating_sub(1);
+                if self.quick_looks == 0 {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_LOOK);
+                    }
+                }
+                self.on_foreground();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_RECHECK => {
@@ -2923,6 +3085,9 @@ impl App {
                 if self.size == SizeClass::Expanded && !touch::from_finger() {
                     let (x, y) = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some((x, y)));
+                    if self.panels[self.active].on_point(Some((x, y))) {
+                        self.redraw();
+                    }
                     self.apply_hover();
                     // The pointer over a scrolling tab shows its bar.
                     if self.scroll.is_some_and(|i| i.over(x, y)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
@@ -2934,6 +3099,9 @@ impl App {
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
                 self.hover.set_pointer(None);
+                if self.size == SizeClass::Expanded && self.panels[self.active].on_point(None) {
+                    self.redraw();
+                }
                 self.apply_hover();
                 self.schedule_collapse();
                 Some(LRESULT(0))
@@ -3349,7 +3517,7 @@ mod tests {
         };
         flush();
         println!("flushed: {}", memory());
-        for id in [PanelId::Notes, PanelId::Music, PanelId::Search, PanelId::Ai, PanelId::Calendar, PanelId::Widgets, PanelId::Wallpapers, PanelId::Tools, PanelId::Shelf, PanelId::TaskMgr, PanelId::ScreenTime, PanelId::Clipboard, PanelId::Notifications, PanelId::Controls] {
+        for id in [PanelId::Notes, PanelId::Music, PanelId::Search, PanelId::Calendar, PanelId::Widgets, PanelId::Wallpapers, PanelId::Tools, PanelId::Shelf, PanelId::TaskMgr, PanelId::ScreenTime, PanelId::Clipboard, PanelId::Notifications, PanelId::Controls] {
             for _ in 0..40 {
                 open();
                 app().select_tab(PanelId::Todo);

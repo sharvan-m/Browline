@@ -245,12 +245,6 @@ pub fn chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&s
     chip_as(p, ptr, r, name, sub, on.then_some(p.theme.accent), on)
 }
 
-/// The user's own entry: marked in its own colour, without a check mark
-/// (the × beside it takes it away).
-pub fn own_chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>) {
-    chip_as(p, ptr, r, name, sub, Some(OWN), false)
-}
-
 fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, tone: Option<Rgba>, tick: bool) {
     let look = ptr.look(r);
     let marked = tone.is_some();

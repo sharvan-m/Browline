@@ -7,6 +7,7 @@ use crate::layout::RectF;
 use crate::panels::PanelId;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
+use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
 /// The heavy bar along the island's top, for the themes that have one.
 pub const BROW: f32 = 4.0;
@@ -119,57 +120,67 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
-const SLIDE_MS: u64 = 180;
+/// How long going to another tab takes: the mark, the names and the pages.
+const SLIDE_MS: u64 = 200;
+/// How far a page comes from, and the last one goes (DIP).
+pub const PAGE_WAY: f32 = 26.0;
 
-/// Position in tab slots, so the marker follows the row at any width.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Marker {
-    slot: f32,
-    stretch: f32,
-}
+/// The tabs' places and the mark's, as drawn.
+type Drawn = (Vec<RectF>, RectF);
 
-impl Marker {
-    fn resting(index: usize) -> Self {
-        Self { slot: index as f32, stretch: 0.0 }
-    }
-}
-
+/// The way from one tab to another.
 #[derive(Default)]
 pub struct TabSlide {
-    slide: Option<(Marker, usize, u64)>,
+    /// Where things were when it began, on which tab, and when (ms).
+    from: Option<(Drawn, usize, u64)>,
+    /// How far it is, 0 to 1; quick at first, then it settles.
+    way: Option<f32>,
+    last: Option<Drawn>,
+    /// The page that goes, and whether towards the start.
+    page: Option<(ID2D1Bitmap1, bool)>,
 }
 
 impl TabSlide {
-    pub fn start(&mut self, old: usize, new: usize, now: u64) {
-        // A second wheel step can arrive before the first one finishes.
-        let from = self.frame(now).unwrap_or_else(|| Marker::resting(old));
-        self.slide = Some((from, new, now));
+    /// Off from tab `old`. In the middle of another way it goes on from where
+    /// everything is.
+    pub fn start(&mut self, old: usize, new: usize, page: Option<ID2D1Bitmap1>, now: u64) {
+        let Some(last) = self.last.clone() else { return };
+        self.from = Some((last, old, now));
+        self.way = Some(0.0);
+        self.page = page.map(|p| (p, new < old));
     }
 
-    pub fn frame(&mut self, now: u64) -> Option<Marker> {
-        let (from, to, start) = self.slide?;
-        let elapsed = now.saturating_sub(start);
-        if elapsed >= SLIDE_MS {
-            self.slide = None;
-            return None;
+    /// The time is `now`: how far it is; None: nothing moves.
+    pub fn at(&mut self, now: u64) -> Option<f32> {
+        let start = self.from.as_ref()?.2;
+        let t = now.saturating_sub(start) as f32 / SLIDE_MS as f32;
+        if t >= 1.0 {
+            (self.from, self.way, self.page) = (None, None, None);
+        } else {
+            self.way = Some(1.0 - (1.0 - t).powi(3));
         }
-        let t = elapsed as f32 / SLIDE_MS as f32;
-        let ease = t * t * (3.0 - 2.0 * t);
-        let slot = from.slot + (to as f32 - from.slot) * ease;
-        let stretch = (4.0 * t * (1.0 - t)).max(from.stretch * (1.0 - ease));
-        Some(Marker { slot, stretch })
+        self.way
     }
 
     pub fn running(&self) -> bool {
-        self.slide.is_some()
+        self.from.is_some()
+    }
+
+    /// The page on its way out and how far (DIP) and solid it is, then the
+    /// same for the one that comes.
+    pub fn pages(&self) -> Option<(&ID2D1Bitmap1, Moved, Moved)> {
+        let (way, (page, back)) = (self.way?, self.page.as_ref()?);
+        let side = if *back { -1.0 } else { 1.0 };
+        // The old one is gone at half the way, so the two never read as one.
+        Some((page, (-side * PAGE_WAY * way, (1.0 - way * 2.0).max(0.0)), (side * PAGE_WAY * (1.0 - way), (way * 1.4 - 0.2).clamp(0.0, 1.0))))
     }
 }
 
-/// Between two of the tabs' places.
-fn between(places: &[RectF], slot: f32) -> RectF {
-    let last = places.len() - 1;
-    let (a, b) = (places[(slot.floor() as usize).min(last)], places[(slot.ceil() as usize).min(last)]);
-    let t = slot.fract();
+/// How far something has moved along the tabs, and its opacity.
+pub type Moved = (f32, f32);
+
+/// Between two places.
+fn between(a: RectF, b: RectF, t: f32) -> RectF {
     let mid = |a: f32, b: f32| a + (b - a) * t;
     RectF { x: mid(a.x, b.x), y: mid(a.y, b.y), w: mid(a.w, b.w), h: mid(a.h, b.h) }
 }
@@ -189,7 +200,7 @@ fn draw_ground(p: &mut Painter, s: RectF, nav: Nav) {
 
 /// Draws the tabs, the chosen one marked, and returns the area left for its
 /// content. `update`: something else stands after the tabs.
-pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, marker: Option<Marker>, update: bool, hits: &mut Vec<HitRegion>) -> RectF {
+pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, slide: &mut TabSlide, update: bool, hits: &mut Vec<HitRegion>) -> RectF {
     let theme = p.theme.clone();
     let look = p.look();
     let (nav, n) = (look.nav, order.len());
@@ -202,14 +213,21 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     let title = tr(active.title());
     let bold = TextStyle { size: 12.5, weight: 700, ..TextStyle::default() };
     let name = (p.text_width(title, &bold).ceil() + NAME_ROOM).min(NAME_MAX);
-    let at = places(full, nav, n, chosen, name);
+    let mut at = places(full, nav, n, chosen, name);
+    let mut mark = chosen.map(|i| at[i]);
+    // The last tab's name goes while the new one's comes.
+    let mut leaving = None;
+    let way = slide.way.unwrap_or(1.0);
+    if let Some(((places, m), old, _)) = slide.from.as_ref().filter(|((places, _), ..)| places.len() == n) {
+        for (to, &from) in at.iter_mut().zip(places) {
+            *to = between(from, *to, way);
+        }
+        mark = mark.map(|to| between(*m, to, way));
+        leaving = Some(*old);
+    }
+    slide.last = mark.map(|m| (at.clone(), m));
     let mut ink = theme.text;
-    if let Some(i) = chosen {
-        let m = marker.unwrap_or_else(|| Marker::resting(i));
-        let r = between(&at, m.slot);
-        // On its way it gets a little thinner.
-        let thin = 5.0 * m.stretch;
-        let r = RectF { y: r.y + thin / 2.0, h: r.h - thin, ..r };
+    if let Some(r) = mark {
         // A line goes on the side of the content.
         let line = match nav {
             Nav::Left => RectF { x: s.x + s.w + APART / 2.0 - 2.0, w: 3.0, ..r },
@@ -222,7 +240,8 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         ink = p.mark(r, radius, line);
     }
     for (i, (&id, &r)) in order.iter().zip(&at).enumerate() {
-        let on = chosen == Some(i) && marker.is_none_or(|m| (m.slot - i as f32).abs() < 0.12);
+        // Dark on the mark, wherever that is just now.
+        let on = mark.is_some_and(|m| m.contains(r.x + (r.w / 2.0).min(20.0), r.y + r.h / 2.0));
         let color = if on { ink } else { theme.subtext };
         let weight = if on { 700 } else { 400 };
         if nav.is_side() && !many(n) {
@@ -230,9 +249,24 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
             p.icon(id.glyph(), RectF { y: top, h: 15.0, ..r }, 13.5, color);
             let st = TextStyle { size: 9.5, weight, color, align: Align::Center, ..TextStyle::default() };
             p.text(tr(id.title()), RectF { y: top + 15.0, h: 13.0, ..r }, &st);
-        } else if !nav.is_side() && chosen == Some(i) {
-            p.icon(id.glyph(), RectF { x: r.x + 11.0, w: 18.0, ..r }, 15.0, color);
-            p.text(title, RectF { x: r.x + 35.0, w: (r.w - 39.0).max(0.0), ..r }, &TextStyle { color, ..bold });
+        } else if !nav.is_side() {
+            // In the middle, or at the start of a place wide enough for a name.
+            let middle = r.x + (r.w / 2.0).min(20.0);
+            p.icon(id.glyph(), RectF { x: middle - 12.0, w: 24.0, ..r }, 15.5, color);
+            let solid = if chosen == Some(i) { way } else if leaving == Some(i) { 1.0 - way * 2.0 } else { 0.0 };
+            if solid > 0.0 {
+                let color = Rgba(color.0, color.1, color.2, (color.3 as f32 * solid) as u8);
+                // Cut at the end of its place while that grows, not shortened.
+                let moves = slide.from.is_some();
+                let room = if moves { NAME_MAX } else { r.w - 39.0 };
+                if moves {
+                    p.push_clip(RectF { w: (r.w - 4.0).max(0.0), ..r });
+                }
+                p.text(tr(id.title()), RectF { x: r.x + 35.0, w: room.max(0.0), ..r }, &TextStyle { color, ..bold });
+                if moves {
+                    p.pop_clip();
+                }
+            }
         } else {
             p.icon(id.glyph(), r, 15.5, color);
         }
@@ -302,25 +336,40 @@ pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_marker_stretches_then_returns_to_rest() {
-        let mut slide = TabSlide::default();
-        slide.start(1, 5, 100);
-        assert_eq!(slide.frame(100), Some(Marker::resting(1)));
-        assert_eq!(slide.frame(100 + SLIDE_MS / 2), Some(Marker { slot: 3.0, stretch: 1.0 }));
-        assert_eq!(slide.frame(100 + SLIDE_MS), None);
-        assert!(!slide.running());
+    const R: RectF = RectF { x: 0.0, y: 0.0, w: 40.0, h: 36.0 };
+
+    fn drawn(x: f32) -> TabSlide {
+        TabSlide { last: Some((vec![R], RectF { x, ..R })), ..TabSlide::default() }
     }
 
     #[test]
-    fn a_quick_reversal_starts_where_the_marker_is() {
-        let mut slide = TabSlide::default();
-        slide.start(0, 4, 0);
-        let now = SLIDE_MS / 2;
-        let before = slide.frame(now);
-        slide.start(4, 0, now);
-        assert_eq!(slide.frame(now), before);
-        assert_eq!(slide.frame(now + SLIDE_MS / 2).unwrap().slot, 1.0);
+    fn the_way_starts_quickly_and_settles() {
+        let mut s = drawn(0.0);
+        s.start(1, 5, None, 100);
+        assert_eq!(s.at(100), Some(0.0));
+        assert!(s.at(100 + SLIDE_MS / 2).unwrap() > 0.8);
+        assert!(s.running());
+        assert_eq!(s.at(100 + SLIDE_MS), None);
+        assert!(!s.running());
+    }
+
+    #[test]
+    fn a_quick_second_click_goes_on_from_where_the_mark_is() {
+        let mut s = drawn(0.0);
+        s.start(0, 4, None, 0);
+        s.at(SLIDE_MS / 2);
+        // What was drawn just then.
+        s.last = Some((vec![R], RectF { x: 77.0, ..R }));
+        s.start(4, 0, None, SLIDE_MS / 2);
+        assert_eq!(s.from.as_ref().unwrap().0.1.x, 77.0);
+        assert_eq!(s.at(SLIDE_MS / 2), Some(0.0));
+    }
+
+    #[test]
+    fn nothing_moves_before_anything_was_drawn() {
+        let mut s = TabSlide::default();
+        s.start(0, 1, None, 0);
+        assert!(!s.running() && s.pages().is_none());
     }
 
     const NAVS: [Nav; 4] = [Nav::Left, Nav::Right, Nav::Top, Nav::Bottom];
@@ -356,7 +405,7 @@ mod tests {
             let (cfg, order) = (theme(nav), [PanelId::Music, PanelId::Search, PanelId::Tools]);
             let full = RectF { x: 12.0, y: 0.0, w: 510.0, h: 300.0 };
             let mut area = RectF::default();
-            crate::ui::painter::shot::take("tabs-room", 540, 300, |p| p.in_theme(cfg.active_theme(), |p| area = draw_tabs(p, full, &order, order[0], None, false, &mut Vec::new())));
+            crate::ui::painter::shot::take("tabs-room", 540, 300, |p| p.in_theme(cfg.active_theme(), |p| area = draw_tabs(p, full, &order, order[0], &mut TabSlide::default(), false, &mut Vec::new())));
             // The content and the tabs together.
             let s = strip(full, nav, 3);
             let (l, t) = (area.x.min(s.x), area.y.min(s.y));
@@ -366,12 +415,11 @@ mod tests {
     }
 
     #[test]
-    fn few_tabs_dont_spread_and_the_marker_stops_between_them() {
+    fn few_tabs_dont_spread() {
         let full = RectF { x: 0.0, y: 0.0, w: 558.0, h: 300.0 };
         let all = places(full, Nav::Left, 3, Some(0), NAME_MAX);
         assert_eq!(all[1].y - all[0].y, STEP);
-        assert_eq!(between(&all, 0.5).y, (all[0].y + all[1].y) / 2.0);
-        assert_eq!(between(&all, 2.0), all[2]);
+        assert_eq!(between(all[0], all[1], 0.5).y, (all[0].y + all[1].y) / 2.0);
     }
 
     #[test]

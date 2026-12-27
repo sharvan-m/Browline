@@ -12,7 +12,6 @@
 7 days	7 дней
 A note before events	Напоминание перед событиями
 A thin strip at the end of the dock	Тонкая полоса в конце дока
-AI	ИИ
 About this PC	О системе
 Accessibility	Специальные возможности
 Activation	Активация
@@ -62,7 +61,6 @@ Programs and Features	Программы и компоненты
 Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят
-CPU	ЦП
 Calendar	Календарь
 Calm	Спокойная
 Camera	Камера
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	Показывает число н
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Пробел
-DISK	ДИСК
 Daily	Ежедневно
 Data & about	Данные и сведения
 Data folder	Папка данных
@@ -162,7 +159,6 @@ Force end	Завершить принудительно
 Forest	Лес
 Found 1 event in {} ✓	Найдено 1 событие в «{}» ✓
 Found {} events in {} ✓	Событий в «{1}»: {0} ✓
-GPU	ГП
 Game Mode	Игровой режим
 Games and videos get the whole screen	Игры и видео занимают весь экран
 Gap from edge	Отступ от края
@@ -260,8 +256,6 @@ Multitasking	Многозадачность
 Music	Музыка
 Muted	Без звука
 Muted apps	Заглушенные приложения
-NET	СЕТЬ
-NPU	NPU
 Narrator	Экранный диктор
 Nature	Природа
 Nearby sharing	Обмен с устройствами поблизости
@@ -377,7 +371,6 @@ Project page	Страница проекта
 Push the pointer against the edge to bring the dock back	Подведите указатель к краю, чтобы вернуть док
 Quick	Быстрая
 Quit	Выход
-RAM	ОЗУ
 Rain	Дождь
 Recent	Недавние
 Recovery	Восстановление
@@ -583,7 +576,6 @@ Your calendars	Ваши календари
 Your info	Ваши данные
 Your {} minute timer	Таймер на {} мин
 Yours	Ваши
-admin	админ
 min	мин
 not on this PC yet	пока нет на этом компьютере
 now	сейчас
@@ -662,22 +654,13 @@ Their copies stay out of the history	Содержимое, скопирован�
 None. Use the button on a clipboard item to skip its app.	Нет. Чтобы исключить приложение, нажмите кнопку у скопированного из него элемента буфера обмена.
 Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
-AI apps on this PC, a website, or any program	ИИ-приложения на этом ПК, сайт или любая программа
 Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
-Add your own	Добавить свои
 Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
-Assistants	Ассистенты
 Automatic	Автоматически
-Click to add	Нажмите, чтобы добавить
-Looking for apps on this PC…	Поиск приложений на этом ПК…
-No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
 Nothing to do	Задач нет
-Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
 Other screen	Другой экран
 Player to follow	Предпочитаемый плеер
-The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
 The one playing	Активный плеер
-Website	Сайт
 Weekday	День недели
 When several apps have music, the island shows this one	Если музыку воспроизводят несколько приложений, на острове виден выбранный плеер
 Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
@@ -750,19 +733,15 @@ Update ready	Обновление готово
 {}: open the island and click Update	{}: откройте остров и нажмите «Обновить»
 There is no update	Обновлений нет
 The update is being fetched again	Обновление загружается повторно
-AI assistants	ИИ-помощники
 Add the task “{}”	Добавить задачу «{}»
 Adjust	Настроить
 Apps listed under Watch	Приложения в разделе «Следить»
 Apps, processor and memory	Приложения, процессор и память
 Apps, settings, files, sums and commands	Приложения, параметры, файлы, вычисления и команды
-Ask	Спросить
-Ask is full: hide one to add another.	В разделе «Спросить» нет места: скройте один, чтобы добавить другой.
 Ask {}	Спросить {}
 Ask {}: {}	Спросить {}: {}
 Calendar and reminders	Календарь и напоминания
 Catch up	Наверстать
-Click one to show or hide it under Ask	Нажмите, чтобы показать или скрыть в разделе «Спросить»
 Copied, and kept under Make	Скопировано и сохранено в разделе «Создать»
 Copy text	Копировать текст
 Decorate	Украсить
@@ -776,7 +755,6 @@ Focus for {} min	Фокус на {} мин
 For the weather under Glance	Для погоды в разделе «Обзор»
 From the section you switch "Daily" on for under Decorate	Из раздела, для которого в «Украсить» включено «Каждый день»
 Glance	Обзор
-It is under Ask already.	Уже есть в разделе «Спросить».
 Jot	Записать
 Keep	Хранить
 Kept under Make	Сохранено в разделе «Создать»
@@ -813,7 +791,6 @@ Watch	Следить
 Weather, drives and a timer	Погода, диски и таймер
 What is playing	Что сейчас играет
 What you copied	Что вы скопировали
-Which assistants show under Ask	Какие помощники видны в разделе «Спросить»
 Work it out	Посчитать
 Write the note “{}”	Записать заметку «{}»
 {} min. Rest your eyes for a moment.	{} мин. Дайте глазам немного отдохнуть.
@@ -851,3 +828,30 @@ Updated {} h ago	Обновлено {} ч назад
 {}% used	исп. {}%
 Sign in	Войти
 Check now	Проверить
+AI chip	ИИ-чип
+Android emulator	Эмулятор Android
+Compressed memory	Сжатая память
+Desktop Window Manager	Диспетчер окон
+Disk	Диск
+Does the thinking. Very busy for long makes the laptop warm and slow.	Он думает. Если долго сильно занят, ноутбук греется и тормозит.
+Draws what you see: windows, videos and games.	Рисует то, что вы видите: окна, видео и игры.
+Fine	В норме
+Graphics	Графика
+Holds the apps that are open. When it is nearly full, closing one helps.	Хранит открытые приложения. Если почти заполнена, закройте одно из них.
+Internet	Интернет
+Most memory	По памяти
+Most processor	По процессору
+Only an administrator can close this app	Закрыть это приложение может только администратор
+Opens and saves your files. Busy for a while is normal.	Открывает и сохраняет файлы. Быть занятым какое-то время нормально.
+Processor	Процессор
+Runs AI features without tiring the processor.	Выполняет функции ИИ, не нагружая процессор.
+This is Browline itself	Это сам Browline
+Very busy	Сильно занят
+What comes in and what goes out, right now.	Что приходит и что уходит прямо сейчас.
+Windows itself	Сама Windows
+Windows protects this app	Windows защищает это приложение
+Windows services	Службы Windows
+Windows system	Система Windows
+{} of {} GB	{} из {} ГБ
+{} isn't open	{} не открыт
+Start it, then click the song again	Запустите его и нажмите на песню ещё раз

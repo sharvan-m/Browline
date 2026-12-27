@@ -12,7 +12,6 @@
 7 days	7 dias
 A note before events	Um aviso antes dos eventos
 A thin strip at the end of the dock	Uma faixa fina no fim do dock
-AI	IA
 About this PC	Sobre este PC
 Accessibility	Acessibilidade
 Activation	Ativação
@@ -62,7 +61,6 @@ Programs and Features	Programas e Recursos
 Screen {}	Tela {}
 Brightness can't be changed on this screen	Não é possível mudar o brilho desta tela
 Busy	Ocupado
-CPU	CPU
 Calendar	Calendário
 Calm	Calma
 Camera	Câmera
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	Conta as novas notificações de u
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Espaço
-DISK	DISCO
 Daily	Diário
 Data & about	Dados e sobre
 Data folder	Pasta de dados
@@ -162,7 +159,6 @@ Force end	Forçar fim
 Forest	Floresta
 Found 1 event in {} ✓	1 evento encontrado em {} ✓
 Found {} events in {} ✓	{} eventos encontrados em {} ✓
-GPU	GPU
 Game Mode	Modo de Jogo
 Games and videos get the whole screen	Jogos e vídeos ficam com a tela inteira
 Gap from edge	Margem da borda
@@ -260,8 +256,6 @@ Multitasking	Multitarefa
 Music	Música
 Muted	Mudo
 Muted apps	Aplicativos silenciados
-NET	REDE
-NPU	NPU
 Narrator	Narrador
 Nature	Natureza
 Nearby sharing	Compartilhamento por proximidade
@@ -377,7 +371,6 @@ Project page	Página do projeto
 Push the pointer against the edge to bring the dock back	Empurre o ponteiro contra a borda para trazer o dock de volta
 Quick	Rápida
 Quit	Sair
-RAM	RAM
 Rain	Chuva
 Recent	Recentes
 Recovery	Recuperação
@@ -583,7 +576,6 @@ Your calendars	Seus calendários
 Your info	Suas informações
 Your {} minute timer	Seu temporizador de {} minutos
 Yours	Seu
-admin	admin
 min	min
 not on this PC yet	ainda não está neste PC
 now	agora
@@ -662,22 +654,13 @@ Their copies stay out of the history	O que você copiar desses apps não aparece
 None. Use the button on a clipboard item to skip its app.	Nenhum. Para excluir um app do histórico, use o botão de um dos itens copiados dele na área de transferência.
 Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
 Without it, right-click the island for Settings and Quit	Sem ele, clique com o botão direito na ilha para Configurações e Sair
-AI apps on this PC, a website, or any program	Apps de IA neste PC, um site ou qualquer programa
 Add a task, e.g. Pay rent friday	Adicione uma tarefa, ex.: Pagar o aluguel 18:00
-Add your own	Adicionar os seus
 Apps show up here once they play something.	Os apps aparecem aqui quando tocam algo.
-Assistants	Assistentes
 Automatic	Automático
-Click to add	Clique para adicionar
-Looking for apps on this PC…	Procurando apps neste PC…
-No AI apps found on this PC.	Nenhum app de IA encontrado neste PC.
 Nothing to do	Nada a fazer
-Or copy a website's link or a program's path, then press Paste link.	Ou copie o link de um site ou o caminho de um programa e pressione Colar link.
 Other screen	Outra tela
 Player to follow	Player preferido
-The clipboard has no link or program path.	A área de transferência não tem um link nem caminho de programa.
 The one playing	Player ativo
-Website	Site
 Weekday	Dia da semana
 When several apps have music, the island shows this one	Quando vários apps tocam música, a ilha mostra o player escolhido
 Pop up when Windows' banners are off	Mostrar avisos mesmo sem banners do Windows
@@ -750,19 +733,15 @@ Update ready	Atualização pronta
 {}: open the island and click Update	{}: abra a ilha e clique em Atualizar
 There is no update	Não há atualização
 The update is being fetched again	A atualização está sendo baixada de novo
-AI assistants	Assistentes de IA
 Add the task “{}”	Adicionar a tarefa “{}”
 Adjust	Ajustar
 Apps listed under Watch	Apps listados em Vigiar
 Apps, processor and memory	Apps, processador e memória
 Apps, settings, files, sums and commands	Apps, configurações, arquivos, contas e comandos
-Ask	Perguntar
-Ask is full: hide one to add another.	Perguntar está cheio: oculte um para adicionar outro.
 Ask {}	Perguntar ao {}
 Ask {}: {}	Perguntar ao {}: {}
 Calendar and reminders	Calendário e lembretes
 Catch up	Pôr em dia
-Click one to show or hide it under Ask	Clique em um para mostrar ou ocultar em Perguntar
 Copied, and kept under Make	Copiado e guardado em Criar
 Copy text	Copiar texto
 Decorate	Decorar
@@ -776,7 +755,6 @@ Focus for {} min	Focar por {} minutos
 For the weather under Glance	Para o tempo em Olhada
 From the section you switch "Daily" on for under Decorate	Da seção em que você ativa “Diário” em Decorar
 Glance	Olhada
-It is under Ask already.	Já está em Perguntar.
 Jot	Anotar
 Keep	Guardar
 Kept under Make	Guardado em Criar
@@ -813,7 +791,6 @@ Watch	Vigiar
 Weather, drives and a timer	Tempo, unidades e um timer
 What is playing	O que está tocando
 What you copied	O que você copiou
-Which assistants show under Ask	Quais assistentes aparecem em Perguntar
 Work it out	Calcular
 Write the note “{}”	Escrever a nota “{}”
 {} min. Rest your eyes for a moment.	{} minutos. Descanse os olhos um momento.
@@ -851,3 +828,30 @@ Updated {} h ago	Atualizado há {} h
 {}% used	{}% usado
 Sign in	Entrar
 Check now	Verificar agora
+AI chip	Chip de IA
+Android emulator	Emulador Android
+Compressed memory	Memória compactada
+Desktop Window Manager	Gerenciador de janelas
+Disk	Disco
+Does the thinking. Very busy for long makes the laptop warm and slow.	É ele que pensa. Muito ocupado por muito tempo, o notebook esquenta e fica lento.
+Draws what you see: windows, videos and games.	Desenha o que você vê: janelas, vídeos e jogos.
+Fine	Tudo bem
+Graphics	Gráficos
+Holds the apps that are open. When it is nearly full, closing one helps.	Guarda os apps abertos. Quando está quase cheia, fechar um ajuda.
+Internet	Internet
+Most memory	Mais memória
+Most processor	Mais processador
+Only an administrator can close this app	Só um administrador pode fechar este app
+Opens and saves your files. Busy for a while is normal.	Abre e salva seus arquivos. Ficar ocupado por um tempo é normal.
+Processor	Processador
+Runs AI features without tiring the processor.	Executa recursos de IA sem cansar o processador.
+This is Browline itself	Este é o próprio Browline
+Very busy	Muito ocupado
+What comes in and what goes out, right now.	O que entra e o que sai agora.
+Windows itself	O próprio Windows
+Windows protects this app	O Windows protege este app
+Windows services	Serviços do Windows
+Windows system	Sistema do Windows
+{} of {} GB	{} de {} GB
+{} isn't open	{} não está aberto
+Start it, then click the song again	Abra-o e clique na música de novo

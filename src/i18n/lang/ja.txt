@@ -12,7 +12,6 @@
 7 days	7 日間
 A note before events	予定の前に通知
 A thin strip at the end of the dock	ドックの端にある細いバー
-AI	AI
 About this PC	バージョン情報
 Accessibility	アクセシビリティ
 Activation	ライセンス認証
@@ -62,7 +61,6 @@ Programs and Features	プログラムと機能
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
-CPU	CPU
 Calendar	カレンダー
 Calm	ゆったり
 Camera	カメラ
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	アプリのアイコンに新し�
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
-DISK	ディスク
 Daily	毎日
 Data & about	データと情報
 Data folder	データ フォルダー
@@ -162,7 +159,6 @@ Force end	強制終了
 Forest	フォレスト
 Found 1 event in {} ✓	{} で 1 件の予定が見つかりました ✓
 Found {} events in {} ✓	{1} で {0} 件の予定が見つかりました ✓
-GPU	GPU
 Game Mode	ゲーム モード
 Games and videos get the whole screen	ゲームや動画は画面全体に表示
 Gap from edge	端からの間隔
@@ -260,8 +256,6 @@ Multitasking	マルチタスク
 Music	音楽
 Muted	ミュート
 Muted apps	ミュートしたアプリ
-NET	ネット
-NPU	NPU
 Narrator	ナレーター
 Nature	自然
 Nearby sharing	近距離共有
@@ -377,7 +371,6 @@ Project page	プロジェクト ページ
 Push the pointer against the edge to bring the dock back	ポインターを端に押し当てるとドックが戻ります
 Quick	速い
 Quit	終了
-RAM	RAM
 Rain	雨
 Recent	最近
 Recovery	回復
@@ -583,7 +576,6 @@ Your calendars	カレンダー
 Your info	ユーザーの情報
 Your {} minute timer	{} 分のタイマー
 Yours	自分の
-admin	管理者
 min	分
 not on this PC yet	この PC にはまだありません
 now	今
@@ -662,22 +654,13 @@ Their copies stay out of the history	これらのアプリからコピーした�
 None. Use the button on a clipboard item to skip its app.	なし。クリップボードの項目にあるボタンで、コピー元のアプリを除外できます。
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了
-AI apps on this PC, a website, or any program	この PC の AI アプリ、Web サイト、または任意のプログラム
 Add a task, e.g. Pay rent friday	タスクを追加 (例: 家賃を払う 18:00)
-Add your own	自分で追加
 Apps show up here once they play something.	何かを再生するとアプリがここに表示されます。
-Assistants	アシスタント
 Automatic	自動
-Click to add	クリックして追加
-Looking for apps on this PC…	この PC のアプリを探しています…
-No AI apps found on this PC.	この PC に AI アプリは見つかりませんでした。
 Nothing to do	やることはありません
-Or copy a website's link or a program's path, then press Paste link.	または Web サイトのリンクかプログラムのパスをコピーして「リンクを貼り付け」を押してください。
 Other screen	別の画面
 Player to follow	優先するプレーヤー
-The clipboard has no link or program path.	クリップボードにリンクやプログラムのパスがありません。
 The one playing	再生中のアプリ
-Website	Web サイト
 Weekday	曜日
 When several apps have music, the island shows this one	複数のアプリで音楽を再生しているときに、アイランドに表示するプレーヤーを選びます
 Pop up when Windows' banners are off	Windows の通知バナーがオフでもポップアップを表示
@@ -750,19 +733,15 @@ Update ready	更新の準備ができました
 {}: open the island and click Update	{}：アイランドを開いて [更新] をクリック
 There is no update	更新はありません
 The update is being fetched again	更新を再取得しています
-AI assistants	AI アシスタント
 Add the task “{}”	タスク「{}」を追加
 Adjust	調整
 Apps listed under Watch	「見守る」に表示するアプリ
 Apps, processor and memory	アプリ、プロセッサ、メモリ
 Apps, settings, files, sums and commands	アプリ、設定、ファイル、計算、コマンド
-Ask	聞く
-Ask is full: hide one to add another.	「聞く」がいっぱいです。追加するには 1 つ隠してください。
 Ask {}	{} に聞く
 Ask {}: {}	{} に聞く: {}
 Calendar and reminders	カレンダーとリマインダー
 Catch up	見逃し
-Click one to show or hide it under Ask	クリックで「聞く」に表示または非表示にします
 Copied, and kept under Make	コピーし、「作る」に保存しました
 Copy text	文字をコピー
 Decorate	飾る
@@ -776,7 +755,6 @@ Focus for {} min	{} 分間集中する
 For the weather under Glance	「ひと目」の天気用
 From the section you switch "Daily" on for under Decorate	「飾る」で「毎日」をオンにした種類から
 Glance	ひと目
-It is under Ask already.	すでに「聞く」にあります。
 Jot	メモする
 Keep	取っておく
 Kept under Make	「作る」に保存しました
@@ -813,7 +791,6 @@ Watch	見守る
 Weather, drives and a timer	天気、ドライブ、タイマー
 What is playing	再生中のもの
 What you copied	コピーしたもの
-Which assistants show under Ask	「聞く」に表示するアシスタント
 Work it out	計算する
 Write the note “{}”	メモ「{}」を書く
 {} min. Rest your eyes for a moment.	{} 分間。少し目を休めましょう。
@@ -851,3 +828,30 @@ Updated {} h ago	{} 時間前に更新
 {}% used	{}% 使用
 Sign in	サインイン
 Check now	今すぐ確認
+AI chip	AIチップ
+Android emulator	Androidエミュレーター
+Compressed memory	圧縮メモリ
+Desktop Window Manager	デスクトップ ウィンドウ マネージャー
+Disk	ディスク
+Does the thinking. Very busy for long makes the laptop warm and slow.	考える役目です。長く混み合うと、PCが熱く遅くなります。
+Draws what you see: windows, videos and games.	ウィンドウ、動画、ゲームなど、見えるものを描きます。
+Fine	良好
+Graphics	グラフィック
+Holds the apps that are open. When it is nearly full, closing one helps.	開いているアプリの置き場所です。いっぱいに近いときは、アプリを閉じましょう。
+Internet	インターネット
+Most memory	メモリが多い順
+Most processor	CPUが多い順
+Only an administrator can close this app	このアプリは管理者だけが閉じられます
+Opens and saves your files. Busy for a while is normal.	ファイルを開き、保存します。しばらく混み合うのは普通です。
+Processor	プロセッサ
+Runs AI features without tiring the processor.	プロセッサに負担をかけずにAI機能を動かします。
+This is Browline itself	これはBrowline自身です
+Very busy	かなり混雑
+What comes in and what goes out, right now.	いま入ってくる量と出ていく量です。
+Windows itself	Windows自体
+Windows protects this app	Windowsが保護しているアプリです
+Windows services	Windowsサービス
+Windows system	Windowsシステム
+{} of {} GB	{} / {} GB
+{} isn't open	{} は開いていません
+Start it, then click the song again	起動してから、もう一度曲をクリックしてください

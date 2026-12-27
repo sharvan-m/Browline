@@ -160,7 +160,7 @@ impl MusicService {
                 let ms = (f.clamp(0.0, 1.0) as f64 * shown.duration_ms as f64) as i64;
                 s.TryChangePlaybackPositionAsync(shown.start_ticks + ms * TICKS_PER_MS).map(drop)
             }
-            MusicAction::Pick(_) | MusicAction::Players => return,
+            MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open => return,
         };
         if let Err(e) = r {
             log::debug(&format!("media action failed: {e}"));

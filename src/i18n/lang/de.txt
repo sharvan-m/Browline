@@ -12,7 +12,6 @@
 7 days	7 Tage
 A note before events	Hinweis vor Terminen
 A thin strip at the end of the dock	Schmaler Streifen am Ende des Docks
-AI	KI
 About this PC	Info
 Accessibility	Barrierefreiheit
 Activation	Aktivierung
@@ -62,7 +61,6 @@ Programs and Features	Programme und Features
 Screen {}	Bildschirm {}
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
-CPU	CPU
 Calendar	Kalender
 Calm	Ruhig
 Camera	Kamera
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	Zeigt die Anzahl neuer Benachricht
 Ctrl+Print Screen	Strg+Druck
 Ctrl+Shift+S	Strg+Umschalt+S
 Ctrl+Space	Strg+Leertaste
-DISK	DISK
 Daily	Täglich
 Data & about	Daten & Info
 Data folder	Datenordner
@@ -162,7 +159,6 @@ Force end	Beenden erzwingen
 Forest	Wald
 Found 1 event in {} ✓	1 Termin in {} gefunden ✓
 Found {} events in {} ✓	{} Termine in {} gefunden ✓
-GPU	GPU
 Game Mode	Spielmodus
 Games and videos get the whole screen	Spiele und Videos nutzen den ganzen Bildschirm
 Gap from edge	Abstand zum Rand
@@ -260,8 +256,6 @@ Multitasking	Multitasking
 Music	Musik
 Muted	Stumm
 Muted apps	Stummgeschaltete Apps
-NET	NETZ
-NPU	NPU
 Narrator	Sprachausgabe
 Nature	Natur
 Nearby sharing	Umgebungsfreigabe
@@ -377,7 +371,6 @@ Project page	Projektseite
 Push the pointer against the edge to bring the dock back	Zeiger an den Rand drücken, um das Dock zurückzuholen
 Quick	Schnell
 Quit	Beenden
-RAM	RAM
 Rain	Regen
 Recent	Zuletzt verwendet
 Recovery	Wiederherstellung
@@ -583,7 +576,6 @@ Your calendars	Ihre Kalender
 Your info	Ihre Infos
 Your {} minute timer	Ihr {}-Minuten-Timer
 Yours	Eigener
-admin	Admin
 min	Min.
 not on this PC yet	noch nicht auf diesem PC
 now	jetzt
@@ -662,22 +654,13 @@ Their copies stay out of the history	Kopiertes aus diesen Apps erscheint nicht i
 None. Use the button on a clipboard item to skip its app.	Keine. Klicken Sie zum Ausschließen einer App auf die Schaltfläche am jeweiligen Zwischenablageeintrag.
 Ready to paste; each one is saved in your Screenshots folder too	Bereit zum Einfügen; jeder wird auch in deinem Screenshots-Ordner gespeichert
 Without it, right-click the island for Settings and Quit	Ohne es: Rechtsklick auf die Insel für Einstellungen und Beenden
-AI apps on this PC, a website, or any program	KI-Apps auf diesem PC, eine Website oder ein beliebiges Programm
 Add a task, e.g. Pay rent friday	Aufgabe hinzufügen, z. B. Miete zahlen 18:00
-Add your own	Eigene hinzufügen
 Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
-Assistants	Assistenten
 Automatic	Automatisch
-Click to add	Zum Hinzufügen klicken
-Looking for apps on this PC…	Suche Apps auf diesem PC…
-No AI apps found on this PC.	Keine KI-Apps auf diesem PC gefunden.
 Nothing to do	Nichts zu tun
-Or copy a website's link or a program's path, then press Paste link.	Oder kopieren Sie den Link einer Website oder den Pfad eines Programms und klicken Sie dann auf „Link einfügen“.
 Other screen	Anderer Bildschirm
 Player to follow	Bevorzugter Player
-The clipboard has no link or program path.	Die Zwischenablage enthält keinen Link und keinen Programmpfad.
 The one playing	Aktiver Player
-Website	Website
 Weekday	Wochentag
 When several apps have music, the island shows this one	Wenn mehrere Apps Musik abspielen, zeigt die Insel diesen Player an
 Pop up when Windows' banners are off	Pop-ups auch ohne Windows-Banner
@@ -750,19 +733,15 @@ Update ready	Update bereit
 {}: open the island and click Update	{}: Öffnen Sie die Insel und klicken Sie auf „Update“
 There is no update	Kein Update vorhanden
 The update is being fetched again	Das Update wird erneut geladen
-AI assistants	KI-Assistenten
 Add the task “{}”	Aufgabe „{}“ hinzufügen
 Adjust	Einstellen
 Apps listed under Watch	Apps in der Liste unter „Beobachten“
 Apps, processor and memory	Apps, Prozessor und Speicher
 Apps, settings, files, sums and commands	Apps, Einstellungen, Dateien, Rechnen und Befehle
-Ask	Fragen
-Ask is full: hide one to add another.	„Fragen“ ist voll: Blende einen aus, um einen anderen hinzuzufügen.
 Ask {}	{} fragen
 Ask {}: {}	{} fragen: {}
 Calendar and reminders	Kalender und Erinnerungen
 Catch up	Nachholen
-Click one to show or hide it under Ask	Klicke auf einen, um ihn unter „Fragen“ zu zeigen oder auszublenden
 Copied, and kept under Make	Kopiert und unter „Machen“ aufbewahrt
 Copy text	Text kopieren
 Decorate	Schmücken
@@ -776,7 +755,6 @@ Focus for {} min	{} Minuten Fokus
 For the weather under Glance	Für das Wetter unter „Blick“
 From the section you switch "Daily" on for under Decorate	Aus dem Bereich, für den du unter „Schmücken“ „Täglich“ einschaltest
 Glance	Blick
-It is under Ask already.	Ist schon unter „Fragen“.
 Jot	Notieren
 Keep	Behalten
 Kept under Make	Unter „Machen“ aufbewahrt
@@ -813,7 +791,6 @@ Watch	Beobachten
 Weather, drives and a timer	Wetter, Laufwerke und ein Timer
 What is playing	Was gerade läuft
 What you copied	Was du kopiert hast
-Which assistants show under Ask	Welche Assistenten unter „Fragen“ stehen
 Work it out	Ausrechnen
 Write the note “{}”	Notiz „{}“ schreiben
 {} min. Rest your eyes for a moment.	{} Minuten. Gönne deinen Augen eine kurze Pause.
@@ -851,3 +828,30 @@ Updated {} h ago	Vor {} Std. aktualisiert
 {}% used	{}% genutzt
 Sign in	Anmelden
 Check now	Jetzt prüfen
+AI chip	KI-Chip
+Android emulator	Android-Emulator
+Compressed memory	Komprimierter Speicher
+Desktop Window Manager	Desktopfenster-Manager
+Disk	Datenträger
+Does the thinking. Very busy for long makes the laptop warm and slow.	Denkt für den PC. Lange sehr ausgelastet wird der Laptop warm und langsam.
+Draws what you see: windows, videos and games.	Zeichnet, was du siehst: Fenster, Videos und Spiele.
+Fine	Gut
+Graphics	Grafik
+Holds the apps that are open. When it is nearly full, closing one helps.	Hält die offenen Apps. Ist er fast voll, hilft es, eine zu schließen.
+Internet	Internet
+Most memory	Nach Speicher
+Most processor	Nach Prozessor
+Only an administrator can close this app	Nur ein Administrator kann diese App schließen
+Opens and saves your files. Busy for a while is normal.	Öffnet und speichert deine Dateien. Zeitweise ausgelastet ist normal.
+Processor	Prozessor
+Runs AI features without tiring the processor.	Führt KI-Funktionen aus, ohne den Prozessor zu belasten.
+This is Browline itself	Das ist Browline selbst
+Very busy	Stark belastet
+What comes in and what goes out, right now.	Was gerade hereinkommt und hinausgeht.
+Windows itself	Windows selbst
+Windows protects this app	Windows schützt diese App
+Windows services	Windows-Dienste
+Windows system	Windows-System
+{} of {} GB	{} von {} GB
+{} isn't open	{} ist nicht geöffnet
+Start it, then click the song again	Starte es und klicke dann wieder auf das Lied

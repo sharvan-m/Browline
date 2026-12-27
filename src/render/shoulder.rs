@@ -4,7 +4,7 @@
 //! (the body is inset by `s`) and follow it while it animates.
 
 
-use windows::Foundation::Numerics::Vector2;
+use windows::Foundation::Numerics::{Vector2, Vector3};
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::UI::Color;
 use windows::UI::Composition::{CompositionBrush, CompositionPath, CompositionPathGeometry, CompositionSpriteShape, Compositor, ContainerVisual, ShapeVisual, SpriteVisual, Visual};
@@ -282,6 +282,19 @@ impl Shoulders {
                     a.SetScalarParameter(&HSTRING::from("ax"), ax)?;
                     a.SetScalarParameter(&HSTRING::from("ay"), ay)?;
                     what.StartAnimation(&HSTRING::from("Offset"), &a)?;
+                    if edge == Edge::Top {
+                        // A notch still lower than its shoulders has smaller
+                        // ones: they'd hang below it.
+                        let inner = if first { s } else { wide - s };
+                        what.SetCenterPoint(Vector3 { x: inner, y: 0.0, z: 0.0 })?;
+                        let k = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from("Vector3(Clamp(island.Size.Y / s, 0.01, 1), Clamp(island.Size.Y / s, 0.01, 1), 1)"))?;
+                        k.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+                        k.SetScalarParameter(&HSTRING::from("s"), s)?;
+                        what.StartAnimation(&HSTRING::from("Scale"), &k)?;
+                    } else {
+                        what.StopAnimation(&HSTRING::from("Scale"))?;
+                        what.SetScale(Vector3 { x: 1.0, y: 1.0, z: 1.0 })?;
+                    }
                 }
             }
             self.size_px = s;

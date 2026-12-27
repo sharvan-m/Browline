@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::config::SortBy;
+use crate::i18n::tr;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ProcId {
@@ -31,6 +32,47 @@ pub struct AppRow {
     pub protected: bool,
     /// At least one process runs elevated (we can't end it without admin).
     pub admin: bool,
+    /// Part of Windows itself (see `is_windows`).
+    pub windows: bool,
+}
+
+/// Programs in Windows' own folder that people start themselves.
+const STARTED: [&str; 9] = ["cmd.exe", "powershell.exe", "mspaint.exe", "notepad.exe", "taskmgr.exe", "regedit.exe", "mmc.exe", "wscript.exe", "cscript.exe"];
+/// Parts of Windows that live elsewhere.
+const ELSEWHERE: [&str; 3] = ["msmpeng.exe", "nissrv.exe", "mpdefendercoreservice.exe"];
+
+/// Whether a program is part of Windows itself: nothing to close when the
+/// computer is slow. `folder`: Windows' own.
+pub fn is_windows(key: &str, path: Option<&str>, folder: &str) -> bool {
+    if key == "browline.exe" || STARTED.contains(&key) {
+        return false;
+    }
+    let inside = |p: &str| p.len() > folder.len() && p.is_char_boundary(folder.len()) && p[..folder.len()].eq_ignore_ascii_case(folder) && p.as_bytes()[folder.len()] == b'\\';
+    is_protected(key) || ELSEWHERE.contains(&key) || path.is_some_and(inside)
+}
+
+/// The name people know a program by, where its own says little.
+pub fn known_as(key: &str, path: Option<&str>) -> Option<&'static str> {
+    Some(match key {
+        "dwm.exe" => tr("Desktop Window Manager"),
+        "msmpeng.exe" | "mpdefendercoreservice.exe" | "nissrv.exe" => "Windows Defender",
+        "svchost.exe" => tr("Windows services"),
+        "system" | "registry" => tr("Windows system"),
+        "memcompression" | "memory compression" => tr("Compressed memory"),
+        // The Android SDK keeps its own there; anyone else's QEMU is not it.
+        k if k.starts_with("qemu-system-") && path.is_some_and(|p| p.to_ascii_lowercase().contains("\\emulator\\qemu\\windows-")) => tr("Android emulator"),
+        _ => return None,
+    })
+}
+
+/// A name without what only programs need: `.exe`, and a small first letter.
+pub fn tidy(name: &str) -> String {
+    let name = display_fallback(name.trim());
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_lowercase() => c.to_ascii_uppercase().to_string() + chars.as_str(),
+        _ => name,
+    }
 }
 
 /// Share of the whole machine (0..100) a process used between two samples.
@@ -61,6 +103,7 @@ pub fn group(prev: &HashMap<ProcId, u64>, cur: &[ProcRaw], elapsed_100ns: u64, c
             mem: 0,
             protected: false,
             admin: false,
+            windows: false,
         });
         row.procs.push(p.id);
         row.cpu = (row.cpu + cpu).min(100.0);
@@ -266,6 +309,7 @@ mod tests {
             mem,
             protected: false,
             admin: false,
+            windows: false,
         }
     }
 
@@ -281,6 +325,26 @@ mod tests {
         let rows = vec![row("x", 5.0, 1), row("y", 5.0, 9), row("z", 9.0, 0)];
         let top: Vec<_> = top_n(rows, SortBy::Cpu, 3).into_iter().map(|r| r.key).collect();
         assert_eq!(top, ["z", "y", "x"]);
+    }
+
+    #[test]
+    fn windows_own_programs_are_told_from_the_users() {
+        let win = |key, path| is_windows(key, path, r"C:\Windows");
+        assert!(win("svchost.exe", Some(r"c:\windows\System32\svchost.exe")));
+        assert!(win("dwm.exe", None) && win("system", None));
+        assert!(win("msmpeng.exe", Some(r"C:\ProgramData\Microsoft\Windows Defender\MsMpEng.exe")));
+        assert!(!win("chrome.exe", Some(r"C:\Program Files\Google\chrome.exe")));
+        assert!(!win("app.exe", Some(r"C:\WindowsTools\app.exe")), "only sounds like it");
+        assert!(!win("notepad.exe", Some(r"C:\Windows\notepad.exe")) && !win("browline.exe", None));
+    }
+
+    #[test]
+    fn names_are_the_ones_people_know_and_never_guessed() {
+        assert_eq!(known_as("msmpeng.exe", None), Some("Windows Defender"));
+        let sdk = r"C:\Users\a\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\qemu-system-x86_64.exe";
+        assert_eq!(known_as("qemu-system-x86_64.exe", Some(sdk)), Some("Android emulator"));
+        assert_eq!(known_as("qemu-system-x86_64.exe", Some(r"C:\qemu\qemu-system-x86_64.exe")), None);
+        assert_eq!((tidy("node.exe").as_str(), tidy("Google Chrome").as_str()), ("Node", "Google Chrome"));
     }
 
     #[test]

@@ -12,7 +12,6 @@
 7 days	7 ngày
 A note before events	Nhắc nhở trước sự kiện
 A thin strip at the end of the dock	Một dải mỏng ở cuối dock
-AI	AI
 About this PC	Thông tin về PC này
 Accessibility	Hỗ trợ tiếp cận
 Activation	Kích hoạt
@@ -62,7 +61,6 @@ Programs and Features	Chương trình và tính năng
 Screen {}	Màn hình {}
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận
-CPU	CPU
 Calendar	Lịch
 Calm	Êm dịu
 Camera	Máy ảnh
@@ -121,7 +119,6 @@ Counts an app's new notifications on its icon	Hiện số thông báo mới củ
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
-DISK	ĐĨA
 Daily	Hằng ngày
 Data & about	Dữ liệu và thông tin ứng dụng
 Data folder	Thư mục dữ liệu
@@ -164,7 +161,6 @@ Force end	Buộc kết thúc
 Forest	Rừng
 Found 1 event in {} ✓	Tìm thấy 1 sự kiện trong {} ✓
 Found {} events in {} ✓	Tìm thấy {} sự kiện trong {} ✓
-GPU	GPU
 Game Mode	Chế độ trò chơi
 Games and videos get the whole screen	Trò chơi và video chiếm toàn màn hình
 Gap from edge	Khoảng cách từ cạnh
@@ -263,8 +259,6 @@ Multitasking	Đa nhiệm
 Music	Nhạc
 Muted	Đã tắt tiếng
 Muted apps	Ứng dụng bị tắt tiếng
-NET	MẠNG
-NPU	NPU
 Narrator	Trình tường thuật
 Nature	Thiên nhiên
 Nearby sharing	Chia sẻ lân cận
@@ -380,7 +374,6 @@ Project page	Trang dự án
 Push the pointer against the edge to bring the dock back	Đẩy con trỏ vào cạnh màn hình để hiện lại dock
 Quick	Nhanh
 Quit	Thoát
-RAM	RAM
 Rain	Mưa
 Recent	Gần đây
 Recovery	Khôi phục
@@ -594,7 +587,6 @@ Your calendars	Lịch của bạn
 Your info	Thông tin của bạn
 Your {} minute timer	Hẹn giờ {} phút của bạn
 Yours	Của bạn
-admin	quản trị
 min	phút
 not on this PC yet	chưa có trên máy này
 now	bây giờ
@@ -660,22 +652,13 @@ Their copies stay out of the history	Nội dung sao chép từ các ứng dụng
 None. Use the button on a clipboard item to skip its app.	Chưa có. Để loại trừ một ứng dụng, hãy dùng nút bên cạnh mục đã sao chép từ ứng dụng đó trong bảng nhớ tạm.
 Ready to paste; each one is saved in your Screenshots folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu vào thư mục Ảnh chụp màn hình
 Without it, right-click the island for Settings and Quit	Khi tắt, nhấp chuột phải vào đảo để mở Cài đặt và Thoát
-AI apps on this PC, a website, or any program	Ứng dụng AI trên máy này, một trang web hoặc bất kỳ chương trình nào
 Add a task, e.g. Pay rent friday	Thêm việc, ví dụ: Trả tiền nhà 18:00
-Add your own	Thêm của bạn
 Apps show up here once they play something.	Ứng dụng sẽ hiện ở đây khi phát gì đó.
-Assistants	Trợ lý
 Automatic	Tự động
-Click to add	Nhấp để thêm
-Looking for apps on this PC…	Đang tìm ứng dụng trên máy này…
-No AI apps found on this PC.	Không tìm thấy ứng dụng AI nào trên máy này.
 Nothing to do	Không có việc gì
-Or copy a website's link or a program's path, then press Paste link.	Hoặc sao chép liên kết trang web hay đường dẫn chương trình, rồi nhấn Dán liên kết.
 Other screen	Màn hình khác
 Player to follow	Trình phát ưu tiên
-The clipboard has no link or program path.	Bộ nhớ tạm không có liên kết hay đường dẫn chương trình.
 The one playing	Ứng dụng đang phát nhạc
-Website	Trang web
 Weekday	Thứ
 When several apps have music, the island shows this one	Khi nhiều ứng dụng cùng phát nhạc, island sẽ hiển thị thông tin từ ứng dụng này
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
@@ -750,19 +733,15 @@ Update ready	Bản cập nhật đã sẵn sàng
 {}: open the island and click Update	{}: mở island và nhấp Cập nhật
 There is no update	Không có bản cập nhật
 The update is being fetched again	Bản cập nhật đang được tải lại
-AI assistants	Trợ lý AI
 Add the task “{}”	Thêm việc “{}”
 Adjust	Điều chỉnh
 Apps listed under Watch	Ứng dụng hiện trong Theo dõi
 Apps, processor and memory	Ứng dụng, bộ xử lý và bộ nhớ
 Apps, settings, files, sums and commands	Ứng dụng, cài đặt, tệp, phép tính và lệnh
-Ask	Hỏi
-Ask is full: hide one to add another.	Mục Hỏi đã đầy: ẩn một trợ lý để thêm trợ lý khác.
 Ask {}	Hỏi {}
 Ask {}: {}	Hỏi {}: {}
 Calendar and reminders	Lịch và lời nhắc
 Catch up	Xem lại tin
-Click one to show or hide it under Ask	Bấm để hiện hoặc ẩn trong mục Hỏi
 Copied, and kept under Make	Đã sao chép và lưu trong mục Tạo
 Copy text	Chép chữ
 Decorate	Trang trí
@@ -776,7 +755,6 @@ Focus for {} min	Tập trung {} phút
 For the weather under Glance	Cho thời tiết trong mục Xem nhanh
 From the section you switch "Daily" on for under Decorate	Từ mục bạn bật “Hằng ngày” trong Trang trí
 Glance	Xem nhanh
-It is under Ask already.	Đã có trong mục Hỏi.
 Jot	Ghi
 Keep	Giữ
 Kept under Make	Đã lưu trong mục Tạo
@@ -813,7 +791,6 @@ Watch	Theo dõi
 Weather, drives and a timer	Thời tiết, ổ đĩa và hẹn giờ
 What is playing	Đang phát
 What you copied	Những gì bạn đã sao chép
-Which assistants show under Ask	Trợ lý nào hiện trong mục Hỏi
 Work it out	Tính
 Write the note “{}”	Viết ghi chú “{}”
 {} min. Rest your eyes for a moment.	{} phút. Hãy cho mắt nghỉ một chút.
@@ -851,3 +828,30 @@ Updated {} h ago	Cập nhật {} giờ trước
 {}% used	dùng {}%
 Sign in	Đăng nhập
 Check now	Kiểm tra ngay
+AI chip	Chip AI
+Android emulator	Trình giả lập Android
+Compressed memory	Bộ nhớ nén
+Desktop Window Manager	Trình quản lý cửa sổ
+Disk	Ổ đĩa
+Does the thinking. Very busy for long makes the laptop warm and slow.	Lo việc suy nghĩ. Rất bận trong thời gian dài sẽ làm máy nóng và chậm.
+Draws what you see: windows, videos and games.	Vẽ những gì bạn thấy: cửa sổ, video và trò chơi.
+Fine	Ổn
+Graphics	Đồ họa
+Holds the apps that are open. When it is nearly full, closing one helps.	Giữ các ứng dụng đang mở. Khi gần đầy, hãy đóng bớt một ứng dụng.
+Internet	Internet
+Most memory	Nhiều bộ nhớ
+Most processor	Nhiều CPU
+Only an administrator can close this app	Chỉ quản trị viên mới đóng được ứng dụng này
+Opens and saves your files. Busy for a while is normal.	Mở và lưu tệp của bạn. Bận một lúc là bình thường.
+Processor	Bộ xử lý
+Runs AI features without tiring the processor.	Chạy tính năng AI mà không làm mệt bộ xử lý.
+This is Browline itself	Đây chính là Browline
+Very busy	Rất bận
+What comes in and what goes out, right now.	Những gì đang vào và ra lúc này.
+Windows itself	Chính Windows
+Windows protects this app	Windows bảo vệ ứng dụng này
+Windows services	Dịch vụ Windows
+Windows system	Hệ thống Windows
+{} of {} GB	{} / {} GB
+{} isn't open	{} chưa mở
+Start it, then click the song again	Hãy mở lên rồi nhấp lại vào bài hát

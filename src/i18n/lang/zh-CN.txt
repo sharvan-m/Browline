@@ -12,7 +12,6 @@
 7 days	7 天
 A note before events	日程前提醒
 A thin strip at the end of the dock	程序坞末端的细条
-AI	AI
 About this PC	系统信息
 Accessibility	辅助功能
 Activation	激活
@@ -62,7 +61,6 @@ Programs and Features	程序和功能
 Screen {}	屏幕 {}
 Brightness can't be changed on this screen	无法更改此屏幕的亮度
 Busy	忙碌
-CPU	CPU
 Calendar	日历
 Calm	舒缓
 Camera	摄像头
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	在应用图标上显示新通知�
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
-DISK	磁盘
 Daily	每日
 Data & about	数据和关于
 Data folder	数据文件夹
@@ -162,7 +159,6 @@ Force end	强制结束
 Forest	森林
 Found 1 event in {} ✓	在 {} 中找到 1 个日程 ✓
 Found {} events in {} ✓	在 {1} 中找到 {0} 个日程 ✓
-GPU	GPU
 Game Mode	游戏模式
 Games and videos get the whole screen	让游戏和视频占满整个屏幕
 Gap from edge	与边缘的间距
@@ -260,8 +256,6 @@ Multitasking	多任务处理
 Music	音乐
 Muted	已静音
 Muted apps	已静音的应用
-NET	网络
-NPU	NPU
 Narrator	讲述人
 Nature	自然
 Nearby sharing	就近共享
@@ -377,7 +371,6 @@ Project page	项目主页
 Push the pointer against the edge to bring the dock back	将指针推向边缘即可唤回程序坞
 Quick	快速
 Quit	退出
-RAM	RAM
 Rain	雨
 Recent	最近
 Recovery	恢复
@@ -583,7 +576,6 @@ Your calendars	你的日历
 Your info	帐户信息
 Your {} minute timer	你的 {} 分钟计时器
 Yours	你的
-admin	管理员
 min	分钟
 not on this PC yet	尚未下载到此电脑
 now	刚刚
@@ -662,22 +654,13 @@ Their copies stay out of the history	从这些应用复制的内容不会保存�
 None. Use the button on a clipboard item to skip its app.	暂无。点击剪贴板条目旁的按钮，即可排除复制该内容的来源应用。
 Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
 Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
-AI apps on this PC, a website, or any program	此电脑上的 AI 应用、网站或任何程序
 Add a task, e.g. Pay rent friday	添加待办，例如：交房租 18:00
-Add your own	添加你自己的
 Apps show up here once they play something.	应用播放内容后会显示在这里。
-Assistants	助手
 Automatic	自动
-Click to add	点击添加
-Looking for apps on this PC…	正在查找此电脑上的应用…
-No AI apps found on this PC.	此电脑上未找到 AI 应用。
 Nothing to do	没有待办
-Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
 Other screen	其他屏幕
 Player to follow	优先显示的播放器
-The clipboard has no link or program path.	剪贴板中没有链接或程序路径。
 The one playing	正在播放的应用
-Website	网站
 Weekday	星期
 When several apps have music, the island shows this one	多个应用同时播放音乐时，灵动岛会显示所选播放器
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
@@ -750,19 +733,15 @@ Update ready	更新已就绪
 {}: open the island and click Update	{}：打开灵动岛并单击“更新”
 There is no update	没有可用更新
 The update is being fetched again	正在重新下载更新
-AI assistants	AI 助手
 Add the task “{}”	添加任务“{}”
 Adjust	调节
 Apps listed under Watch	“观察”中列出的应用
 Apps, processor and memory	应用、处理器和内存
 Apps, settings, files, sums and commands	应用、设置、文件、计算和命令
-Ask	提问
-Ask is full: hide one to add another.	“提问”已满:先隐藏一个再添加。
 Ask {}	问 {}
 Ask {}: {}	问 {}:{}
 Calendar and reminders	日历和提醒
 Catch up	补看
-Click one to show or hide it under Ask	点击可在“提问”中显示或隐藏
 Copied, and kept under Make	已复制,并保存在“制作”中
 Copy text	复制文字
 Decorate	装扮
@@ -776,7 +755,6 @@ Focus for {} min	专注 {} 分钟
 For the weather under Glance	用于“速览”中的天气
 From the section you switch "Daily" on for under Decorate	来自你在“装扮”中开启“每日”的分类
 Glance	速览
-It is under Ask already.	已经在“提问”中了。
 Jot	速记
 Keep	留存
 Kept under Make	已保存在“制作”中
@@ -813,7 +791,6 @@ Watch	观察
 Weather, drives and a timer	天气、磁盘和计时器
 What is playing	正在播放的内容
 What you copied	你复制的内容
-Which assistants show under Ask	哪些助手显示在“提问”中
 Work it out	算一算
 Write the note “{}”	写笔记“{}”
 {} min. Rest your eyes for a moment.	{} 分钟。让眼睛休息一下吧。
@@ -851,3 +828,30 @@ Updated {} h ago	{} 小时前更新
 {}% used	已用 {}%
 Sign in	登录
 Check now	立即检查
+AI chip	AI 芯片
+Android emulator	Android 模拟器
+Compressed memory	压缩内存
+Desktop Window Manager	桌面窗口管理器
+Disk	磁盘
+Does the thinking. Very busy for long makes the laptop warm and slow.	负责思考。长时间很忙会让笔记本发热变慢。
+Draws what you see: windows, videos and games.	绘制你看到的一切：窗口、视频和游戏。
+Fine	正常
+Graphics	图形
+Holds the apps that are open. When it is nearly full, closing one helps.	存放打开的应用。快满时，关掉一个会有帮助。
+Internet	互联网
+Most memory	内存最多
+Most processor	处理器最多
+Only an administrator can close this app	只有管理员才能关闭此应用
+Opens and saves your files. Busy for a while is normal.	打开和保存你的文件。忙一阵子是正常的。
+Processor	处理器
+Runs AI features without tiring the processor.	运行 AI 功能，不给处理器添负担。
+This is Browline itself	这就是 Browline 本身
+Very busy	很忙
+What comes in and what goes out, right now.	此刻的下载和上传。
+Windows itself	Windows 自身
+Windows protects this app	Windows 保护此应用
+Windows services	Windows 服务
+Windows system	Windows 系统
+{} of {} GB	{} / {} GB
+{} isn't open	{} 未打开
+Start it, then click the song again	启动它，然后再点一下歌曲

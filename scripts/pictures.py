@@ -130,7 +130,7 @@ def main():
     island(whole, made["tab-music"])
     save(whole.resize((1350, 570), Image.LANCZOS), "hero")
 
-    for name in ("music", "search", "ai", "tools", "taskmgr", "clipboard", "controls", "widgets", "calendar", "todo"):
+    for name in ("music", "search", "tools", "taskmgr", "clipboard", "controls", "widgets", "calendar", "todo"):
         img = back.crop((190 * S, 60 * S, 910 * S, 380 * S))
         island(img, made["tab-" + name])
         save(img.resize((1008, 448), Image.LANCZOS), name)

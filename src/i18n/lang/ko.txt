@@ -12,7 +12,6 @@
 7 days	7일
 A note before events	일정 전 알림
 A thin strip at the end of the dock	독 끝의 얇은 막대
-AI	AI
 About this PC	이 PC 정보
 Accessibility	접근성
 Activation	정품 인증
@@ -62,7 +61,6 @@ Programs and Features	프로그램 및 기능
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
-CPU	CPU
 Calendar	캘린더
 Calm	차분함
 Camera	카메라
@@ -120,7 +118,6 @@ Counts an app's new notifications on its icon	앱 아이콘에 새 알림 수를
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
-DISK	디스크
 Daily	매일
 Data & about	데이터 및 정보
 Data folder	데이터 폴더
@@ -162,7 +159,6 @@ Force end	강제 종료
 Forest	숲
 Found 1 event in {} ✓	{}에서 일정 1개를 찾음 ✓
 Found {} events in {} ✓	{1}에서 일정 {0}개를 찾음 ✓
-GPU	GPU
 Game Mode	게임 모드
 Games and videos get the whole screen	게임과 동영상이 화면 전체를 사용합니다
 Gap from edge	가장자리와의 간격
@@ -260,8 +256,6 @@ Multitasking	멀티태스킹
 Music	음악
 Muted	음소거됨
 Muted apps	음소거된 앱
-NET	네트워크
-NPU	NPU
 Narrator	내레이터
 Nature	자연
 Nearby sharing	근거리 공유
@@ -377,7 +371,6 @@ Project page	프로젝트 페이지
 Push the pointer against the edge to bring the dock back	포인터를 가장자리로 밀면 독이 다시 나타납니다
 Quick	빠름
 Quit	종료
-RAM	RAM
 Rain	비
 Recent	최근 항목
 Recovery	복구
@@ -583,7 +576,6 @@ Your calendars	내 캘린더
 Your info	사용자 정보
 Your {} minute timer	{}분 타이머
 Yours	내 배경
-admin	관리자
 min	분
 not on this PC yet	아직 이 PC에 없음
 now	방금
@@ -662,22 +654,13 @@ Their copies stay out of the history	이 앱에서 복사한 내용은 기록에
 None. Use the button on a clipboard item to skip its app.	없음. 클립보드 항목의 버튼을 눌러 복사한 원본 앱을 제외하세요.
 Ready to paste; each one is saved in your Screenshots folder too	바로 붙여넣기 가능, 스크린샷 폴더에도 저장됩니다
 Without it, right-click the island for Settings and Quit	없으면 아일랜드를 마우스 오른쪽 단추로 클릭해 설정과 종료
-AI apps on this PC, a website, or any program	이 PC의 AI 앱, 웹사이트 또는 모든 프로그램
 Add a task, e.g. Pay rent friday	할 일 추가 (예: 월세 내기 18:00)
-Add your own	직접 추가
 Apps show up here once they play something.	무언가를 재생하면 앱이 여기에 나타납니다.
-Assistants	어시스턴트
 Automatic	자동
-Click to add	클릭하여 추가
-Looking for apps on this PC…	이 PC에서 앱을 찾는 중…
-No AI apps found on this PC.	이 PC에서 AI 앱을 찾지 못했습니다.
 Nothing to do	할 일이 없습니다
-Or copy a website's link or a program's path, then press Paste link.	또는 웹사이트 링크나 프로그램 경로를 복사한 다음 링크 붙여넣기를 누르세요.
 Other screen	다른 화면
 Player to follow	우선 표시할 플레이어
-The clipboard has no link or program path.	클립보드에 링크나 프로그램 경로가 없습니다.
 The one playing	재생 중인 앱
-Website	웹사이트
 Weekday	요일
 When several apps have music, the island shows this one	여러 앱에서 음악을 재생할 때 아일랜드에 표시할 플레이어를 선택합니다
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
@@ -750,19 +733,15 @@ Update ready	업데이트 준비됨
 {}: open the island and click Update	{}: 아일랜드를 열고 업데이트를 클릭하세요
 There is no update	업데이트가 없습니다
 The update is being fetched again	업데이트를 다시 받는 중입니다
-AI assistants	AI 도우미
 Add the task “{}”	할 일 “{}” 추가
 Adjust	조절
 Apps listed under Watch	‘지켜보기’에 표시되는 앱
 Apps, processor and memory	앱, 프로세서, 메모리
 Apps, settings, files, sums and commands	앱, 설정, 파일, 계산, 명령
-Ask	묻기
-Ask is full: hide one to add another.	‘묻기’가 가득 찼습니다. 추가하려면 하나를 숨기세요.
 Ask {}	{}에게 묻기
 Ask {}: {}	{}에게 묻기: {}
 Calendar and reminders	캘린더와 미리 알림
 Catch up	놓친 소식
-Click one to show or hide it under Ask	클릭하여 ‘묻기’에 표시하거나 숨깁니다
 Copied, and kept under Make	복사했으며 ‘만들기’에 보관했습니다
 Copy text	텍스트 복사
 Decorate	꾸미기
@@ -776,7 +755,6 @@ Focus for {} min	{}분 동안 집중
 For the weather under Glance	‘한눈에’의 날씨용
 From the section you switch "Daily" on for under Decorate	‘꾸미기’에서 ‘매일’을 켠 분류에서
 Glance	한눈에
-It is under Ask already.	이미 ‘묻기’에 있습니다.
 Jot	적기
 Keep	보관
 Kept under Make	‘만들기’에 보관했습니다
@@ -813,7 +791,6 @@ Watch	지켜보기
 Weather, drives and a timer	날씨, 드라이브, 타이머
 What is playing	재생 중인 항목
 What you copied	복사한 항목
-Which assistants show under Ask	‘묻기’에 표시할 도우미
 Work it out	계산하기
 Write the note “{}”	메모 “{}” 적기
 {} min. Rest your eyes for a moment.	{}분. 잠시 눈을 쉬게 하세요.
@@ -851,3 +828,30 @@ Updated {} h ago	{}시간 전 업데이트됨
 {}% used	{}% 사용
 Sign in	로그인
 Check now	지금 확인
+AI chip	AI 칩
+Android emulator	Android 에뮬레이터
+Compressed memory	압축된 메모리
+Desktop Window Manager	데스크톱 창 관리자
+Disk	디스크
+Does the thinking. Very busy for long makes the laptop warm and slow.	생각하는 일을 합니다. 오래 바쁘면 노트북이 뜨거워지고 느려집니다.
+Draws what you see: windows, videos and games.	보이는 것을 그립니다: 창, 동영상, 게임.
+Fine	좋음
+Graphics	그래픽
+Holds the apps that are open. When it is nearly full, closing one helps.	열린 앱을 담아 둡니다. 거의 찼다면 앱을 하나 닫아 보세요.
+Internet	인터넷
+Most memory	메모리 많은 순
+Most processor	프로세서 많은 순
+Only an administrator can close this app	관리자만 이 앱을 닫을 수 있습니다
+Opens and saves your files. Busy for a while is normal.	파일을 열고 저장합니다. 잠시 바쁜 것은 정상입니다.
+Processor	프로세서
+Runs AI features without tiring the processor.	프로세서에 부담 없이 AI 기능을 실행합니다.
+This is Browline itself	Browline 자신입니다
+Very busy	매우 바쁨
+What comes in and what goes out, right now.	지금 들어오고 나가는 양입니다.
+Windows itself	Windows 자체
+Windows protects this app	Windows가 보호하는 앱입니다
+Windows services	Windows 서비스
+Windows system	Windows 시스템
+{} of {} GB	{} / {} GB
+{} isn't open	{}이(가) 열려 있지 않습니다
+Start it, then click the song again	실행한 뒤 곡을 다시 클릭하세요

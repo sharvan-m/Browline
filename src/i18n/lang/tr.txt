@@ -12,7 +12,6 @@
 7 days	7 gün
 A note before events	Etkinliklerden önce hatırlatma
 A thin strip at the end of the dock	Dock'un sonunda ince bir şerit
-AI	Yapay zekâ
 About this PC	Hakkında
 Accessibility	Erişilebilirlik
 Activation	Etkinleştirme
@@ -63,7 +62,6 @@ Programs and Features	Programlar ve Özellikler
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
-CPU	CPU
 Calendar	Takvim
 Calm	Sakin
 Camera	Kamera
@@ -122,7 +120,6 @@ Counts an app's new notifications on its icon	Bir uygulamanın yeni bildirimleri
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
-DISK	DİSK
 Daily	Günlük
 Data & about	Veriler ve hakkında
 Data folder	Veri klasörü
@@ -170,7 +167,6 @@ Found 1 event in {} ✓	{} içinde 1 etkinlik bulundu ✓
 Found {} events in {} ✓	{1} içinde {0} etkinlik bulundu ✓
 Full over maximised windows	Ekranı kaplayan pencerelerde tam
 Full width	Tam genişlik
-GPU	GPU
 Game Mode	Oyun Modu
 Games and videos get the whole screen	Oyunlar ve videolar tüm ekranı kullanır
 Gap from edge	Kenara uzaklık
@@ -274,8 +270,6 @@ Multitasking	Çoklu görev
 Music	Müzik
 Muted	Sessiz
 Muted apps	Sessize alınan uygulamalar
-NET	AĞ
-NPU	NPU
 Narrator	Ekran Okuyucusu
 Nature	Doğa
 Nearby sharing	Yakındaki paylaşım
@@ -397,7 +391,6 @@ Quick	Hızlı
 Quick settings	Hızlı ayarlar
 Quick settings button	Hızlı ayarlar düğmesi
 Quit	Çıkış
-RAM	RAM
 Rain	Yağmur
 Recent	Son kullanılanlar
 Recovery	Kurtarma
@@ -621,7 +614,6 @@ Your calendars	Takvimleriniz
 Your info	Bilgileriniz
 Your {} minute timer	{} dakikalık zamanlayıcınız
 Yours	Sizinki
-admin	yönetici
 min	dk
 not on this PC yet	henüz bu bilgisayarda değil
 now	şimdi
@@ -660,22 +652,13 @@ Ready to paste; each one is saved in your Screenshots folder too	Yapıştırmaya
 Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve Çıkış için adaya sağ tıklayın
 Find an app	Uygulama bul
 No app matches	Eşleşen uygulama yok
-AI apps on this PC, a website, or any program	Bu bilgisayardaki yapay zekâ uygulamaları, bir web sitesi veya herhangi bir program
 Add a task, e.g. Pay rent friday	Görev ekleyin, ör. Kirayı öde 18:00
-Add your own	Kendininkini ekle
 Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
-Assistants	Asistanlar
 Automatic	Otomatik
-Click to add	Eklemek için tıklayın
-Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
-No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
 Nothing to do	Yapılacak bir şey yok
-Or copy a website's link or a program's path, then press Paste link.	Bir site bağlantısı veya program yolu da kopyalayabilirsiniz. Ardından “Bağlantıyı yapıştır” düğmesine basın.
 Other screen	Diğer ekran
 Player to follow	İzlenecek oynatıcı
-The clipboard has no link or program path.	Panoda bağlantı veya program yolu yok.
 The one playing	Çalan
-Website	Web sitesi
 Weekday	Gün
 When several apps have music, the island shows this one	Birden çok uygulamada müzik varken ada bunu gösterir
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
@@ -750,19 +733,15 @@ Update ready	Güncelleme hazır
 {}: open the island and click Update	{}: adayı açıp Güncelle'ye tıklayın
 There is no update	Güncelleme yok
 The update is being fetched again	Güncelleme yeniden indiriliyor
-AI assistants	Yapay zekâ asistanları
 Add the task “{}”	“{}” görevini ekle
 Adjust	Ayarla
 Apps listed under Watch	İzle bölümünde listelenen uygulamalar
 Apps, processor and memory	Uygulamalar, işlemci ve bellek
 Apps, settings, files, sums and commands	Uygulamalar, ayarlar, dosyalar, hesaplar ve komutlar
-Ask	Sor
-Ask is full: hide one to add another.	Sor bölümü dolu: başka birini eklemek için birini gizleyin.
 Ask {}	{} uygulamasına sor
 Ask {}: {}	{} uygulamasına sor: {}
 Calendar and reminders	Takvim ve anımsatıcılar
 Catch up	Yetiş
-Click one to show or hide it under Ask	Sor bölümünde göstermek veya gizlemek için birine tıklayın
 Copied, and kept under Make	Kopyalandı ve Yap bölümünde saklandı
 Copy text	Metin kopyala
 Decorate	Süsle
@@ -776,7 +755,6 @@ Focus for {} min	{} dakika odaklan
 For the weather under Glance	Göz at bölümündeki hava durumu için
 From the section you switch "Daily" on for under Decorate	Süsle bölümünde “Günlük” seçeneğini açtığınız bölümden
 Glance	Göz at
-It is under Ask already.	Zaten Sor bölümünde.
 Jot	Not al
 Keep	Sakla
 Kept under Make	Yap bölümünde saklandı
@@ -813,7 +791,6 @@ Watch	İzle
 Weather, drives and a timer	Hava durumu, sürücüler ve zamanlayıcı
 What is playing	Çalan içerik
 What you copied	Kopyaladıklarınız
-Which assistants show under Ask	Sor bölümünde hangi asistanların görüneceği
 Work it out	Hesapla
 Write the note “{}”	“{}” notunu yaz
 {} min. Rest your eyes for a moment.	{} dakika. Gözlerinizi biraz dinlendirin.
@@ -851,3 +828,30 @@ Updated {} h ago	{} sa önce güncellendi
 {}% used	%{} dolu
 Sign in	Oturum aç
 Check now	Şimdi denetle
+AI chip	Yapay zekâ çipi
+Android emulator	Android öykünücüsü
+Compressed memory	Sıkıştırılmış bellek
+Desktop Window Manager	Masaüstü Pencere Yöneticisi
+Disk	Disk
+Does the thinking. Very busy for long makes the laptop warm and slow.	Düşünme işini yapar. Uzun süre çok meşgulse bilgisayar ısınır ve yavaşlar.
+Draws what you see: windows, videos and games.	Gördüklerini çizer: pencereler, videolar ve oyunlar.
+Fine	İyi
+Graphics	Grafik
+Holds the apps that are open. When it is nearly full, closing one helps.	Açık uygulamaları tutar. Neredeyse doluysa birini kapatmak işe yarar.
+Internet	İnternet
+Most memory	En çok bellek
+Most processor	En çok işlemci
+Only an administrator can close this app	Bu uygulamayı yalnızca yönetici kapatabilir
+Opens and saves your files. Busy for a while is normal.	Dosyalarını açar ve kaydeder. Bir süre meşgul olması normaldir.
+Processor	İşlemci
+Runs AI features without tiring the processor.	İşlemciyi yormadan yapay zekâ özelliklerini çalıştırır.
+This is Browline itself	Bu Browline'ın kendisi
+Very busy	Çok meşgul
+What comes in and what goes out, right now.	Şu anda gelen ve giden.
+Windows itself	Windows'un kendisi
+Windows protects this app	Windows bu uygulamayı koruyor
+Windows services	Windows hizmetleri
+Windows system	Windows sistemi
+{} of {} GB	{} / {} GB
+{} isn't open	{} açık değil
+Start it, then click the song again	Başlat, sonra şarkıya yeniden tıkla

@@ -23,6 +23,9 @@ rrule = "0.14.0"
 [features]
 # Browline is not in the Microsoft Store (src/store.rs).
 store = []
+# For measuring how fast the island answers: it heeds only windows called
+# "Browline test" and writes down when what happened (src/log.rs).
+measure = []
 
 [build-dependencies]
 embed-resource = "3.0.12"

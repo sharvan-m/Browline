@@ -1,7 +1,7 @@
 //! The music panel: art, title, artist, seek bar and transport buttons, plus
 //! the closed island's live activity (art + equaliser) while playing.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -110,6 +110,18 @@ fn v(x: f32, y: f32) -> windows::Foundation::Numerics::Vector2 {
     windows::Foundation::Numerics::Vector2 { x, y }
 }
 
+/// What a click on the song does, at the foot of its cover.
+fn draw_open_tip(p: &mut Painter, art: RectF, app: &str) {
+    let words = trf("Open {}", &[&app]);
+    let white = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
+    let st = TextStyle { size: 11.0, weight: 600, color: white, align: Align::Center, ..TextStyle::default() };
+    let b = RectF { x: art.x + 4.0, y: art.y + art.h - 26.0, w: art.w - 8.0, h: 22.0 };
+    let (w, room) = (p.text_width(&words, &st), b.w - 10.0);
+    let size = if w > room { (st.size * room / w * 0.97).max(8.0) } else { st.size };
+    p.round_rect(b, b.h / 2.0, Rgba(0x12, 0x12, 0x14, 0xE0));
+    p.text(&words, RectF { x: b.x + 5.0, w: room, ..b }, &TextStyle { size, ..st });
+}
+
 /// A filled polygon with softly rounded corners.
 fn soft(p: &mut Painter, pts: &[windows::Foundation::Numerics::Vector2], c: Rgba) {
     p.fill_polygon(pts, c);
@@ -180,7 +192,7 @@ fn local_update(s: &mut MediaSnapshot, a: MusicAction, now: u64) {
             s.position_ms = 0;
             s.updated_at_ms = now;
         }
-        MusicAction::Pick(_) | MusicAction::Players => {}
+        MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open => {}
     }
 }
 
@@ -382,7 +394,14 @@ fn draw_source(p: &mut Painter, r: RectF, s: &MediaSnapshot, open: bool, accent:
     let st = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
     if s.players.len() < 2 {
         let words = if s.playing { app } else if app.is_empty() { tr("Paused").to_string() } else { format!("{app} \u{00B7} {}", tr("Paused")) };
-        return p.text(&words, r, &st);
+        p.text(&words, RectF { x: r.x + 10.0, w: r.w - 10.0, ..r }, &st);
+        if !s.app_id.is_empty() {
+            let w = (p.text_width(&words, &st).ceil() + 20.0).min(r.w);
+            let at = RectF { w, ..r };
+            p.light_as(at, at.h / 2.0);
+            hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Open), drag: false });
+        }
+        return;
     }
     const COUNT: f32 = 22.0;
     let name = TextStyle { color: theme.text, ..st };
@@ -557,6 +576,9 @@ pub struct MusicPanel {
     volume_key: Option<String>,
     volume_bar: Option<RectF>,
     over_volume: bool,
+    /// Where a click opens the player, and whether the pointer is there.
+    song: Option<RectF>,
+    over_song: bool,
     /// For while nothing plays.
     last: Option<empty::Last>,
     places: Vec<empty::Place>,
@@ -584,6 +606,8 @@ impl MusicPanel {
             volume_key: None,
             volume_bar: None,
             over_volume: false,
+            song: None,
+            over_song: false,
             last: None,
             places: Vec::new(),
             brands: Brands::default(),
@@ -714,7 +738,7 @@ impl MusicPanel {
     /// from the session replaces it.
     fn apply_local(&mut self, a: MusicAction) {
         let now = now_ms();
-        if matches!(a, MusicAction::Pick(_) | MusicAction::Players) {
+        if matches!(a, MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open) {
             return;
         }
         if !matches!(a, MusicAction::Seek(_)) {
@@ -772,6 +796,7 @@ impl Panel for MusicPanel {
         self.drag = None;
         self.volume_bar = None;
         self.over_volume = false;
+        self.over_song = false;
         self.list = None;
     }
 
@@ -780,6 +805,7 @@ impl Panel for MusicPanel {
         let Some(s) = self.snap.clone() else {
             self.volume_bar = None;
             self.over_volume = false;
+            self.song = None;
             return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits);
         };
         let accent = self.accent(&theme);
@@ -793,7 +819,16 @@ impl Panel for MusicPanel {
         let sung = if list { None } else { self.lyrics_of(&s) };
         let at = places(area, list || sung.is_some(), p.look().brow);
         let phase = s.playing.then(|| wave_phase(now));
+        // Under everything else, so that the buttons and the seek line win.
+        let song = (!s.app_id.is_empty()).then(|| RectF { x: area.x, y: at.art.y - 4.0, w: at.text.x + at.text.w - area.x, h: ART + 8.0 });
+        if let Some(r) = song {
+            p.light_as(r, ART_RADIUS + 6.0);
+            hits.push(HitRegion { rect: r, action: Action::Music(MusicAction::Open), drag: false });
+        }
         self.draw_art(p, at.art, accent, s.playing);
+        if self.over_song && song.is_some() {
+            draw_open_tip(p, at.art, &app_name(&s.app_id));
+        }
         draw_titles(p, at.text, &s, accent);
         let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
         if let Some(side) = at.side {
@@ -808,6 +843,7 @@ impl Panel for MusicPanel {
         let buttons = button_places(at.row);
         draw_source(p, RectF { w: buttons[0].x - at.row.x - BUTTON_GAP, ..at.row }, &s, list, accent, hits);
         draw_controls(p, at.row, s.playing, accent, glow, hits);
+        self.song = song;
         self.draw_volume(p, at.row, accent, hits);
 
         let duration = s.duration_ms;
@@ -857,6 +893,14 @@ impl Panel for MusicPanel {
             Action::Music(MusicAction::Players) => {
                 self.list = self.snap.as_ref().map(|s| !self.lists_players(s));
                 true
+            }
+            Action::Music(MusicAction::Open) => {
+                if let Some(s) = &self.snap {
+                    let song = super::open::Song { app_id: s.app_id.clone(), title: s.title.clone() };
+                    super::open::go_to(song, ctx.cfg.taskbar.pinned.clone().unwrap_or_default(), ctx.tx.clone());
+                    ctx.tx.send(AppEvent::CloseIsland);
+                }
+                false
             }
             Action::Music(m) => {
                 self.drag = None;
@@ -933,6 +977,11 @@ impl Panel for MusicPanel {
 
     fn on_hover(&mut self, x: f32, y: f32) {
         self.over_volume = self.volume_bar.is_some_and(|r| r.contains(x, y));
+    }
+
+    fn on_point(&mut self, at: Option<(f32, f32)>) -> bool {
+        let over = at.is_some_and(|(x, y)| self.song.is_some_and(|r| r.contains(x, y)));
+        std::mem::replace(&mut self.over_song, over) != over
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
@@ -1241,7 +1290,7 @@ mod tests {
     #[ignore = "a picture to look at"]
     fn picture_music_no_lyrics() {
         let mut m = playing();
-        m.lyrics_on = false;
+        (m.lyrics_on, m.over_song) = (false, true);
         shot::tab_as("tab-music-no-lyrics", PanelId::Music, |p, area, hits| {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
@@ -1256,6 +1305,29 @@ mod tests {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
         });
+    }
+
+    #[test]
+    fn a_click_on_the_song_opens_its_player_and_the_buttons_keep_theirs() {
+        let mut m = playing();
+        if let Some(s) = m.snap.as_mut() {
+            s.app_id = "Brave".into();
+        }
+        let mut got = Vec::new();
+        shot::tab(PanelId::Music, |p, area, hits| {
+            m.draw(p, area, hits);
+            got = hits.clone();
+        });
+        let song = m.song.unwrap();
+        let what = |x: f32, y: f32| crate::ui::hit::hit_test(&got, x, y).map(|h| h.action.clone());
+        let open = Some(Action::Music(MusicAction::Open));
+        assert_eq!(what(song.x + 40.0, song.y + 40.0), open, "the cover");
+        assert_eq!(what(song.x + song.w - 10.0, song.y + 40.0), open, "beside the title");
+        for h in got.iter().filter(|h| Some(&h.action) != open.as_ref()) {
+            let c = (h.rect.x + h.rect.w / 2.0, h.rect.y + h.rect.h / 2.0);
+            assert_eq!(what(c.0, c.1), Some(h.action.clone()));
+        }
+        assert!(m.on_point(Some((song.x + 40.0, song.y + 40.0))) && m.on_point(None), "the hint comes and goes");
     }
 
     #[test]
