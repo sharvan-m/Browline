@@ -5,7 +5,7 @@
 use windows::Foundation::Uri;
 use windows::Storage::Streams::{DataReader, InputStreamOptions};
 use windows::Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior, HttpCookieUsageBehavior};
-use windows::Web::Http::{HttpClient, HttpCompletionOption};
+use windows::Web::Http::{HttpClient, HttpCompletionOption, HttpResponseMessage};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Result};
 
@@ -51,10 +51,25 @@ impl Net {
         self.bytes_up_to(url, MAX_BYTES)
     }
 
+    /// Like `json`, but a server that is busy or broken is an error, not
+    /// "there is nothing": worth asking again.
+    pub fn json_or_busy(&self, url: &str) -> Result<Option<serde_json::Value>> {
+        let resp = self.0.GetWithOptionAsync(&Uri::CreateUri(&HSTRING::from(url))?, HttpCompletionOption::ResponseHeadersRead)?.join()?;
+        let status = resp.StatusCode()?.0;
+        if status == 429 || status == 408 || status >= 500 {
+            return Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, format!("the server says {status}")));
+        }
+        Ok(Self::body(&resp, MAX_JSON)?.as_deref().and_then(parse_json))
+    }
+
     /// The answer's bytes, when there are at most `most` of them.
     pub fn bytes_up_to(&self, url: &str, most: u32) -> Result<Option<Vec<u8>>> {
         // Only the headers first: the body is read below, a piece at a time.
         let resp = self.0.GetWithOptionAsync(&Uri::CreateUri(&HSTRING::from(url))?, HttpCompletionOption::ResponseHeadersRead)?.join()?;
+        Self::body(&resp, most)
+    }
+
+    fn body(resp: &HttpResponseMessage, most: u32) -> Result<Option<Vec<u8>>> {
         if !resp.IsSuccessStatusCode()? {
             return Ok(None);
         }

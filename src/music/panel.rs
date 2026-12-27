@@ -62,6 +62,8 @@ const LYRIC_STEP: f32 = 24.0;
 const LYRIC_WRAP: f32 = 18.0;
 /// How long the lyrics take to move on by a line.
 const LYRIC_MOVE_MS: u64 = 320;
+/// Two lengths this close are the same recording's.
+const SAME_LENGTH_MS: u64 = 1_500;
 /// The rows of the list of players.
 const PLAYER_H: f32 = 40.0;
 const PLAYER_GAP: f32 = 6.0;
@@ -302,6 +304,13 @@ fn draw_lyrics(p: &mut Painter, r: RectF, lines: &[LyricLine], at: Option<usize>
     // The middle of the line above, and of the one below.
     let (mut up, mut down) = (mid - LYRIC_STEP, mid + LYRIC_STEP);
     if let Some(i) = at {
+        // A little smaller before its end is cut off.
+        let fits = |size: f32| {
+            let st = TextStyle { size, ..now.clone() };
+            two_lines(p, word(i), r.w, &st).1.is_none_or(|rest| p.text_width(rest, &st) <= r.w)
+        };
+        let size = [15.0, 14.0, 13.0].into_iter().find(|s| fits(*s)).unwrap_or(13.0);
+        let now = TextStyle { size, ..now.clone() };
         let (first, rest) = two_lines(p, word(i), r.w, &now);
         let half = if rest.is_some() { LYRIC_WRAP / 2.0 } else { 0.0 };
         p.text(first, RectF { y: mid - half - 11.0, h: 22.0, ..r }, &now);
@@ -569,8 +578,8 @@ pub struct MusicPanel {
     /// The list of players, opened or closed by hand.
     list: Option<bool>,
     /// Recent tracks' lyrics (empty = looked up, none found).
-    lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
-    lyrics_pending: Option<TrackKey>,
+    lyrics: VecDeque<(TrackKey, u64, Vec<LyricLine>)>,
+    lyrics_pending: Option<(TrackKey, u64)>,
     /// The last button pressed and when, for its fading glow.
     pressed: Option<(MusicAction, u64)>,
     /// The position last shown, for the track it belongs to.
@@ -684,29 +693,33 @@ impl MusicPanel {
         }
     }
 
-    fn lines_for(&self, key: &TrackKey) -> Option<&Vec<LyricLine>> {
-        self.lyrics.iter().find(|(k, _)| k == key).map(|(_, l)| l)
+    /// The lines found for this track at this length: a browser gives the
+    /// title first and, for a moment, still the last video's length.
+    fn lines_for(&self, key: &TrackKey, duration_ms: u64) -> Option<&Vec<LyricLine>> {
+        self.lyrics.iter().find(|(k, d, _)| k == key && d.abs_diff(duration_ms) <= SAME_LENGTH_MS).map(|(_, _, l)| l)
     }
 
-    /// Asks LRCLIB once per track, only when lyrics are turned on.
+    /// Asks LRCLIB once per track, only when lyrics are turned on. Without a
+    /// length (a live stream) nothing could be in time.
     fn maybe_fetch_lyrics(&mut self, ctx: &Ctx) {
         self.lyrics_on = ctx.cfg.music.lyrics;
         self.closed_lyrics_on = ctx.cfg.music.closed_lyrics;
         let Some(s) = &self.snap else { return };
-        if !self.lyrics_on || s.title.is_empty() {
+        if !self.lyrics_on || s.title.is_empty() || s.duration_ms == 0 {
             return;
         }
         let key = (s.title.clone(), s.artist.clone());
-        if self.lines_for(&key).is_some() || self.lyrics_pending.as_ref() == Some(&key) {
+        let asked = self.lyrics_pending.as_ref().is_some_and(|(k, d)| *k == key && d.abs_diff(s.duration_ms) <= SAME_LENGTH_MS);
+        if asked || self.lines_for(&key, s.duration_ms).is_some() {
             return;
         }
-        self.lyrics_pending = Some(key.clone());
+        self.lyrics_pending = Some((key.clone(), s.duration_ms));
         fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
     }
 
     /// The song's lyrics, when they are on and known.
     fn lyrics_of(&self, s: &MediaSnapshot) -> Option<&Vec<LyricLine>> {
-        self.lines_for(&(s.title.clone(), s.artist.clone())).filter(|l| self.lyrics_on && !l.is_empty())
+        self.lines_for(&(s.title.clone(), s.artist.clone()), s.duration_ms).filter(|l| self.lyrics_on && !l.is_empty())
     }
 
     /// Whether the list of players stands in the right half: as chosen, or
@@ -825,7 +838,7 @@ impl Panel for MusicPanel {
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);
         let pos = steady_position(last, estimate_position(&s, now), s.playing);
-        let note = lyric_note(self.lyrics_on, self.lines_for(&key));
+        let note = lyric_note(self.lyrics_on, self.lines_for(&key, s.duration_ms));
         self.shown_pos = Some((key, pos));
         let list = self.lists_players(&s);
         let sung = if list { None } else { self.lyrics_of(&s) };
@@ -973,14 +986,14 @@ impl Panel for MusicPanel {
                 self.maybe_fetch_lyrics(ctx);
                 self.snap.is_some()
             }
-            AppEvent::Lyrics { key, lines } => {
-                if self.lyrics_pending.as_ref() == Some(key) {
+            AppEvent::Lyrics { key, duration_ms, lines } => {
+                if self.lyrics_pending.as_ref().is_some_and(|(k, d)| k == key && d == duration_ms) {
                     self.lyrics_pending = None;
                 }
                 if self.lyrics.len() >= LYRICS_CACHE {
                     self.lyrics.pop_front();
                 }
-                self.lyrics.push_back((key.clone(), lines.clone()));
+                self.lyrics.push_back((key.clone(), *duration_ms, lines.clone()));
                 true
             }
             _ => false,
@@ -1023,7 +1036,7 @@ impl Panel for MusicPanel {
         }
         let (lyric, next_lyric_ms) = if self.lyrics_on && self.closed_lyrics_on {
             let pos = estimate_position(s, now_ms());
-            self.lines_for(&(s.title.clone(), s.artist.clone()))
+            self.lines_for(&(s.title.clone(), s.artist.clone()), s.duration_ms)
                 .map(|lines| live_lyric(lines, pos))
                 .unwrap_or((None, None))
         } else {
@@ -1094,6 +1107,35 @@ mod tests {
         // Last line has no next boundary.
         assert_eq!(live_lyric(&lines, 15_000), (Some("Final line".into()), None));
         assert_eq!(live_lyric(&lines, 25_000), (Some("Final line".into()), None));
+    }
+
+    #[test]
+    fn the_line_follows_a_pause_a_seek_and_the_next_track() {
+        let mut m = playing();
+        let line = |m: &MusicPanel, now: u64| {
+            let s = m.snap.as_ref().unwrap();
+            m.lyrics_of(s).and_then(|l| current_line(l, estimate_position(s, now)).map(|i| l[i].text.clone()))
+        };
+        let set = |m: &mut MusicPanel, playing: bool, pos: u64, at: u64| {
+            let s = m.snap.as_mut().unwrap();
+            (s.playing, s.position_ms, s.updated_at_ms) = (playing, pos, at);
+        };
+        set(&mut m, true, 83_000, 1_000);
+        assert_eq!(line(&m, 1_000).as_deref(), Some("And the lights come on below"));
+        assert_eq!(line(&m, 6_000).as_deref(), Some("One by one by one"), "five seconds on");
+        set(&mut m, false, 88_000, 6_000);
+        assert_eq!(line(&m, 60_000).as_deref(), Some("One by one by one"), "paused: it stays");
+        set(&mut m, true, 88_000, 60_000);
+        assert_eq!(line(&m, 67_000).as_deref(), Some("Paper lanterns in the wind"));
+        set(&mut m, true, 66_500, 67_000);
+        assert_eq!(line(&m, 67_000).as_deref(), Some("The road runs home along the river"), "back at once");
+        // The next video's title, first still with the last one's length.
+        m.snap.as_mut().unwrap().title = "Another song".into();
+        assert_eq!(line(&m, 67_000), None);
+        m.lyrics.push_back((("Another song".into(), "The Paper Lanterns".into()), 214_000, Vec::new()));
+        m.snap.as_mut().unwrap().duration_ms = 187_000;
+        let s = m.snap.clone().unwrap();
+        assert!(m.lines_for(&(s.title, s.artist), s.duration_ms).is_none(), "asked again with its own length");
     }
 
     #[test]
@@ -1231,7 +1273,7 @@ mod tests {
         m.volume = Some((0.62, false));
         m.lyrics_on = true;
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
-        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![
+        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), 214_000, vec![
             line(66_000, "The road runs home along the river"),
             line(73_000, "The day has put its tools away"),
             line(80_000, "And the lights come on below"),
@@ -1297,6 +1339,30 @@ mod tests {
             s.players = vec![player("Chrome", "Ten things to cook this week", true), player("Spotify.exe", "Evening over the hills", false), player("vlc.exe", "", false)];
         }
         shot::tab_as("tab-music-players", PanelId::Music, |p, area, hits| {
+            m.art = Some(shot::landscape(p, 320, 320, 0));
+            m.draw(p, area, hits);
+        });
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_music_long_lyrics() {
+        let mut m = playing();
+        for l in &mut m.lyrics[0].2 {
+            l.text = match l.at_ms {
+                73_000 => "The day has put its many tools away behind the garden wall".into(),
+                80_000 => "And all the little lights come on below the hills where we were young".into(),
+                88_000 => String::new(),
+                95_000 => "Paper lanterns in the wind, paper lanterns over the water".into(),
+                _ => continue,
+            };
+        }
+        shot::tab_as("tab-music-long-lyrics", PanelId::Music, |p, area, hits| {
+            m.art = Some(shot::landscape(p, 320, 320, 0));
+            m.draw(p, area, hits);
+        });
+        m.lyrics[0].2.clear();
+        shot::tab_as("tab-music-none-found", PanelId::Music, |p, area, hits| {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
         });

@@ -6,6 +6,7 @@ pub mod lyrics;
 pub mod open;
 pub mod panel;
 pub mod session;
+pub mod song;
 pub mod timeline;
 
 /// What the music panel needs to know about the session being shown.

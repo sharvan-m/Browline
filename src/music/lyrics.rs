@@ -6,12 +6,15 @@ pub struct LyricLine {
     pub text: String,
 }
 
+use super::song::{Asked, Hit};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 use crate::net::{Net, url_encode};
 
-/// A search hit must be this close to the track length to count.
-const DURATION_SLACK_MS: u64 = 3_000;
+/// How long to wait before asking again when the network fails.
+const AGAIN_MS: [u64; 2] = [2_000, 15_000];
+/// At most this many searches for one song.
+const SEARCHES: usize = 6;
 
 /// Parses "[mm:ss]" / "[mm:ss.xx]" / "[mm:ss.xxx]" stamps (several per line
 /// allowed). Lines without a valid stamp, like "[ar:...]", are ignored.
@@ -87,75 +90,63 @@ pub struct TrackQuery {
 }
 
 /// Fetches synced lyrics once in the background and sends
-/// `AppEvent::Lyrics` (empty lines when there are none or on any error).
+/// `AppEvent::Lyrics` (empty lines when there are none). Nothing is sent when
+/// nobody could be asked: that says nothing about the song.
 pub fn fetch(tx: EventSender, q: TrackQuery) {
-    crate::net::spawn("lyrics", move || {
-        let lines = lookup(&q).unwrap_or_else(|e| {
-            log::debug(&format!("lyrics lookup failed: {e}"));
-            Vec::new()
-        });
-        tx.send(AppEvent::Lyrics { key: q.key, lines });
+    crate::net::spawn("lyrics", move || match patiently(&q) {
+        Ok(lines) => tx.send(AppEvent::Lyrics { key: q.key, duration_ms: q.duration_ms, lines }),
+        Err(e) => log::debug(&format!("lyrics lookup failed: {e}")),
     });
 }
 
-fn synced(v: &serde_json::Value) -> Option<Vec<LyricLine>> {
-    let lines = parse_lrc(v.get("syncedLyrics")?.as_str()?);
-    (!lines.is_empty()).then_some(lines)
-}
-
-/// Words that mark a bracketed part of a video title as noise, as in
-/// "(Official Video)" or "[Lyrics]".
-const TITLE_NOISE: [&str; 6] = ["official", "video", "audio", "lyric", "visuali", "remaster"];
-
-fn strip_noise(s: &str) -> String {
-    let mut out = String::new();
-    let mut rest = s;
-    while let Some(i) = rest.find(['(', '[']) {
-        let close = if rest.as_bytes()[i] == b'(' { ')' } else { ']' };
-        let Some(j) = rest[i..].find(close) else { break };
-        let inner = rest[i + 1..i + j].to_lowercase();
-        out.push_str(&rest[..i]);
-        let short = inner.split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "hd" | "4k" | "mv"));
-        if !short && !TITLE_NOISE.iter().any(|w| inner.contains(w)) {
-            out.push_str(&rest[i..=i + j]);
+/// Looks again a little later when the server is busy or the network away.
+fn patiently(q: &TrackQuery) -> windows::core::Result<Vec<LyricLine>> {
+    for ms in AGAIN_MS {
+        match lookup(q) {
+            Ok(lines) => return Ok(lines),
+            Err(e) => log::debug(&format!("lyrics lookup, again soon: {e}")),
         }
-        rest = &rest[i + j + 1..];
+        std::thread::sleep(std::time::Duration::from_millis(ms));
     }
-    out.push_str(rest);
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    lookup(q)
 }
 
-/// Song and artist from a video-style title: "Artist - Song (Official
-/// Video)" by channel "ArtistVEVO" becomes ("Song", "Artist"). Used for a
-/// second search when the plain title and artist find nothing.
-pub fn clean_terms(title: &str, artist: &str) -> (String, String) {
-    let mut t = strip_noise(title);
-    if let Some((left, _)) = t.split_once(" | ") {
-        t = left.trim().to_string();
+fn hit(v: &serde_json::Value) -> Hit<'_> {
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str());
+    Hit {
+        name: s("trackName").unwrap_or_default(),
+        artist: s("artistName").unwrap_or_default(),
+        album: s("albumName").unwrap_or_default(),
+        duration_ms: (v.get("duration").and_then(|d| d.as_f64()).unwrap_or(0.0) * 1000.0) as u64,
+        synced: s("syncedLyrics"),
     }
-    let mut a = artist.trim().trim_end_matches(" - Topic").to_string();
-    if a.len() > 4 && a.to_ascii_lowercase().ends_with("vevo") {
-        a.truncate(a.len() - 4);
-        a = a.trim().to_string();
-    }
-    if let Some((left, right)) = [" - ", " – ", " — "].iter()
-        .filter_map(|sep| t.split_once(sep))
-        .min_by_key(|(left, _)| left.len())
-    {
-        a = left.trim().to_string();
-        t = right.trim().to_string();
-    }
-    (t, a)
 }
 
-fn search(net: &Net, title: &str, artist: &str, duration_ms: u64) -> windows::core::Result<Vec<LyricLine>> {
-    let url = format!("https://lrclib.net/api/search?artist_name={}&track_name={}", url_encode(artist), url_encode(title));
-    let Some(serde_json::Value::Array(hits)) = net.json(&url)? else { return Ok(Vec::new()) };
-    let close = |h: &&serde_json::Value| {
-        let d = h.get("duration").and_then(|d| d.as_f64()).unwrap_or(0.0) * 1000.0;
-        duration_ms == 0 || (d - duration_ms as f64).abs() <= DURATION_SLACK_MS as f64
+/// What to search for, one after the other: the name with its artist first,
+/// then the name alone, then with what else the title says.
+fn searches(asked: &Asked, artist: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |s: String| {
+        if !out.contains(&s) {
+            out.push(s);
+        }
     };
-    Ok(hits.iter().filter(close).find_map(synced).unwrap_or_default())
+    let by = |n: &str, a: &str| format!("artist_name={}&track_name={}", url_encode(a), url_encode(n));
+    for n in asked.names.iter().take(2).filter(|_| !artist.is_empty()) {
+        add(by(n, artist));
+    }
+    for n in asked.names.iter().take(3) {
+        add(format!("track_name={}", url_encode(n)));
+    }
+    if let (Some(n), Some(a)) = (asked.names.first(), asked.about.first()) {
+        add(format!("q={}", url_encode(&format!("{n} {a}"))));
+    }
+    // "Artist - Song": the song is the second name, the artist the first.
+    if let [_, a, n, ..] = &asked.names[..] {
+        add(by(n, a));
+    }
+    out.truncate(SEARCHES);
+    out
 }
 
 fn lookup(q: &TrackQuery) -> windows::core::Result<Vec<LyricLine>> {
@@ -167,34 +158,26 @@ fn lookup(q: &TrackQuery) -> windows::core::Result<Vec<LyricLine>> {
         url_encode(artist),
         url_encode(title),
         url_encode(&q.album),
-        q.duration_ms / 1000
+        (q.duration_ms + 500) / 1000
     );
-    if let Some(lines) = net.json(&exact)?.as_ref().and_then(synced) {
+    if let Some(lines) = net.json_or_busy(&exact)?.as_ref().and_then(|v| v.get("syncedLyrics")?.as_str().map(parse_lrc)).filter(|l| !l.is_empty()) {
         return Ok(lines);
     }
-    let found = search(&net, title, artist, q.duration_ms)?;
-    if !found.is_empty() {
-        return Ok(found);
+    let asked = Asked::new(title, artist, &q.album, q.duration_ms);
+    let artist = artist.trim().trim_end_matches(" - Topic");
+    for s in searches(&asked, artist) {
+        let Some(serde_json::Value::Array(found)) = net.json_or_busy(&format!("{base}/search?{s}"))? else { continue };
+        let hits: Vec<Hit> = found.iter().map(hit).collect();
+        if let Some(lines) = asked.choose(&hits).map(parse_lrc).filter(|l| !l.is_empty()) {
+            return Ok(lines);
+        }
     }
-    let (t, a) = clean_terms(title, artist);
-    if (t.as_str(), a.as_str()) == (title.as_str(), artist.as_str()) || t.is_empty() {
-        return Ok(found);
-    }
-    search(&net, &t, &a, q.duration_ms)
+    Ok(Vec::new())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn video_titles_are_cleaned_into_song_and_artist() {
-        let c = |t: &str, a: &str| clean_terms(t, a);
-        assert_eq!(c("Ariana Grande - 7 rings (Official Video)", "ArianaGrandeVevo"), ("7 rings".into(), "Ariana Grande".into()));
-        assert_eq!(c("Blinding Lights [Official Audio]", "The Weeknd - Topic"), ("Blinding Lights".into(), "The Weeknd".into()));
-        assert_eq!(c("Dark Romance | Playlist", "Beautii"), ("Dark Romance".into(), "Beautii".into()));
-        assert_eq!(c("Yesterday", "The Beatles"), ("Yesterday".into(), "The Beatles".into()));
-    }
 
     fn l(at_ms: u32, text: &str) -> LyricLine {
         LyricLine { at_ms, text: text.into() }
@@ -277,26 +260,6 @@ mod tests {
         assert_eq!(parse_lrc("[offset:-1]\n[71582:47.295]x"), [l(u32::MAX, "x")]);
     }
 
-    #[test]
-    fn short_video_markers_only_match_whole_words() {
-        assert_eq!(strip_noise("Song (Birthday Mix) [HD]"), "Song (Birthday Mix)");
-        assert_eq!(strip_noise("Song (Nightdrive) [4K MV]"), "Song (Nightdrive)");
-        assert_eq!(strip_noise("Song [Official Visualizer]"), "Song");
-    }
-
-    #[test]
-    fn a_later_hyphen_in_a_track_name_does_not_replace_the_artist() {
-        let (song, artist) = clean_terms("Ada — June - Live (Official Audio)", "channel");
-        assert_eq!(artist, "Ada");
-        assert_eq!(song, "June - Live");
-    }
-
-    #[test]
-    fn a_suffix_without_an_artist_does_not_make_the_query_empty() {
-        assert_eq!(clean_terms("Song [HD]", "VEVO"), ("Song".into(), "VEVO".into()));
-        assert_eq!(clean_terms("Song", "AdaVeVo"), ("Song".into(), "Ada".into()));
-        assert_eq!(clean_terms("Song", "Ada - Topic"), ("Song".into(), "Ada".into()));
-    }
 }
 
 #[cfg(test)]
@@ -317,5 +280,55 @@ mod live {
         };
         let lines = lookup(&q).expect("request works");
         assert!(lines.len() > 20, "got {} lines", lines.len());
+    }
+
+    /// Titles as video sites give them; says only how many lines were found.
+    /// The server allows only so many questions a minute: not to be run often.
+    #[test]
+    #[ignore]
+    fn live_lookup_with_titles_of_videos() {
+        let cases = [
+            ("Arabic Kuthu - Lyric Video | Beast | Thalapathy Vijay | Nelson | Anirudh", "Sun TV", 280, true),
+            ("BEAST - Arabic Kuthu Official Lyric Video | Thalapathy Vijay | Anirudh Ravichander", "Sun TV", 280, true),
+            ("Arabic Kuthu (From \"Beast\")", "Anirudh Ravichander - Topic", 280, true),
+            ("Arabic Kuthu (From \"Beast\")", "Anirudh Ravichander & Jonita Gandhi", 280, true),
+            ("Kesariya", "Sony Music India", 268, true),
+            ("Kesariya - Brahmāstra | Ranbir Kapoor | Alia Bhatt | Pritam | Arijit Singh | Amitabh Bhattacharya", "Sony Music India", 268, true),
+            ("JAILER - Hukum Lyric Video | Superstar Rajinikanth | Sun Pictures | Anirudh | Nelson", "Sun TV", 208, true),
+            ("Master - Vaathi Coming Lyric Video | Thalapathy Vijay | Anirudh Ravichander", "Sony Music South", 228, true),
+            ("Tum Hi Ho Aashiqui 2 Full Song With Lyrics | Aditya Roy Kapur, Shraddha Kapoor", "T-Series", 262, false),
+            ("LYRICAL: Tum Hi Ho | Aashiqui 2 | Arijit Singh", "T-Series", 262, true),
+            ("The Weeknd - Blinding Lights (Official Audio)", "TheWeekndVEVO", 200, true),
+            ("Ed Sheeran - Perfect (Official Music Video)", "Ed Sheeran", 280, true),
+            ("Blinding Lights", "The Weeknd", 200, true),
+            // Nothing may be found for these.
+            ("Perfect", "Sun TV", 280, false),
+            ("Arabic Kuthu | Cover | Anirudh", "Some Channel", 280, false),
+            ("Arabic Kuthu - Lyric Video | Beast | Anirudh", "Sun TV", 300, false),
+            ("Blinding Lights", "Lena Marsh Nobody", 200, false),
+            ("How to fix a bicycle | Part 2", "Some Channel", 280, false),
+        ];
+        let next = std::sync::Mutex::new(cases.iter());
+        let wrong = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..3 {
+                s.spawn(|| {
+                    unsafe {
+                        let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+                    }
+                    loop {
+                        let Some(&(title, artist, secs, want)) = next.lock().unwrap().next() else { break };
+                        let q = TrackQuery { key: (title.into(), artist.into()), album: String::new(), duration_ms: secs * 1000 };
+                        let at = std::time::Instant::now();
+                        let n = patiently(&q).map(|l| l.len());
+                        println!("{} {n:?} {:.1}s {title} | {artist}", if n.as_ref().is_ok_and(|n| (*n > 0) == want) { "ok   " } else { "WRONG" }, at.elapsed().as_secs_f32());
+                        if !n.is_ok_and(|n| (n > 0) == want) {
+                            wrong.lock().unwrap().push(title);
+                        }
+                    }
+                });
+            }
+        });
+        assert!(wrong.lock().unwrap().is_empty(), "{:?}", wrong.lock().unwrap());
     }
 }
