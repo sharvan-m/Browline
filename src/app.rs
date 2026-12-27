@@ -745,6 +745,7 @@ impl App {
         };
         app.resize_content()?;
         taskbar::sync(&app.cfg.current, &app.dev, &app.tx);
+        crate::lineup::sync(&app.cfg.current, &app.dev);
         app.update_foreground_watch();
         app.presence = app.compute_presence();
         app.place(app.rest_size(), false)?;
@@ -1786,7 +1787,9 @@ impl App {
             let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev };
             changed |= p.on_event(e, &mut ctx);
         }
-        let after = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
+        let live = self.panels.iter().find_map(|p| p.live());
+        let after = live.as_ref().map(|l| l.color);
+        taskbar::on_song(live);
         // About to change size: drawn again once it has.
         if !self.rest_changed() {
             if needs_redraw(self.size, changed, before, after) {
@@ -2105,6 +2108,12 @@ impl App {
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
+            AppEvent::MusicButton(a) => {
+                let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd: self.tx.hwnd(), dev: &self.dev };
+                if let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Music) {
+                    p.on_action(&Action::Music(a), &mut ctx);
+                }
+            }
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::NoPlayer(name) => self.note('\u{E8D6}', &trf("{} isn't open", &[&name]), tr("Start it, then click the song again")),
             AppEvent::Tool(n) => {
@@ -2322,6 +2331,7 @@ impl App {
         self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;
         taskbar::sync(cfg, &self.dev, &self.tx);
+        crate::lineup::sync(cfg, &self.dev);
         let new_order = panel_ids(cfg);
         let old_order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         if new_order != old_order {
@@ -3371,6 +3381,7 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        crate::lineup::shutdown();
         taskbar::shutdown();
         tools::convert::end();
         foreground::stop();

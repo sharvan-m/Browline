@@ -18,6 +18,7 @@ mod focus;
 mod kept;
 mod launch;
 mod layout;
+mod lineup;
 mod log;
 mod monitors;
 mod music;

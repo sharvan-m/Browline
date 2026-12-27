@@ -7,6 +7,7 @@ use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLog
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
+use super::edit::toml_string;
 use crate::window::hotkeys::Hotkey;
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
@@ -44,6 +45,8 @@ pub enum Control {
     Player,
     /// The languages as chips (`general.language`).
     Language,
+    /// The complete looks to click (`super::looks`).
+    Looks,
 }
 
 pub struct Row {
@@ -54,6 +57,8 @@ pub struct Row {
     pub apart: bool,
     /// When it can be changed; always without one.
     pub needs: Option<fn(&Config) -> bool>,
+    /// The section it begins: its name, and what it is about.
+    pub head: Option<(&'static str, &'static str)>,
 }
 
 impl Row {
@@ -67,6 +72,14 @@ impl Row {
         Row { needs: Some(on), ..self }
     }
 
+    /// Its usual value when it has another now: what "Back to usual" writes.
+    pub fn usual(&self, now: &Config, usual: &Config) -> Option<String> {
+        if self.locked(now) {
+            return None;
+        }
+        self.control.value(usual).filter(|u| self.control.value(now).is_some_and(|v| v != *u))
+    }
+
     pub fn locked(&self, cfg: &Config) -> bool {
         self.needs.is_some_and(|on| !on(cfg))
     }
@@ -76,6 +89,26 @@ impl Control {
     /// A switch: pressing anywhere on its row flips it.
     pub fn flips(&self) -> bool {
         matches!(self, Control::Toggle { .. } | Control::Panel(_))
+    }
+
+    /// The key it writes, if it is one key: its table and its name.
+    pub fn key(&self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Control::Toggle { table, key, .. } | Control::Choice { table, key, .. } | Control::Slider { table, key, .. } => Some((table, key)),
+            Control::Themes => Some(("", "theme")),
+            _ => None,
+        }
+    }
+
+    /// Its value in `c`, as config.toml writes it.
+    pub fn value(&self, c: &Config) -> Option<String> {
+        match self {
+            Control::Toggle { get, .. } => Some(get(c).to_string()),
+            Control::Choice { get, .. } => Some(toml_string(get(c))).filter(|v| v != "\"\""),
+            Control::Slider { get, step, .. } => Some(slider_toml(get(c), *step)),
+            Control::Themes => Some(toml_string(&c.theme)),
+            _ => None,
+        }
     }
 
     /// Shows more than one line of things, so it has a card to itself.
@@ -92,6 +125,7 @@ impl Control {
                 | Control::Calendars
                 | Control::Language
                 | Control::Player
+                | Control::Looks
         )
     }
 }
@@ -107,7 +141,7 @@ pub struct Page {
 }
 
 fn row(label: &'static str, desc: &'static str, control: Control) -> Row {
-    Row { label, desc, control, apart: false, needs: None }
+    Row { label, desc, control, apart: false, needs: None, head: None }
 }
 
 /// The dock's settings: all but its own switch wait until that is on.
@@ -123,7 +157,7 @@ pub fn cards(rows: &[Row]) -> Vec<Range<usize>> {
         let joins = i > 0 && {
             let prev = &rows[i - 1];
             let tab = |c: &Control| matches!(c, Control::Panel(_));
-            !r.apart && !r.control.is_block() && !prev.control.is_block() && tab(&r.control) == tab(&prev.control)
+            !r.apart && r.head.is_none() && !r.control.is_block() && !prev.control.is_block() && tab(&r.control) == tab(&prev.control)
         };
         match out.last_mut() {
             Some(card) if joins => card.end = i + 1,
@@ -378,12 +412,13 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(
                     k!("Shape"),
-                    k!("Hang from the edge like the notch, or float above it"),
+                    k!("Two lenses joined by the glasses, one that hangs from the edge, or one that floats"),
                     Control::Choice {
                         table: "taskbar",
                         key: "shape",
-                        options: &[("notch", k!("Notch")), ("island", k!("Island"))],
+                        options: &[("frame", k!("Glasses")), ("notch", k!("Notch")), ("island", k!("Island"))],
                         get: |c| match c.taskbar.shape {
+                            BarShape::Frame => "frame",
                             BarShape::Notch => "notch",
                             BarShape::Island => "island",
                         },
@@ -493,6 +528,11 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
                 row(
+                    k!("Come out for attention"),
+                    k!("An app that calls for you brings the hidden taskbar out for a moment. Off, it only gets a small mark"),
+                    toggle("taskbar", "attention", |c| c.taskbar.attention),
+                ),
+                row(
                     k!("Start button"),
                     k!("Browline's glasses, or the Windows logo"),
                     Control::Choice {
@@ -511,13 +551,17 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Keyboard language"), k!("Shown when you have more than one; a click switches"), toggle("taskbar", "language", |c| c.taskbar.language)),
                 row(k!("IME mode"), k!("Whether a Chinese, Japanese or Korean keyboard types its own letters or English"), toggle("taskbar", "ime", |c| c.taskbar.ime)),
                 row(
-                    k!("Battery opens"),
-                    k!("Browline's controls on the island, or Windows' quick settings"),
+                    k!("Quick settings"),
+                    k!("What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'"),
                     Control::Choice {
                         table: "taskbar",
                         key: "battery",
-                        options: &[("island", k!("Island")), ("windows", k!("Windows"))],
-                        get: |c| if c.taskbar.battery == BatteryOpens::Windows { "windows" } else { "island" },
+                        options: &[("panel", k!("Browline")), ("island", k!("Island")), ("windows", k!("Windows"))],
+                        get: |c| match c.taskbar.battery {
+                            BatteryOpens::Panel => "panel",
+                            BatteryOpens::Island => "island",
+                            BatteryOpens::Windows => "windows",
+                        },
                     },
                 ),
                 row(
@@ -557,6 +601,20 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, 150.0, 10.0, "%", |c| c.taskbar.icons.clamp(100.0, 150.0))),
                 row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 24.0, 1.0, "", |c| c.taskbar.gap.clamp(0.0, 24.0))),
             ]),
+        },
+        Page {
+            title: k!("Recent apps"),
+            glyph: '\u{E7C4}',
+            subtitle: k!("Alt+Tab with live pictures, in the middle of the screen"),
+            colour: Rgba(0x3E, 0x9B, 0xD6, 0xFF),
+            rows: vec![
+                row(
+                    k!("Browline's Alt+Tab"),
+                    k!("Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answers"),
+                    toggle("recent", "enabled", |c| c.recent.enabled),
+                ),
+                row(k!("One app's windows"), k!("Alt and the key above Tab"), toggle("recent", "same_app", |c| c.recent.same_app)),
+            ],
         },
         Page {
             title: k!("Tabs"),
@@ -678,6 +736,66 @@ pub fn pages() -> Vec<Page> {
     ]
 }
 
+/// The settings as they are when nobody has changed any, with the theme
+/// `now` has: some follow the theme.
+pub fn usual_for(now: &Config) -> Config {
+    crate::config::parse(&format!("theme = {}\n", toml_string(&now.theme))).unwrap_or_default()
+}
+
+/// What the column on the left shows: the pages in six groups, each a few
+/// sections one under the other.
+pub fn groups() -> Vec<Page> {
+    let mut all = pages();
+    let mut take = |title: &str| {
+        let at = all.iter().position(|p| p.title == title).expect("a page of this name");
+        all.remove(at)
+    };
+    let section = |title, about, mut rows: Vec<Row>| {
+        if let Some(first) = rows.first_mut() {
+            first.head = Some((title, about));
+        }
+        rows
+    };
+    let whole = |p: Page| section(p.title, p.subtitle, p.rows);
+
+    // Starting, updates and the language are no matter of the notch.
+    let mut general = take("General");
+    let language = general.rows.pop().expect("its last row");
+    let closed = general.rows.split_off(3);
+    general.rows.push(language);
+
+    let mut look = take("Appearance");
+    let mut bar = take("Taskbar");
+    let speed = bar.rows.iter().position(|r| r.control.key() == Some(("taskbar", "speed"))).expect("how fast it moves");
+    let speed = bar.rows.remove(speed);
+    let clock = look.rows.iter().position(|r| r.control.key() == Some(("island", "collapsed_w"))).unwrap_or(look.rows.len());
+    look.rows.insert(clock, speed.apart());
+    let mut looks = section(k!("Complete looks"), k!("One click changes the theme, the notch, the clock and the taskbar together"), vec![row("", "", Control::Looks)]);
+    looks.extend(section(k!("Details"), look.subtitle, look.rows));
+
+    let join = |parts: Vec<Vec<Row>>| parts.into_iter().flatten().collect::<Vec<Row>>();
+    let opening = take("Behaviour");
+    let opening = section(k!("Opening"), opening.subtitle, opening.rows);
+    let notch = join(vec![section(k!("Closed"), k!("Where the notch is, and what it shows"), closed), opening, whole(take("Popups")), whole(take("Tabs"))]);
+    let recent = whole(take("Recent apps"));
+    let more = join(vec![
+        section(general.title, k!("Starting, updates and the language"), general.rows),
+        whole(take("Music")),
+        whole(take("Calendar")),
+        whole(take("Clipboard")),
+        whole(take("Notifications")),
+        whole(take("Data & about")),
+    ]);
+    let group = |title, glyph, rows| Page { title, glyph, subtitle: "", colour: Rgba(0, 0, 0, 0), rows };
+    vec![
+        group(k!("Look"), '\u{E790}', looks),
+        group(k!("Notch"), '\u{E7F4}', notch),
+        group(bar.title, bar.glyph, whole(bar)),
+        group(k!("Recent apps"), '\u{E7C4}', recent),
+        group(k!("More"), '\u{E712}', more),
+    ]
+}
+
 /// The `panels` list after switching `name` on or off; switched-on tabs go
 /// back to their usual place relative to the others.
 pub fn toggle_panel(current: &[String], name: &str, on: bool) -> Vec<String> {
@@ -725,7 +843,7 @@ pub fn is_glass(b: Backdrop) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::edit::{set_value, toml_string};
+    use crate::settings::edit::set_value;
 
     #[test]
     fn every_row_writes_a_key_the_config_accepts() {
@@ -785,7 +903,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "attention", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 
@@ -808,6 +926,33 @@ mod tests {
         assert_eq!(toggle_panel(&cur, "taskmgr", true), ["music", "taskmgr", "clipboard"]);
         assert_eq!(toggle_panel(&cur, "music", false), ["clipboard"]);
         assert_eq!(toggle_panel(&cur, "music", true), ["music", "clipboard"]);
+    }
+
+    #[test]
+    fn every_setting_is_in_one_group_and_every_section_has_a_name() {
+        let groups = groups();
+        let keys = |all: &[Page]| {
+            let mut v: Vec<String> = all.iter().flat_map(|p| &p.rows).map(|r| format!("{} {:?}", r.label, r.control.key())).filter(|k| k != " None").collect();
+            v.sort();
+            v
+        };
+        assert_eq!(keys(&groups), keys(&pages()), "none lost, none twice");
+        for g in &groups {
+            assert!(g.rows[0].head.is_some(), "{}", g.title);
+            assert!(g.rows.iter().filter_map(|r| r.head).all(|(name, about)| !name.is_empty() && !about.is_empty()), "{}", g.title);
+        }
+    }
+
+    #[test]
+    fn only_what_was_changed_goes_back_to_usual() {
+        let usual = |text: &str| {
+            let now = crate::config::parse(text).unwrap();
+            let plain = usual_for(&now);
+            groups().into_iter().flat_map(|p| p.rows).filter_map(|r| r.usual(&now, &plain).map(|v| (r.control.key().unwrap().1, v))).collect::<Vec<_>>()
+        };
+        assert_eq!(usual(""), []);
+        assert_eq!(usual("[island]\nclock_style = \"neon\"\n[popups]\nmic = false\n"), [("clock_style", "\"simple\"".to_string()), ("mic", "true".into())]);
+        assert!(usual("theme = \"ocean\"").is_empty(), "a theme's own corners are usual with it");
     }
 
     fn cards_of(title: &str) -> Vec<std::ops::Range<usize>> {

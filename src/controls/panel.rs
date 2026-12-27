@@ -843,9 +843,36 @@ impl ControlsPanel {
         hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
     }
 
-    fn draw_tiles(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
+    /// How high it is beside the dock (`draw_tall`): two sliders one over
+    /// the other, three rows of four switches and the foot.
+    pub const TALL: f32 = 2.0 * PILL_H + GAP + 14.0 + 3.0 * TILE_MAX_H + 12.0 + FOOT_H;
+
+    /// The same as the tab, for a narrow panel.
+    pub fn draw_tall(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        let Some(st) = self.state.clone().filter(|_| self.detail.is_none() && !self.apps_open && !self.outputs_open) else {
+            return self.draw_all(p, area, hits);
+        };
+        let volume = RectF { h: PILL_H, ..area };
+        let brightness = RectF { y: volume.y + PILL_H + GAP, ..volume };
+        self.draw_volume(p, volume, &st, hits);
+        self.draw_brightness(p, brightness, &st, hits);
+        let foot = RectF { y: area.y + area.h - FOOT_H, h: FOOT_H, ..area };
+        let y = brightness.y + PILL_H + 14.0;
+        self.draw_tiles(p, RectF { y, h: foot.y - 12.0 - y, ..area }, &st, 4, hits);
+        self.draw_footer(p, foot, &st, hits);
+    }
+
+    /// Looks at the devices from now on; the news come as `AppEvent::Controls`.
+    pub fn start(&mut self, tx: &crate::events::EventSender) {
+        self.open = true;
+        if self.service.is_none() {
+            self.service = Some(Service::start(tx.clone()));
+        }
+    }
+
+    fn draw_tiles(&self, p: &mut Painter, r: RectF, st: &ControlsState, columns: usize, hits: &mut Vec<HitRegion>) {
         let all = present_first(tiles(st));
-        for (t, cell) in all.iter().zip(tile_cells(r, all.len())) {
+        for (t, cell) in all.iter().zip(tile_cells(r, all.len(), columns)) {
             draw_tile(p, cell, t, hits);
         }
     }
@@ -955,11 +982,11 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
 }
 
 /// Where `n` round buttons go in `r`, each with the room for its name.
-fn tile_cells(r: RectF, n: usize) -> Vec<RectF> {
-    let rows = n.div_ceil(TILE_COLUMNS).max(1) as f32;
-    let (w, h) = (r.w / TILE_COLUMNS as f32, (r.h / rows).min(TILE_MAX_H));
+fn tile_cells(r: RectF, n: usize, columns: usize) -> Vec<RectF> {
+    let rows = n.div_ceil(columns).max(1) as f32;
+    let (w, h) = (r.w / columns as f32, (r.h / rows).min(TILE_MAX_H));
     let top = r.y + (r.h - rows * h) / 2.0;
-    (0..n).map(|i| RectF { x: r.x + (i % TILE_COLUMNS) as f32 * w, y: top + (i / TILE_COLUMNS) as f32 * h, w, h }).collect()
+    (0..n).map(|i| RectF { x: r.x + (i % columns) as f32 * w, y: top + (i / columns) as f32 * h, w, h }).collect()
 }
 
 /// A name that doesn't fit gets smaller letters, down to a size that can
@@ -1112,46 +1139,8 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
     }
 }
 
-impl Panel for ControlsPanel {
-    fn id(&self) -> PanelId {
-        PanelId::Controls
-    }
-
-    #[cfg(test)]
-    fn waits(&self) -> bool {
-        self.state.is_none()
-    }
-
-    /// The first look at the devices takes a while; later openings show what
-    /// was there last until the new one comes.
-    fn on_near(&mut self, ctx: &mut Ctx) {
-        if self.state.is_none() && self.service.is_none() {
-            self.service = Some(Service::start(ctx.tx.clone()));
-        }
-    }
-
-    fn on_open(&mut self, ctx: &mut Ctx) {
-        self.open = true;
-        if self.service.is_none() {
-            self.service = Some(Service::start(ctx.tx.clone()));
-        }
-    }
-
-    fn on_close(&mut self, _ctx: &mut Ctx) {
-        // Dropping the service ends its thread.
-        self.service = None;
-        self.open = false;
-        self.dragging = None;
-        self.last_send = None;
-        self.outputs_open = false;
-        self.outputs_scroll = 0.0;
-        self.apps_open = false;
-        self.apps_scroll = 0.0;
-        self.detail = None;
-        self.pending = None;
-    }
-
-    fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+impl ControlsPanel {
+    fn draw_all(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let Some(st) = self.state.clone() else {
             let t = TextStyle { size: 12.5, color: p.theme.subtext, align: Align::Center, ..TextStyle::default() };
             return p.text(tr("Loading controls…"), area, &t);
@@ -1172,13 +1161,13 @@ impl Panel for ControlsPanel {
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
             let y = top.y + top.h + GAP;
-            self.draw_tiles(p, RectF { y, h: body.y + body.h - y, ..body }, &st, hits);
+            self.draw_tiles(p, RectF { y, h: body.y + body.h - y, ..body }, &st, TILE_COLUMNS, hits);
         }
         self.draw_footer(p, foot, &st, hits);
     }
 
-    fn on_action(&mut self, a: &Action, _ctx: &mut Ctx) -> bool {
-        let Action::Ctl(a) = a else { return false };
+    /// Does what a click asks; true: draw again.
+    pub fn act_on(&mut self, a: &CtlAction) -> bool {
         match a {
             CtlAction::Slider(_) => false,
             CtlAction::Slide(s, f, done) => self.slide(*s, *f, *done),
@@ -1252,21 +1241,7 @@ impl Panel for ControlsPanel {
         }
     }
 
-    fn smooth_wheel(&self) -> bool {
-        true
-    }
-
-    fn set_scroll(&mut self, offset: f32) {
-        if self.detail.is_some() {
-            self.detail_scroll = offset;
-        } else if self.apps_open {
-            self.apps_scroll = offset;
-        } else if self.outputs_open {
-            self.outputs_scroll = offset;
-        }
-    }
-
-    fn on_wheel(&mut self, delta: i32) -> bool {
+    pub fn wheel(&mut self, delta: i32) -> bool {
         let step = delta as f32 / 120.0 * WHEEL_STEP;
         if self.detail.is_some() {
             self.detail_scroll = (self.detail_scroll - step).max(0.0);
@@ -1283,7 +1258,8 @@ impl Panel for ControlsPanel {
         false
     }
 
-    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+    /// News of the devices; true: draw again.
+    pub fn take(&mut self, e: &AppEvent) -> bool {
         match e {
             AppEvent::Controls(s) => {
                 if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
@@ -1321,11 +1297,105 @@ impl Panel for ControlsPanel {
     }
 }
 
+impl Panel for ControlsPanel {
+    fn id(&self) -> PanelId {
+        PanelId::Controls
+    }
+
+    #[cfg(test)]
+    fn waits(&self) -> bool {
+        self.state.is_none()
+    }
+
+    /// The first look at the devices takes a while; later openings show what
+    /// was there last until the new one comes.
+    fn on_near(&mut self, ctx: &mut Ctx) {
+        if self.state.is_none() && self.service.is_none() {
+            self.service = Some(Service::start(ctx.tx.clone()));
+        }
+    }
+
+    fn on_open(&mut self, ctx: &mut Ctx) {
+        self.start(ctx.tx);
+    }
+
+    fn on_close(&mut self, _ctx: &mut Ctx) {
+        // Dropping the service ends its thread.
+        self.service = None;
+        self.open = false;
+        self.dragging = None;
+        self.last_send = None;
+        self.outputs_open = false;
+        self.outputs_scroll = 0.0;
+        self.apps_open = false;
+        self.apps_scroll = 0.0;
+        self.detail = None;
+        self.pending = None;
+    }
+
+    fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        self.draw_all(p, area, hits);
+    }
+
+    fn on_action(&mut self, a: &Action, _ctx: &mut Ctx) -> bool {
+        matches!(a, Action::Ctl(a) if self.act_on(a))
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    fn set_scroll(&mut self, offset: f32) {
+        if self.detail.is_some() {
+            self.detail_scroll = offset;
+        } else if self.apps_open {
+            self.apps_scroll = offset;
+        } else if self.outputs_open {
+            self.outputs_scroll = offset;
+        }
+    }
+
+    fn on_wheel(&mut self, delta: i32) -> bool {
+        self.wheel(delta)
+    }
+
+    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+        self.take(e)
+    }
+}
+
 /// Mute glyph and volume slider rects for one row in the per-app volume list.
 fn app_row_rects(body: RectF, y: f32) -> (RectF, RectF) {
     let mute = RectF { x: body.x, y: y + 15.0, w: 20.0, h: 20.0 };
     let bar = RectF { x: body.x + 24.0, y: y + 17.0, w: (body.w - 24.0).max(0.0), h: 16.0 };
     (mute, bar)
+}
+
+#[cfg(test)]
+impl ControlsPanel {
+    /// With made-up devices, for the pictures.
+    pub fn made_up() -> Self {
+        let mut c = ControlsPanel::new();
+        c.state = Some(ControlsState {
+            volume: Some((0.62, false)),
+            brightness: Some(0.8),
+            bluetooth: Some(true),
+            airplane: Some(false),
+            energy_saver: Some(false),
+            night_light: Some(true),
+            hotspot: Some(false),
+            nearby: Some(false),
+            battery: Some((84, false)),
+            bt_connected: Some(("Headphones".into(), Some(72))),
+            outputs: [("Speakers", true), ("Headphones", false)].map(|(n, d)| crate::controls::audio::Output { id: n.into(), name: n.into(), default: d }).to_vec(),
+            mic_muted: Some(false),
+            wifi: Some(true),
+            wifi_name: Some("Home".into()),
+            apps: [("Browser", 0.8), ("Music", 0.55), ("Chat", 0.3)].map(|(n, l)| crate::controls::audio::AppVolume { key: n.into(), name: n.into(), level: l, muted: false, active: true }).to_vec(),
+            ..ControlsState::default()
+        });
+        c
+    }
 }
 
 #[cfg(test)]
@@ -1336,7 +1406,7 @@ mod tests {
     fn every_switch_is_there_at_once_in_even_rows() {
         for (w, h) in [(482.0, 124.0), (500.0, 260.0)] {
             let r = super::RectF { x: 14.0, y: 40.0, w, h };
-            let cells = super::tile_cells(r, 12);
+            let cells = super::tile_cells(r, 12, super::TILE_COLUMNS);
             assert_eq!((cells.len(), cells[6].x), (12, cells[0].x));
             for c in &cells {
                 assert!(c.h >= super::TILE_ROUND + super::TILE_NAME_GAP + super::TILE_NAME_H && c.h <= super::TILE_MAX_H, "{}", c.h);
@@ -1525,21 +1595,7 @@ mod tests {
     #[test]
     #[ignore = "a picture for the README"]
     fn picture_controls() {
-        let mut c = ControlsPanel::new();
-        c.state = Some(ControlsState {
-            volume: Some((0.62, false)),
-            brightness: Some(0.8),
-            bluetooth: Some(true),
-            airplane: Some(false),
-            energy_saver: Some(false),
-            night_light: Some(true),
-            hotspot: Some(false),
-            nearby: Some(false),
-            battery: Some((84, false)),
-            bt_connected: Some(("Headphones".into(), Some(72))),
-            outputs: vec![crate::controls::audio::Output { id: String::new(), name: "Speakers".into(), default: true }],
-            ..state()
-        });
+        let mut c = ControlsPanel::made_up();
         crate::ui::painter::shot::tab(PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
         if let Some(st) = &mut c.state {
             (st.volume, st.brightness, st.screens) = (Some((0.3, true)), Some(0.12), 2);

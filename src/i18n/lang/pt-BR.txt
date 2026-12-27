@@ -33,7 +33,6 @@ Area	Área
 Auto	Automático
 Auto-hide	Ocultar automaticamente
 Background	Tela de fundo
-Battery opens	A bateria abre
 Behaviour	Comportamento
 Black	Preto
 Bluetooth	Bluetooth
@@ -170,7 +169,6 @@ Ghibli	Ghibli
 Glass	Vidro
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook ou Todoist, pelo link secreto
 Graphite	Grafite
-Hang from the edge like the notch, or float above it	Preso à borda como o notch, ou flutuando acima dela
 Heavy rain	Chuva forte
 Hidden (password). Click to copy it again.	Oculto (senha). Clique para copiar de novo.
 Hidden on screen and encrypted for your Windows account	Ocultas na tela e criptografadas para sua conta do Windows
@@ -357,7 +355,6 @@ Browline is still in use: {}	O Browline ainda está em uso: {}
 Browline is still running and couldn't be closed: {}	O Browline ainda está em execução e não pôde ser fechado: {}
 Browline isn't in that folder any more	O Browline não está mais nessa pasta
 Browline needs Windows 11, or Windows 10 version 2004 or later.	O Browline requer o Windows 11 ou o Windows 10 versão 2004 ou posterior.
-Browline's controls on the island, or Windows' quick settings	Os controles do Browline na ilha ou as configurações rápidas do Windows
 Browline's own dock	O dock do próprio Browline
 Popup time	Tempo dos pop-ups
 Popups	Pop-ups
@@ -706,7 +703,6 @@ Browline's glasses, or the Windows logo	Os óculos do Browline ou o logotipo do 
 Licence	Licença
 Picture	Imagem
 This is Browline {}	Este é o Browline {}
-Glasses	Óculos
 Empty	Vazio
 Keeps the time in view even when a fullscreen app is open	A hora continua visível mesmo com um app em tela cheia
 Update by itself	Atualizar sozinho
@@ -882,3 +878,16 @@ With their battery, when they tell Windows	Com a bateria deles, quando informam 
 left	restantes
 until full	até completar
 until {}%	até {}%
+An app that calls for you brings the hidden taskbar out for a moment. Off, it only gets a small mark	Um app que chama você traz a barra oculta por um momento. Desligado, ele só ganha uma pequena marca
+Come out for attention	Aparecer para avisar
+Glasses	Óculos
+Two lenses joined by the glasses, one that hangs from the edge, or one that floats	Duas lentes unidas pelos óculos, uma presa à borda ou uma flutuante
+Recent apps	Apps recentes
+Alt+Tab with live pictures, in the middle of the screen	Alt+Tab com imagens ao vivo, no meio da tela
+Browline's Alt+Tab	Alt+Tab do Browline
+Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answers	Um toque rápido troca na hora; segure Alt para ver suas janelas. Desligado, o do Windows responde
+One app's windows	Janelas de um app
+Alt and the key above Tab	Alt e a tecla acima do Tab
+No window by that name	Nenhuma janela com esse nome
+What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	O que um clique no som ou na bateria e Win+A abrem: o painel do Browline, a ilha ou o do Windows
+Browline	Browline

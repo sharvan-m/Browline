@@ -1,6 +1,6 @@
 //! The Settings window: a normal app window with Windows 11 acrylic glass,
-//! a sidebar of pages with coloured icons, and rows of switches, choices
-//! and sliders grouped into glass cards. Every change is
+//! a column of six groups on the left with a search on top, and rows of
+//! switches, choices and sliders beside it. Every change is
 //! written straight into config.toml, which the island already watches, so
 //! it applies live.
 
@@ -27,33 +27,36 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_APP, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_APP, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use super::apps::{self, PlayerHit};
 use super::calendars::{self, CalHit, PROVIDERS};
-use super::edit::{SaveError, toml_array, toml_string};
+use super::edit::{Before, Change, SaveError, toml_array, toml_string};
+use super::looks;
+use super::mine::{self, Idea};
+use super::search;
 use crate::calendar::feeds::{self, Check};
-use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
+use super::model::{Control, Page, Row, cards, chosen_language, languages, groups, needs, slider_toml, slider_value, toggle_panel, usual_for};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, white, ground, faint, lit};
 use crate::backup;
-use crate::config::{self, Config, Idle, Rgba, Nav, Shape};
+use crate::config::{self, Config, Nav, Rgba};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::update::Status;
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
+use crate::ui::motion::Spring;
 use crate::ui::touch;
 
 const CLASS: PCWSTR = w!("BrowlineSettings");
-const START_W: f32 = 940.0;
-const START_H: f32 = 660.0;
-const MIN_W: f32 = 780.0;
-const MIN_H: f32 = 520.0;
-const PAD: f32 = 28.0;
+const START_W: f32 = 1000.0;
+const START_H: f32 = 720.0;
+const MIN_W: f32 = 860.0;
+const MIN_H: f32 = 620.0;
 /// The colour of what went wrong.
 /// Over a setting that waits for another one: the window's ground, half there.
 fn shut() -> Rgba {
@@ -62,22 +65,34 @@ fn shut() -> Rgba {
 }
 const TROUBLE: Rgba = Rgba(0xFF, 0x8A, 0x8A, 0xFF);
 /// Pages get no wider than this, however wide the window.
-const CONTENT_MAX_W: f32 = 1400.0;
-/// Between two cards.
-const CARD_GAP: f32 = 18.0;
-/// Room left under the last card when scrolled to the end.
-const BOTTOM_ROOM: f32 = 28.0;
+const CONTENT_MAX_W: f32 = 860.0;
+/// Between two groups of rows, and before a section after another.
+const CARD_GAP: f32 = 20.0;
+const SECTION_GAP: f32 = 16.0;
+/// A section's name and what it is about.
+const HEAD_H: f32 = 66.0;
+/// Room left under the last row when scrolled to the end.
+const BOTTOM_ROOM: f32 = 32.0;
 const WHEEL_STEP: f32 = 60.0;
-/// The app's name, then the pages in lines under it, then what the page is
-/// about, and the page itself.
-const NAV_TOP: f32 = 58.0;
-const NAV_H: f32 = 34.0;
-const NAV_GAP: f32 = 4.0;
-const NAV_LEAST: f32 = 118.0;
-const NAV_ICON: f32 = 15.0;
-const SUBTITLE_H: f32 = 48.0;
-/// The island preview at the top of Appearance.
-const PREVIEW_H: f32 = 122.0;
+/// The column on the left, its search field and the groups in it.
+const SIDE_W: f32 = 216.0;
+const SIDE_PAD: f32 = 12.0;
+const FIELD_Y: f32 = 62.0;
+const FIELD_H: f32 = 34.0;
+const GROUPS_Y: f32 = 112.0;
+const GROUP_H: f32 = 38.0;
+const SECTION_H: f32 = 28.0;
+/// Under the sections of the group that is open.
+const SECTIONS_END: f32 = 8.0;
+/// The brow beside the current group.
+const BROW: (f32, f32) = (3.0, 20.0);
+/// The desktop in small on top of Look: it stays while the rest scrolls.
+const PREVIEW_H: f32 = 204.0;
+const PREVIEW_Y: f32 = 16.0;
+/// What the search found: one line each.
+const FOUND_H: f32 = 54.0;
+/// How long a setting that was gone to stays marked.
+const FOUND_MS: u64 = 1800;
 /// Windows' message when the pointer leaves the window.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// Set in a mouse message's wparam while the left button is down.
@@ -125,6 +140,24 @@ enum Hit {
     Project,
     CheckUpdate,
     InstallUpdate,
+    /// A section of the current group: its first row.
+    Section(usize),
+    /// The search field, emptying it, and one thing it found.
+    Search,
+    ClearSearch,
+    Go(usize, usize),
+    /// A setting's usual value again.
+    Usual(usize),
+    Undo,
+    /// A complete look (`looks::ALL`).
+    Whole(usize),
+    /// The small desktop: the pointer over it opens its notch.
+    Desk,
+    /// "Make it mine": its page, one tick, all that is ticked, and away.
+    Mine,
+    Tick(usize),
+    UseMine,
+    LeaveMine,
     /// Ask Claude Code for the limits again, or open its sign-in.
     CheckClaude,
     SignInClaude,
@@ -177,6 +210,131 @@ struct View {
     size: (f32, f32),
     /// The switch flipped last: its table, key, the side it went to, and when.
     flip: Option<(&'static str, &'static str, bool, Instant)>,
+    /// The settings nobody has changed, for "Back to usual".
+    usual: Config,
+    /// What the last change replaced.
+    undo: Option<Before>,
+    /// What is typed in the search field, whether it has the keys, and which
+    /// of the found ones Enter takes.
+    query: String,
+    typing: bool,
+    pick: usize,
+    /// The setting just gone to, and when.
+    found: Option<(usize, Instant)>,
+    /// The page's content came up then.
+    turned: Option<Instant>,
+    /// The group that was open before, and how far this one is unfolded
+    /// (0 to 100).
+    was: usize,
+    unfold: Spring,
+    /// Where the brow is, down the column.
+    brow: Spring,
+    /// How far the small desktop's notch is open (0 to 100).
+    desk: Spring,
+    /// When the springs last moved.
+    stepped: Option<Instant>,
+    /// The complete looks as they are.
+    looks: Vec<Config>,
+    /// What "Make it mine" suggests, while its page is up.
+    mine: Option<Vec<Idea>>,
+}
+
+impl View {
+    fn new(cfg: Config) -> View {
+        let usual = usual_for(&cfg);
+        let mut v = View {
+            pages: groups(), page: 0, cfg, scroll: 0.0, drag: None, provider: 0, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None,
+            usual, undo: None, query: String::new(), typing: false, pick: 0, found: None, turned: None, was: 0, unfold: Spring::still(100.0),
+            brow: Spring::default(), desk: Spring::default(), stepped: None, looks: looks::ALL.iter().map(looks::Whole::config).collect(), mine: None,
+        };
+        v.brow.jump(v.brow_place());
+        v
+    }
+
+    fn set_config(&mut self, cfg: Config) {
+        self.usual = usual_for(&cfg);
+        self.cfg = cfg;
+    }
+
+    /// Where the brow belongs once everything has come to rest.
+    fn brow_place(&self) -> f32 {
+        let r = self.places(1.0).groups[self.page];
+        r.y + r.h / 2.0
+    }
+
+    /// Opens a group, at the top.
+    fn turn_to(&mut self, page: usize) {
+        self.query.clear();
+        self.typing = false;
+        self.mine = None;
+        self.found = None;
+        self.scroll = 0.0;
+        self.turned = Some(Instant::now());
+        if page != self.page {
+            self.was = self.page;
+            self.page = page;
+            self.unfold.jump(0.0);
+            self.unfold.send(100.0);
+        }
+        self.brow.send(self.brow_place());
+    }
+
+    /// Goes to one setting and marks it for a moment.
+    fn go_to(&mut self, page: usize, row: usize) {
+        self.turn_to(page);
+        let y = self.stacked().0[row];
+        self.scroll = y - if self.pages[page].rows[row].head.is_some() { HEAD_H } else { 60.0 };
+        self.clamp_scroll();
+        self.found = Some((row, Instant::now()));
+    }
+
+    fn results(&self) -> Vec<(usize, usize)> {
+        search::find(&self.pages, &self.query)
+    }
+
+    /// Something still moves: the next frame will be another.
+    fn moving(&self) -> bool {
+        let recent = |t: Option<Instant>, ms: u64| t.is_some_and(|t| t.elapsed() < Duration::from_millis(ms));
+        self.unfold.moving()
+            || self.brow.moving()
+            || self.desk.moving()
+            || recent(self.flip.map(|f| f.3), widgets::SWITCH_MS)
+            || recent(self.found.map(|f| f.1), FOUND_MS)
+            || recent(self.turned, TURN_MS)
+    }
+
+    /// Moves everything on to now. With Windows' animations off it is there
+    /// at once.
+    fn step(&mut self) {
+        let dt = self.stepped.map_or(1.0 / 60.0, |t| t.elapsed().as_secs_f32());
+        let still = !crate::ui::hover::animations_on();
+        for s in [&mut self.unfold, &mut self.brow, &mut self.desk] {
+            if still {
+                s.jump(s.goal());
+            } else {
+                s.step(dt, 1.0);
+            }
+        }
+        if still {
+            self.turned = None;
+        }
+        if !self.moving() {
+            (self.flip, self.found, self.turned) = (None, None, None);
+        }
+        self.stepped = self.moving().then(Instant::now);
+    }
+}
+
+/// A page's content comes up a little after it was asked for.
+const TURN_MS: u64 = (crate::ui::motion::CONTENT_WAIT_MS + crate::ui::motion::CONTENT_MS) as u64;
+
+/// Where things are in the column.
+struct Places {
+    groups: Vec<RectF>,
+    /// The current group's sections: where, and their first rows.
+    sections: Vec<(RectF, usize)>,
+    mine: RectF,
+    undo: RectF,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -390,7 +548,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View::new(read_config()),
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -411,7 +569,7 @@ impl Win {
             }
             WM_ACTIVATE => {
                 // Pick up edits made in the file or the island meanwhile.
-                self.view.cfg = read_config();
+                self.view.set_config(read_config());
                 self.redraw();
                 return None;
             }
@@ -480,14 +638,23 @@ impl Win {
                 self.redraw();
             }
             WM_TIMER if wparam.0 == TIMER_SLIDE => {
-                let done = self.view.flip.is_none_or(|(.., at)| at.elapsed() >= Duration::from_millis(widgets::SWITCH_MS));
-                if done {
-                    self.view.flip = None;
+                self.view.step();
+                if !self.view.moving() {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_SLIDE);
                     }
                 }
                 self.redraw();
+            }
+            WM_CHAR => {
+                self.on_char(wparam.0 as u32);
+                self.animate();
+            }
+            WM_KEYDOWN => {
+                if !self.on_key(wparam.0 as u16) {
+                    return None;
+                }
+                self.animate();
             }
             WM_TIMER if wparam.0 == TIMER_CHECK => {
                 if feeds::check() != Check::Checking {
@@ -507,7 +674,7 @@ impl Win {
             }
             WM_REDRAW_NOW => self.redraw(),
             WM_REREAD_NOW => {
-                self.view.cfg = read_config();
+                self.view.set_config(read_config());
                 self.retitle();
                 self.redraw();
             }
@@ -531,7 +698,9 @@ impl Win {
         let was = (under(&self.hits, self.view.ptr.at), self.view.ptr.down);
         self.view.ptr = Pointer { at: Some(at), down };
         if (under(&self.hits, self.view.ptr.at), down) != was {
-            self.redraw();
+            let desk = matches!(self.hit_at(at), Some(Hit::Desk));
+            self.view.desk.send(if desk { 100.0 } else { 0.0 });
+            self.animate();
         }
     }
 
@@ -540,7 +709,8 @@ impl Win {
         let was = under(&self.hits, self.view.ptr.at);
         self.view.ptr = Pointer::default();
         if was.is_some() {
-            self.redraw();
+            self.view.desk.send(0.0);
+            self.animate();
         }
     }
 
@@ -583,9 +753,85 @@ impl Win {
     /// Slides the switch for `table`.`key` over to `on`.
     fn start_slide(&mut self, table: &'static str, key: &'static str, on: bool) {
         self.view.flip = Some((table, key, on, Instant::now()));
-        unsafe {
-            SetTimer(Some(self.hwnd), TIMER_SLIDE, SLIDE_FRAME_MS, None);
+        self.animate();
+    }
+
+    /// Draws frames for as long as something moves.
+    fn animate(&mut self) {
+        if self.view.moving() {
+            self.view.stepped.get_or_insert_with(Instant::now);
+            unsafe {
+                SetTimer(Some(self.hwnd), TIMER_SLIDE, SLIDE_FRAME_MS, None);
+            }
         }
+        self.redraw();
+    }
+
+    /// A letter typed anywhere in the window goes into the search.
+    fn on_char(&mut self, c: u32) {
+        const BACK: u32 = 8;
+        const ENTER: u32 = 13;
+        const ESC: u32 = 27;
+        const CTRL_F: u32 = 6;
+        const CTRL_Z: u32 = 26;
+        let v = &mut self.view;
+        match c {
+            BACK => {
+                v.query.pop();
+            }
+            ENTER => {
+                if let Some(&(page, row)) = v.results().get(v.pick) {
+                    v.go_to(page, row);
+                }
+                return;
+            }
+            ESC if v.mine.is_some() => return v.turn_to(v.page),
+            ESC => {
+                v.query.clear();
+                v.typing = false;
+            }
+            CTRL_F => v.typing = true,
+            CTRL_Z => return self.undo(),
+            _ => {
+                let Some(c) = char::from_u32(c).filter(|c| !c.is_control()) else { return };
+                // A space first is no search.
+                if c == ' ' && v.query.is_empty() {
+                    return;
+                }
+                if v.query.chars().count() < 60 {
+                    v.query.push(c);
+                }
+                v.typing = true;
+                v.mine = None;
+            }
+        }
+        v.pick = 0;
+        v.scroll = 0.0;
+    }
+
+    /// Whether the key did something.
+    fn on_key(&mut self, key: u16) -> bool {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_DOWN, VK_END, VK_HOME, VK_NEXT, VK_PRIOR, VK_UP};
+        let v = &mut self.view;
+        let page = v.size.1 - v.top() - 60.0;
+        match VIRTUAL_KEY(key) {
+            k @ (VK_DOWN | VK_UP) if !v.query.is_empty() => {
+                let n = v.results().len();
+                v.pick = if k == VK_DOWN { (v.pick + 1).min(n.saturating_sub(1)) } else { v.pick.saturating_sub(1) };
+                // It stays in sight.
+                let y = v.pick as f32 * FOUND_H;
+                let room = v.size.1 - v.top() - HEAD_H - FOUND_H;
+                v.scroll = v.scroll.clamp((y - room).max(0.0), y.max(0.0));
+            }
+            VK_DOWN => v.scroll += WHEEL_STEP,
+            VK_UP => v.scroll -= WHEEL_STEP,
+            VK_NEXT => v.scroll += page,
+            VK_PRIOR => v.scroll -= page,
+            VK_HOME => v.scroll = 0.0,
+            VK_END => v.scroll = f32::MAX,
+            _ => return false,
+        }
+        true
     }
 
     fn redraw(&mut self) {
@@ -610,13 +856,54 @@ impl Win {
 
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
+            if std::mem::take(&mut self.view.typing) {
+                self.redraw();
+            }
             return;
         };
         match hit {
-            Hit::Nav(i) => {
-                self.view.page = i;
+            Hit::Nav(i) => self.view.turn_to(i),
+            Hit::Section(row) => {
+                self.view.go_to(self.view.page, row);
+                self.view.found = None;
+            }
+            Hit::Search => self.view.typing = true,
+            Hit::ClearSearch => {
+                self.view.query.clear();
                 self.view.scroll = 0.0;
             }
+            Hit::Go(page, row) => self.view.go_to(page, row),
+            Hit::Usual(row) => {
+                let r = &self.view.pages[self.view.page].rows[row];
+                if let (Some((t, k)), Some(v)) = (r.control.key(), r.usual(&self.view.cfg, &self.view.usual)) {
+                    if r.control.flips() {
+                        self.start_slide(t, k, v == "true");
+                    }
+                    self.write(t, k, &v);
+                }
+            }
+            Hit::Undo => self.undo(),
+            Hit::Whole(i) => self.save(super::edit::save_all(&looks::ALL[i].changes())),
+            Hit::Desk => {}
+            Hit::Mine => {
+                self.view.turn_to(self.view.page);
+                self.view.mine = Some(mine::ideas(mine::look(), &self.view.cfg));
+            }
+            Hit::Tick(i) => {
+                if let Some(idea) = self.view.mine.as_mut().and_then(|m| m.get_mut(i)) {
+                    idea.ticked = !idea.ticked;
+                }
+            }
+            Hit::UseMine => {
+                let all: Vec<Change> = self.view.mine.iter().flatten().filter(|i| i.ticked).flat_map(|i| i.changes.clone()).collect();
+                if !all.is_empty() {
+                    self.save(super::edit::save_all(&all));
+                    if self.view.unsaved.is_none() {
+                        self.view.turn_to(0);
+                    }
+                }
+            }
+            Hit::LeaveMine => self.view.turn_to(self.view.page),
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
                 let value = on.to_string();
@@ -680,7 +967,7 @@ impl Win {
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(PlayerHit(id)) => self.write("music", "player", &toml_string(&id)),
         }
-        self.redraw();
+        self.animate();
     }
 
     fn on_calendar(&mut self, h: CalHit) {
@@ -735,13 +1022,28 @@ impl Win {
     }
 
     fn write_all(&mut self, table: &str, keys: &[(&str, &str)]) {
-        match super::edit::save_keys(table, keys) {
-            Ok(c) => {
+        let all: Vec<Change> = keys.iter().map(|(k, v)| (table.to_string(), k.to_string(), v.to_string())).collect();
+        self.save(super::edit::save_all(&all));
+    }
+
+    /// Takes back the last change.
+    fn undo(&mut self) {
+        if let Some(was) = self.view.undo.take() {
+            self.save(super::edit::put_back(&was));
+            // Back is where it was: nothing left to take back.
+            self.view.undo = None;
+        }
+    }
+
+    fn save(&mut self, saved: std::result::Result<(Config, Before), SaveError>) {
+        match saved {
+            Ok((c, before)) => {
                 // The words change at once; the island follows when it reads the file.
                 if crate::i18n::apply(&c.general.language) {
                     self.retitle();
                 }
-                self.view.cfg = c;
+                self.view.set_config(c);
+                self.view.undo = Some(before);
                 self.view.unsaved = None;
             }
             Err(e) => {
@@ -753,37 +1055,180 @@ impl Win {
 }
 
 impl View {
-    /// The whole window; `backdrop` when Windows paints no glass behind it.
+    /// The whole window.
     fn draw(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
         p.block(RectF { x: 0.0, y: 0.0, w, h }, ground());
-        if p.look().brow { p.block(RectF { x: 0.0, y: 0.0, w, h: 4.0 }, p.theme.accent); }
-        draw_brand(p);
-        for (i, (page, r)) in self.pages.iter().zip(nav_places(self.pages.len(), w)).enumerate() {
-            nav_item(p, r, self.ptr.look(r), i == self.page, page.glyph, tr(page.title));
-            hits.push((r, Hit::Nav(i)));
+        let turned = self.turned.map_or(1.0, |t| {
+            let ms = t.elapsed().as_millis() as i64 - crate::ui::motion::CONTENT_WAIT_MS;
+            crate::ui::motion::way(ms.max(0) as u64, crate::ui::motion::CONTENT_MS as u64)
+        });
+        let area = RectF { x: SIDE_W, y: 0.0, w: w - SIDE_W, h };
+        if turned < 1.0 {
+            p.moved(area, (0.0, crate::ui::motion::CONTENT_RISE * (1.0 - turned)), turned, |p| self.draw_content(p, hits));
+        } else {
+            self.draw_content(p, hits);
         }
-        self.draw_page(p, RectF { x: 0.0, y: 0.0, w, h }, hits);
+        self.draw_side(p, hits);
     }
 
-    /// Where the page's cards start to show; they scroll under what is above.
+    fn draw_content(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
+        if let Some(ideas) = &self.mine {
+            self.draw_mine(p, ideas, hits);
+        } else if !self.query.is_empty() {
+            self.draw_found(p, hits);
+        } else {
+            self.draw_page(p, hits);
+        }
+        if let Some(trouble) = &self.unsaved {
+            let r = RectF { x: SIDE_W + SIDE_PAD, y: self.size.1 - 46.0, w: self.content_w(), h: 34.0 };
+            p.round_rect(r, 10.0, ground());
+            p.round_rect_stroke(r, 10.0, 1.0, TROUBLE);
+            p.text(trouble, RectF { x: r.x + INSET, w: r.w - 2.0 * INSET, ..r }, &TextStyle { size: 13.0, color: TROUBLE, ..TextStyle::default() });
+        }
+    }
+
+    /// The first rows of a group's sections.
+    fn heads(page: &Page) -> impl Iterator<Item = (usize, &'static str)> + '_ {
+        page.rows.iter().enumerate().filter_map(|(i, r)| r.head.map(|(name, _)| (i, name)))
+    }
+
+    /// The column with the current group unfolded this far (0 to 1).
+    fn places(&self, unfold: f32) -> Places {
+        let mut y = GROUPS_Y;
+        let (x, w) = (SIDE_PAD, SIDE_W - 2.0 * SIDE_PAD);
+        let mut out = Places { groups: Vec::new(), sections: Vec::new(), mine: RectF { x, y: self.size.1 - 52.0, w, h: GROUP_H }, undo: RectF { x, y: self.size.1 - 90.0, w, h: GROUP_H } };
+        for (i, page) in self.pages.iter().enumerate() {
+            out.groups.push(RectF { x, y, w, h: GROUP_H });
+            y += GROUP_H + 2.0;
+            let heads: Vec<usize> = Self::heads(page).map(|h| h.0).collect();
+            // One section has the group's own name.
+            if heads.len() < 2 {
+                continue;
+            }
+            let whole = heads.len() as f32 * SECTION_H + SECTIONS_END;
+            if i == self.page {
+                out.sections = heads.iter().enumerate().map(|(n, row)| (RectF { x: x + 24.0, y: y + n as f32 * SECTION_H, w: w - 24.0, h: SECTION_H }, *row)).collect();
+                y += whole * unfold;
+            } else if i == self.was {
+                y += whole * (1.0 - unfold);
+            }
+        }
+        out
+    }
+
+    /// The section at the top of what is seen.
+    fn section_now(&self) -> usize {
+        let (ys, _) = self.stacked();
+        let at = self.scroll + 0.35 * (self.size.1 - self.top());
+        let last = self.scroll > 0.0 && self.scroll >= self.most_scroll() - 1.0;
+        let heads = Self::heads(&self.pages[self.page]).map(|h| h.0);
+        if last { heads.last() } else { heads.filter(|&i| ys[i] - HEAD_H <= at).last() }.unwrap_or(0)
+    }
+
+    fn draw_side(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
+        let (w, h) = (SIDE_W, self.size.1);
+        p.block(RectF { x: 0.0, y: 0.0, w, h }, ground());
+        p.block(RectF { x: w - 1.0, y: 0.0, w: 1.0, h }, faint(0x14));
+        draw_brand(p);
+        self.draw_field(p, hits);
+        let accent = p.theme.accent;
+        let unfold = self.unfold.at / 100.0;
+        let at = self.places(unfold);
+        // While something is searched for, no group is the current one.
+        let here = self.query.is_empty() && self.mine.is_none();
+        for (i, (page, r)) in self.pages.iter().zip(&at.groups).enumerate() {
+            let (look, on) = (self.ptr.look(*r), i == self.page && here);
+            if look != Look::Idle {
+                p.round_rect(*r, GROUP_H / 2.0, lit(0x00, look));
+            }
+            p.icon(page.glyph, RectF { x: r.x + 14.0, w: 18.0, ..*r }, 16.0, if on { accent } else { faint(0xB0) });
+            let st = TextStyle { size: 15.0, weight: if on { 600 } else { 400 }, color: if on { white() } else { faint(0xD0) }, ..TextStyle::default() };
+            p.text(tr(page.title), RectF { x: r.x + 44.0, w: r.w - 50.0, ..*r }, &st);
+            hits.push((*r, Hit::Nav(i)));
+        }
+        if let (Some((first, _)), Some((last, _))) = (at.sections.first(), at.sections.last()) {
+            let whole = last.y + last.h - first.y;
+            let clip = RectF { h: (whole + SECTIONS_END) * unfold, ..*first };
+            let now = self.section_now();
+            p.moved(clip, (0.0, -8.0 * (1.0 - unfold)), unfold, |p| {
+                for (r, row) in &at.sections {
+                    let name = self.pages[self.page].rows[*row].head.map_or("", |h| h.0);
+                    let look = self.ptr.look(*r);
+                    let a = if *row == now && here { 0xFF } else if look != Look::Idle { 0xE0 } else { 0x98 };
+                    p.text(tr(name), RectF { x: r.x + 20.0, w: r.w - 20.0, ..*r }, &TextStyle { size: 13.0, color: faint(a), ..TextStyle::default() });
+                }
+            });
+            if unfold > 0.9 {
+                hits.extend(at.sections.iter().map(|(r, row)| (*r, Hit::Section(*row))));
+            }
+        }
+        if here {
+            p.bar(RectF { x: 5.0, y: self.brow.at - BROW.1 / 2.0, w: BROW.0, h: BROW.1 }, accent);
+        }
+
+        let foot = |p: &mut Painter, r: RectF, words: &str, on: bool, look: Look| {
+            if look != Look::Idle {
+                p.round_rect(r, GROUP_H / 2.0, lit(0x00, look));
+            }
+            p.text(words, RectF { x: r.x + 44.0, w: r.w - 50.0, ..r }, &TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: faint(if on { 0xFF } else { 0xC8 }), ..TextStyle::default() });
+        };
+        if self.undo.is_some() {
+            let look = self.ptr.look(at.undo);
+            foot(p, at.undo, tr("Undo last change"), false, look);
+            p.icon('\u{E7A7}', RectF { x: at.undo.x + 14.0, w: 18.0, ..at.undo }, 14.0, faint(0xC8));
+            hits.push((at.undo, Hit::Undo));
+        }
+        let look = self.ptr.look(at.mine);
+        foot(p, at.mine, tr("Make it mine"), self.mine.is_some(), look);
+        p.glasses(at.mine.x + 11.0, at.mine.y + GROUP_H / 2.0 - 5.0, 25.0, accent, faint(0xD0));
+        hits.push((at.mine, Hit::Mine));
+    }
+
+    /// The search field on top of the column.
+    fn draw_field(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
+        let r = RectF { x: SIDE_PAD, y: FIELD_Y, w: SIDE_W - 2.0 * SIDE_PAD, h: FIELD_H };
+        p.field_line(r, self.typing);
+        p.icon('\u{E721}', RectF { x: r.x + 12.0, w: 14.0, ..r }, 12.0, faint(0xA0));
+        let st = TextStyle { size: 13.0, color: white(), ..TextStyle::default() };
+        let text = RectF { x: r.x + 34.0, w: r.w - 34.0 - 30.0, ..r };
+        hits.push((r, Hit::Search));
+        if self.query.is_empty() {
+            p.text(tr("Find a setting"), text, &TextStyle { color: faint(0x98), ..st });
+        } else {
+            // The end of a long search stays in sight.
+            let mut from = 0;
+            while let Some(next) = self.query[from..].chars().next().filter(|_| p.text_width(&self.query[from..], &st) > text.w - 4.0) {
+                from += next.len_utf8();
+            }
+            p.text(&self.query[from..], RectF { w: text.w + 8.0, ..text }, &st);
+            if self.typing {
+                let x = text.x + p.text_width(&self.query[from..], &st) + 1.5;
+                p.block(RectF { x, y: r.y + 9.0, w: 1.5, h: r.h - 18.0 }, p.theme.accent);
+            }
+            let x = RectF { x: r.x + r.w - 30.0, w: 26.0, ..r };
+            widgets::cross(p, &self.ptr, x, 9.0);
+            hits.push((x, Hit::ClearSearch));
+        }
+    }
+
+    /// Where the page's rows start to show; they scroll under what is above.
     fn top(&self) -> f32 {
-        nav_places(self.pages.len(), self.size.0).last().map_or(NAV_TOP, |r| r.y + r.h) + SUBTITLE_H
+        if self.has_desk() { PREVIEW_Y + PREVIEW_H + 10.0 } else { 0.0 }
+    }
+
+    /// The small desktop stands over the page with the themes.
+    fn has_desk(&self) -> bool {
+        self.query.is_empty() && self.mine.is_none() && self.pages[self.page].rows.iter().any(|r| matches!(r.control, Control::Themes))
     }
 
     fn row_height(&self, r: &Row) -> f32 {
         row_height(r, self.content_w(), &self.cfg)
     }
 
-    /// How wide the page's cards are.
+    /// How wide the page's rows are.
     fn content_w(&self) -> f32 {
-        (self.size.0 - 2.0 * PAD).min(CONTENT_MAX_W)
-    }
-
-    /// The preview's height and the gap under it, on the page that has one
-    /// (the one with the themes).
-    fn preview_room(page: &Page) -> f32 {
-        if page.rows.iter().any(|r| matches!(r.control, Control::Themes)) { PREVIEW_H + CARD_GAP } else { 0.0 }
+        (self.size.0 - SIDE_W - 2.0 * SIDE_PAD).min(CONTENT_MAX_W)
     }
 
     /// How tall each row of the page is.
@@ -791,103 +1236,201 @@ impl View {
         self.pages[self.page].rows.iter().map(|r| self.row_height(r)).collect()
     }
 
+    /// Where the page's rows are from its top, and how tall it is.
+    fn stacked(&self) -> (Vec<f32>, f32) {
+        let rows = &self.pages[self.page].rows;
+        let heads: Vec<bool> = rows.iter().map(|r| r.head.is_some()).collect();
+        stack(&self.row_heights(), &cards(rows), &heads)
+    }
+
+    fn most_scroll(&self) -> f32 {
+        let total = if let Some(ideas) = &self.mine {
+            HEAD_H + ideas.len() as f32 * IDEA_H + 60.0
+        } else if self.query.is_empty() {
+            self.stacked().1
+        } else {
+            HEAD_H + self.results().len() as f32 * FOUND_H
+        };
+        (total - (self.size.1 - self.top()) + BOTTOM_ROOM).max(0.0)
+    }
+
     /// Keeps the page's scroll within its content.
     fn clamp_scroll(&mut self) {
-        let page = &self.pages[self.page];
-        let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
-        let total = Self::preview_room(page) + rows;
-        let view_h = self.size.1 - self.top();
-        self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
+        self.scroll = self.scroll.clamp(0.0, self.most_scroll());
     }
 
-    fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+    fn draw_page(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let page = &self.pages[self.page];
-        let (x, w) = (area.x + PAD, self.content_w());
+        let (x, w) = (SIDE_W + SIDE_PAD, self.content_w());
         let top = self.top();
-        draw_head(p, page, self.unsaved.as_deref(), RectF { x, y: top - SUBTITLE_H + 14.0, w, h: 20.0 });
-        let view = RectF { x: area.x, y: top, w: area.w, h: area.h - top };
-        if self.scroll > 0.0 {
-            // A fine line where the cards slide under the title.
-            widgets::hairline(p, area.x, top - 1.0, area.w);
+        if self.has_desk() {
+            let r = RectF { x: x + INSET, y: PREVIEW_Y, w: w - 2.0 * INSET, h: PREVIEW_H };
+            super::desk::draw(p, r, &self.shown(), (r.w / 720.0).clamp(0.7, 1.0), self.open_desk());
+            hits.push((r, Hit::Desk));
+        }
+        let view = RectF { x: SIDE_W, y: top, w: self.size.0 - SIDE_W, h: self.size.1 - top };
+        if self.scroll > 0.0 && top > 0.0 {
+            // A fine line where the rows slide under the picture.
+            widgets::hairline(p, x + INSET, top - 1.0, w - 2.0 * INSET);
         }
         p.push_clip(view);
-        let mut y = top - self.scroll;
-        if Self::preview_room(page) > 0.0 {
-            self.draw_preview(p, RectF { x, y, w, h: PREVIEW_H });
-            y += Self::preview_room(page);
-        }
+        let first = hits.len();
+        let y = top - self.scroll;
         let heights = self.row_heights();
-        let groups = cards(&page.rows);
-        let (ys, _) = stack(&heights, &groups);
+        let (ys, _) = self.stacked();
         let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
-        for g in groups {
-            // One frame around the settings that belong together.
-            let (first, last) = (g.start, g.end - 1);
-            let frame = RectF { x, y: y + ys[first], w, h: ys[last] + heights[last] - ys[first] };
-            if shows(frame) {
-                widgets::card(p, frame);
+        for (i, row) in page.rows.iter().enumerate() {
+            let r = RectF { x, y: y + ys[i], w, h: heights[i] };
+            if let Some((name, about)) = row.head {
+                let head = RectF { y: r.y - HEAD_H, h: HEAD_H, ..r };
+                if shows(head) {
+                    draw_head(p, tr(name), tr(about), head);
+                }
             }
-            for i in g.clone() {
-                let r = RectF { x, y: y + ys[i], w, h: heights[i] };
-                if !shows(r) {
-                    continue;
-                }
-                if i > first {
-                    widgets::hairline(p, r.x + INSET, r.y, r.w - 2.0 * INSET);
-                }
-                if page.rows[i].control.flips() && !page.rows[i].locked(&self.cfg) {
-                    widgets::card_lit(p, r, self.ptr.look(r));
-                }
-                self.draw_row(p, r, i, &page.rows[i], hits);
+            if !shows(r) {
+                continue;
             }
+            if row.control.flips() && !row.locked(&self.cfg) {
+                widgets::card_lit(p, r, self.ptr.look(r));
+            }
+            if let Some((_, at)) = self.found.filter(|(f, _)| *f == i) {
+                let left = 1.0 - at.elapsed().as_millis() as f32 / FOUND_MS as f32;
+                let a = (left * 4.0).clamp(0.0, 1.0);
+                p.round_rect(r, widgets::R_CARD, faint((a * 20.0) as u8));
+                let c = p.theme.accent;
+                p.bar(RectF { x: r.x + 5.0, y: r.y + 12.0, w: BROW.0, h: r.h.min(ROW_DESC_H) - 24.0 }, Rgba(c.0, c.1, c.2, (a * 255.0) as u8));
+            }
+            self.draw_row(p, r, i, row, hits);
         }
         p.pop_clip();
-        hits.retain(|(r, h)| matches!(h, Hit::Nav(_)) || shows(*r));
+        // Only what is seen can be pressed.
+        let rows = hits.split_off(first);
+        hits.extend(rows.into_iter().filter_map(|(r, h)| {
+            let (y0, y1) = (r.y.max(view.y), (r.y + r.h).min(view.y + view.h));
+            let whole = matches!(h, Hit::Slider(..));
+            (y1 > y0).then_some((if whole { r } else { RectF { y: y0, h: y1 - y0, ..r } }, h))
+        }));
     }
 
-    /// The island as it will look: closed and open, in the current theme.
-    fn draw_preview(&self, p: &mut Painter, r: RectF) {
-        widgets::card(p, r);
-        let theme = self.cfg.active_theme();
-        let isl = &self.cfg.island;
-        let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
-        let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
-        let hangs = isl.shape == Shape::Hanging;
-        // A notch hangs from the frame, as from the screen's edge.
-        let cw = if matches!(isl.idle, Idle::Logo | Idle::Both) { cw.min(140.0) } else { cw };
-        let y = if hangs { r.y } else { r.y + r.h / 2.0 - isl.collapsed_h / 2.0 };
-        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y, w: cw, h: isl.collapsed_h };
-        let radius = isl.radius_collapsed.min(closed.h / 2.0);
-        if hangs {
-            let notch = crate::render::shoulder::outline(closed, crate::layout::SHOULDER_DIP, radius);
-            p.fill_polygon(&notch, fill);
-            if let Some(c) = config::accent::edge(theme) {
-                p.stroke(&notch, 1.0, Rgba(c.0, c.1, c.2, 0xC0));
-            }
-        } else {
-            p.round_rect(closed, closed.h / 2.0, fill);
-            if let Some(c) = config::accent::edge(theme) {
-                p.round_rect_stroke(closed, closed.h / 2.0, 1.0, Rgba(c.0, c.1, c.2, 0xC0));
+    /// The settings as the small desktop shows them: a slider that is being
+    /// moved counts already.
+    fn shown(&self) -> Config {
+        let mut c = self.cfg.clone();
+        if let Some((i, _, v)) = self.drag {
+            if let Some(("island", key, ..)) = self.slider_of(i) {
+                let isl = &mut c.island;
+                match key {
+                    "collapsed_w" => isl.collapsed_w = v,
+                    "collapsed_h" => isl.collapsed_h = v,
+                    "clock_size" => isl.clock_size = v,
+                    "expanded_w" => isl.expanded_w = v,
+                    "expanded_h" => isl.expanded_h = v,
+                    "radius_collapsed" => isl.radius_collapsed = v,
+                    "radius_expanded" => isl.radius_expanded = v,
+                    "top_offset" => isl.top_offset = v,
+                    _ => {}
+                }
             }
         }
-        let face = crate::ui::timeface::Face::of(isl);
-        match isl.idle {
-            Idle::Logo => p.glasses(closed.x + closed.w / 2.0 - 18.0, closed.y + closed.h / 2.0 - 7.0, 36.0, theme.accent, theme.text),
-            Idle::Clock => crate::app::draw_idle(p, closed, theme, isl.clock_date, face, None, None, 1.0),
-            Idle::Both => {
-                crate::app::draw_logo(p, closed, theme, [(0.0, theme.accent); 2], None, None, Some(face), 1.0);
-            }
-            _ => {}
+        c
+    }
+
+    /// The small notch opens under the pointer, and while its open size is
+    /// being changed.
+    fn open_desk(&self) -> f32 {
+        let sized = self.drag.and_then(|(i, ..)| self.slider_of(i)).is_some_and(|(_, k, ..)| k.starts_with("expanded") || k == "radius_expanded");
+        if sized { 1.0 } else { self.desk.at / 100.0 }
+    }
+
+    /// What the search found, best first; a click goes there.
+    fn draw_found(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
+        let (x, w) = (SIDE_W + SIDE_PAD, self.content_w());
+        let found = self.results();
+        if found.is_empty() {
+            p.empty(RectF { x, y: 0.0, w, h: self.size.1 * 0.7 }, tr("No setting like that"), tr("Try another word for it"));
+            return;
         }
-        let (w, h) = crate::layout::island_size_dip(isl, crate::layout::SizeClass::Expanded);
-        let k = (r.h - 24.0) / h;
-        let open = RectF { w: w * k, h: h * k, x: r.x + r.w * 0.72 - w * k / 2.0, y: if hangs { r.y } else { r.y + 12.0 } };
-        p.in_theme(theme, |p| draw_mini(p, open, isl.radius_expanded * k, None, hangs));
+        p.push_clip(RectF { x: SIDE_W, y: 0.0, w: self.size.0 - SIDE_W, h: self.size.1 });
+        let top = -self.scroll;
+        draw_head(p, tr("Found"), tr("Enter goes to the first, the arrow keys choose"), RectF { x, y: top, w, h: HEAD_H });
+        for (n, &(g, i)) in found.iter().enumerate() {
+            let r = RectF { x, y: top + HEAD_H + n as f32 * FOUND_H, w, h: FOUND_H - 2.0 };
+            if r.y > self.size.1 || r.y + r.h < 0.0 {
+                continue;
+            }
+            let look = self.ptr.look(r);
+            if n == self.pick || look != Look::Idle {
+                p.round_rect(r, widgets::R_CARD, faint(if n == self.pick { 0x12 } else { 0x08 }));
+            }
+            if n == self.pick {
+                p.bar(RectF { x: r.x + 5.0, y: r.y + 15.0, w: BROW.0, h: r.h - 30.0 }, p.theme.accent);
+            }
+            let (page, row) = (&self.pages[g], &self.pages[g].rows[i]);
+            let section = page.rows[..=i].iter().rev().find_map(|r| r.head).map_or("", |h| h.0);
+            let place = if tr(section) == tr(page.title) { tr(page.title).to_string() } else { format!("{} \u{203A} {}", tr(page.title), tr(section)) };
+            let small = TextStyle { size: 13.0, color: faint(0xA0), align: Align::Right, ..TextStyle::default() };
+            let side = p.text_width(&place, &small).ceil() + 2.0;
+            p.text(&place, RectF { x: r.x + r.w - INSET - side, w: side, ..r }, &small);
+            let words = r.w - 2.0 * INSET - side - 16.0;
+            let name = if row.label.is_empty() { section } else { row.label };
+            let about = if row.desc.is_empty() { row.head.map_or("", |h| h.1) } else { row.desc };
+            let label = TextStyle { size: 15.0, color: white(), ..TextStyle::default() };
+            let y = if about.is_empty() { r.y + 16.0 } else { r.y + 6.0 };
+            p.text(tr(name), RectF { x: r.x + INSET, y, w: words, h: 20.0 }, &label);
+            if !about.is_empty() {
+                p.text(tr(about), RectF { x: r.x + INSET, y: r.y + 27.0, w: words, h: 18.0 }, &TextStyle { align: Align::Left, ..small });
+            }
+            hits.push((r, Hit::Go(g, i)));
+        }
+        p.pop_clip();
+    }
+
+    /// The page of "Make it mine": what would suit this PC, each with why.
+    fn draw_mine(&self, p: &mut Painter, ideas: &[Idea], hits: &mut Vec<(RectF, Hit)>) {
+        let (x, w) = (SIDE_W + SIDE_PAD, self.content_w());
+        if ideas.is_empty() {
+            let area = RectF { x, y: 0.0, w, h: self.size.1 * 0.7 };
+            let (bx, by) = p.empty(area, tr("Nothing to suggest"), tr("Browline suits this PC already"));
+            let b = widgets::button(p, &self.ptr, bx, by + 6.0, tr("Back"));
+            hits.push((b, Hit::LeaveMine));
+            return;
+        }
+        p.push_clip(RectF { x: SIDE_W, y: 0.0, w: self.size.0 - SIDE_W, h: self.size.1 });
+        let top = -self.scroll;
+        draw_head(p, tr("Make it mine"), tr("What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes."), RectF { x, y: top, w, h: HEAD_H });
+        for (i, idea) in ideas.iter().enumerate() {
+            let r = RectF { x, y: top + HEAD_H + i as f32 * IDEA_H, w, h: IDEA_H - 2.0 };
+            widgets::card_lit(p, r, self.ptr.look(r));
+            let tick = RectF { x: r.x + INSET, y: r.y + (r.h - 22.0) / 2.0, w: 22.0, h: 22.0 };
+            if idea.ticked {
+                let accent = p.theme.accent;
+                p.round_rect(tick, 11.0, accent);
+                p.icon('\u{E73E}', tick, 12.0, p.ink_on(accent));
+            } else {
+                p.round_rect_stroke(tick, 11.0, 1.5, faint(0x70));
+            }
+            let words = RectF { x: tick.x + 38.0, w: r.x + r.w - tick.x - 38.0 - INSET, ..r };
+            p.text(&idea.name, RectF { y: r.y + 9.0, h: 20.0, ..words }, &TextStyle { size: 15.0, color: white(), ..TextStyle::default() });
+            p.text(&idea.why, RectF { y: r.y + 31.0, h: 18.0, ..words }, &TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() });
+            hits.push((r, Hit::Tick(i)));
+        }
+        let y = top + HEAD_H + ideas.len() as f32 * IDEA_H + 16.0;
+        let n = ideas.iter().filter(|i| i.ticked).count();
+        let label = trf("Use these {}", &[&n]);
+        let mut at = x + INSET;
+        if n > 0 {
+            let b = widgets::main_button(p, &self.ptr, at, y, &label);
+            hits.push((b, Hit::UseMine));
+            at += b.w + 10.0;
+        }
+        draw_buttons(p, &self.ptr, at, y, [(tr("Not now"), Hit::LeaveMine)], hits);
+        p.pop_clip();
     }
 
     /// How wide a row's control is, so its words stop short of it.
-    fn control_w(&self, p: &Painter, row: &Row) -> f32 {
+    fn control_w(&self, p: &Painter, row: &Row, w: f32) -> f32 {
         match &row.control {
+            _ if goes_under(row, w) => 0.0,
             Control::Toggle { .. } | Control::Panel(_) => {
                 widgets::SWITCH_W
             }
@@ -916,7 +1459,7 @@ impl View {
         let (ptr, live) = (&if locked { Pointer::default() } else { self.ptr }, hits.len());
         // A switch's whole card is pressed to flip it, so the whole card lights up.
         let look = if row.control.flips() { ptr.look(r) } else { Look::Idle };
-        self.draw_label(p, r, row);
+        self.draw_label(p, r, i, row, hits);
         let cy = r.y + r.h / 2.0;
         let right = r.x + r.w - INSET;
         match &row.control {
@@ -934,12 +1477,15 @@ impl View {
                 let names = labels(options);
                 let cur = get(&self.cfg);
                 let chosen = options.iter().position(|(v, _)| *v == cur);
-                let x = right - widgets::segments_width(p, &names);
+                let under = goes_under(row, r.w);
+                let x = if under { r.x + INSET } else { right - widgets::segments_width(p, &names) };
+                let cy = if under { r.y + r.h - 25.0 } else { cy };
                 let segs = widgets::segments(p, ptr, x, cy, &names, chosen);
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, ptr, right, cy, i, row, hits),
             Control::Themes => self.draw_themes(p, r, hits),
+            Control::Looks => self.draw_looks(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
                 self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
@@ -974,16 +1520,62 @@ impl View {
     }
 
     /// The row's name, and what it does under it; a block's sit at its top.
-    fn draw_label(&self, p: &mut Painter, r: RectF, row: &Row) {
-        let room = self.control_w(p, row);
+    fn draw_label(&self, p: &mut Painter, r: RectF, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
+        if row.label.is_empty() {
+            return;
+        }
+        let room = self.control_w(p, row, r.w);
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
         let has_desc = !row.desc.is_empty();
-        let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
+        let top = if row.control.is_block() || has_desc || goes_under(row, r.w) { r.y + 10.0 } else { r.y + (r.h - 20.0) / 2.0 };
         let label = TextStyle { size: 15.0, color: white(), ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
-            let d = TextStyle { size: 12.5, color: faint(0xA8), ..TextStyle::default() };
+            let d = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
             p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
+        }
+        if row.usual(&self.cfg, &self.usual).is_some() {
+            // Beside its name, or only the arrow where words have no room.
+            let name = p.text_width(tr(row.label), &label).ceil();
+            let st = TextStyle { size: 13.0, ..TextStyle::default() };
+            let words = tr("Back to usual");
+            let long = p.text_width(words, &st).ceil() + 2.0;
+            let left = w - name - 14.0;
+            if left < 20.0 {
+                return;
+            }
+            let full = left >= long + 24.0;
+            let b = RectF { x: r.x + INSET + name + 10.0, y: top - 1.0, w: if full { long + 26.0 } else { 24.0 }, h: 23.0 };
+            let look = self.ptr.look(b);
+            if look != Look::Idle {
+                p.round_rect(b, b.h / 2.0, lit(0x04, look));
+            }
+            let ink = faint(if look == Look::Idle { 0x90 } else { 0xF0 });
+            p.icon('\u{E7A7}', RectF { x: b.x + 6.0, w: 12.0, ..b }, 10.0, ink);
+            if full {
+                p.text(words, RectF { x: b.x + 21.0, w: long, ..b }, &TextStyle { color: ink, ..st });
+            }
+            hits.push((b, Hit::Usual(i)));
+        }
+    }
+
+    /// The complete looks, each a small desktop with its name.
+    fn draw_looks(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let (w, h) = look_size(r.w);
+        for (i, (whole, cfg)) in looks::ALL.iter().zip(&self.looks).enumerate() {
+            let card = RectF { x: r.x + INSET + (i % LOOKS_ACROSS) as f32 * (w + LOOK_GAP), y: r.y + 4.0 + (i / LOOKS_ACROSS) as f32 * (h + LOOK_NAME), w, h };
+            let on = whole.is(&self.cfg);
+            let hit = RectF { h: h + LOOK_NAME - 8.0, ..card };
+            let look = self.ptr.look(hit);
+            super::desk::draw(p, card, cfg, w / 460.0, 0.0);
+            if on {
+                p.round_rect_stroke(card.inset(-3.5), 15.0, 2.0, p.theme.accent);
+            } else if look != Look::Idle {
+                p.round_rect_stroke(card.inset(-3.5), 15.0, 1.5, lit(0x40, look));
+            }
+            let st = TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: faint(if on || look != Look::Idle { 0xFF } else { 0xC8 }), ..TextStyle::default() };
+            p.text(tr(whole.name), RectF { x: card.x + 2.0, y: card.y + h + 8.0, w: w - 4.0, h: 18.0 }, &st);
+            hits.push((hit, Hit::Whole(i)));
         }
     }
 
@@ -998,7 +1590,7 @@ impl View {
         let hit = RectF { x: track.x - 10.0, y: cy - 14.0, w: track.w + 20.0, h: 28.0 };
         let look = if dragged { Look::Pressed } else { ptr.look(hit) };
         widgets::slider(p, track, (v - min) / (max - min), look);
-        let st = TextStyle { size: 12.5, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
+        let st = TextStyle { size: 13.0, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{}{unit}", slider_toml(v, *step)), RectF { x: track.x - VALUE_W, y: cy - 9.0, w: VALUE_W - 16.0, h: 18.0 }, &st);
         hits.push((hit, Hit::Slider(i, track)));
     }
@@ -1044,11 +1636,11 @@ impl View {
     fn draw_chips(&self, p: &mut Painter, r: RectF, list: &[String], hint: &str, off: fn(String) -> Hit, hits: &mut Vec<(RectF, Hit)>) {
         let y = r.y + 58.0;
         if list.is_empty() {
-            let st = TextStyle { size: 12.5, color: faint(0x80), ..TextStyle::default() };
+            let st = TextStyle { size: 13.0, color: faint(0x80), ..TextStyle::default() };
             p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.5, color: white(), ..TextStyle::default() };
+        let st = TextStyle { size: 13.0, color: white(), ..TextStyle::default() };
         let mut x = r.x + INSET;
         for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
@@ -1071,41 +1663,36 @@ impl View {
     }
 }
 
-/// Where the pages' names go in a window `w` wide: as many to a line as have
-/// room, all as wide as each other.
-fn nav_places(n: usize, w: f32) -> Vec<RectF> {
-    let room = w - 2.0 * PAD;
-    let fit = (((room + NAV_GAP) / (NAV_LEAST + NAV_GAP)) as usize).clamp(1, n.max(1));
-    // Full lines rather than a last one with one or two.
-    let across = n.div_ceil(n.div_ceil(fit).max(1)).max(1);
-    let cell = (room + NAV_GAP) / across as f32 - NAV_GAP;
-    (0..n).map(|i| RectF { x: PAD + (i % across) as f32 * (cell + NAV_GAP), y: NAV_TOP + (i / across) as f32 * (NAV_H + NAV_GAP), w: cell, h: NAV_H }).collect()
+/// The complete looks: three beside each other, and what is between them.
+const LOOKS_ACROSS: usize = 3;
+const LOOK_GAP: f32 = 16.0;
+/// A look's name under its picture, and the space to the next line.
+const LOOK_NAME: f32 = 42.0;
+
+/// One look's picture in a row this wide.
+fn look_size(w: f32) -> (f32, f32) {
+    let one = (w - 2.0 * INSET - (LOOKS_ACROSS - 1) as f32 * LOOK_GAP) / LOOKS_ACROSS as f32;
+    (one, (one * 0.5).round())
 }
 
-/// A page's name with its icon: on a block of the accent when chosen.
-fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, glyph: char, name: &str) {
-    let accent = p.theme.accent;
-    if on {
-        p.round_rect(r, r.h / 2.0, accent);
-    } else {
-        p.round_rect(r, r.h / 2.0, lit(0x08, look));
+/// One suggestion of "Make it mine".
+const IDEA_H: f32 = 60.0;
+
+/// A choice with so many words that it stands under its name, not beside it.
+fn goes_under(row: &Row, w: f32) -> bool {
+    /// What the name and its description keep beside a control.
+    const WORDS: f32 = 230.0;
+    match &row.control {
+        Control::Choice { options, .. } => widgets::segments_guess(&labels(options)) > w - 2.0 * INSET - WORDS,
+        _ => false,
     }
-    let ink = if on { p.ink_on(p.theme.accent) } else { white() };
-    p.icon(glyph, RectF { x: r.x + 10.0, w: NAV_ICON, ..r }, NAV_ICON, if on { ink } else { accent });
-    let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: ink, ..TextStyle::default() };
-    p.text(name, RectF { x: r.x + 33.0, w: r.w - 37.0, ..r }, &st);
 }
 
-/// The app's glasses, its name and "Settings" on one line.
+/// The app's glasses and its name.
 fn draw_brand(p: &mut Painter) {
-    let accent = p.theme.accent;
-    p.glasses(PAD, 22.0, 46.0, accent, faint(0xD0));
+    p.glasses(SIDE_PAD + 8.0, 23.0, 36.0, p.theme.accent, faint(0xD0));
     let title = TextStyle { size: 20.0, weight: 600, color: white(), ..TextStyle::default() };
-    let x = PAD + 60.0;
-    let w = p.text_width("Browline", &title).ceil() + 2.0;
-    p.text("Browline", RectF { x, y: 16.0, w, h: 30.0 }, &title);
-    let sub = TextStyle { size: 15.0, color: faint(0xA8), ..TextStyle::default() };
-    p.text(tr("Settings"), RectF { x: x + w + 10.0, y: 18.0, w: 200.0, h: 28.0 }, &sub);
+    p.text("Browline", RectF { x: SIDE_PAD + 54.0, y: 14.0, w: SIDE_W - SIDE_PAD - 60.0, h: 32.0 }, &title);
 }
 
 /// What the window says when a change couldn't be saved.
@@ -1116,16 +1703,18 @@ fn why_unsaved(e: &SaveError) -> String {
     }
 }
 
-/// What the page is about, or `trouble` in its place.
-fn draw_head(p: &mut Painter, page: &Page, trouble: Option<&str>, r: RectF) {
-    let sub = TextStyle { size: 15.0, weight: 600, color: if trouble.is_some() { TROUBLE } else { white() }, ..TextStyle::default() };
-    p.block(RectF { w: 3.0, ..r }, if trouble.is_some() { TROUBLE } else { p.theme.accent });
-    p.text(trouble.unwrap_or(tr(page.subtitle)), RectF { x: r.x + 12.0, w: r.w - 12.0, ..r }, &sub);
+/// A section's name and what it is about, at the bottom of `r`.
+fn draw_head(p: &mut Painter, name: &str, about: &str, r: RectF) {
+    let (x, w) = (r.x + INSET, r.w - 2.0 * INSET);
+    p.text(name, RectF { x, y: r.y + r.h - 54.0, w, h: 26.0 }, &TextStyle { size: 20.0, weight: 600, color: white(), ..TextStyle::default() });
+    p.text(about, RectF { x, y: r.y + r.h - 27.0, w, h: 18.0 }, &TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() });
 }
 
 /// A row: without a description, and with one.
-const ROW_H: f32 = 50.0;
-const ROW_DESC_H: f32 = 64.0;
+const ROW_H: f32 = 44.0;
+const ROW_DESC_H: f32 = 60.0;
+/// More for a choice that stands under its name.
+const UNDER_H: f32 = 40.0;
 
 /// A slider's track, and the room for its value to its left.
 const SLIDER_W: f32 = 220.0;
@@ -1173,8 +1762,11 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         }
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
-        _ if r.desc.is_empty() => ROW_H,
-        _ => ROW_DESC_H,
+        Control::Looks => {
+            let (_, h) = look_size(w);
+            looks::ALL.len().div_ceil(LOOKS_ACROSS) as f32 * (h + LOOK_NAME)
+        }
+        _ => (if r.desc.is_empty() { ROW_H } else { ROW_DESC_H }) + if goes_under(r, w) { UNDER_H } else { 0.0 },
     }
 }
 
@@ -1184,7 +1776,7 @@ fn labels(options: &[(&'static str, &'static str)]) -> Vec<&'static str> {
 }
 
 fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-    let mono = TextStyle { size: 12.5, color: faint(0xD8), mono: true, ..TextStyle::default() };
+    let mono = TextStyle { size: 13.0, color: faint(0xD8), mono: true, ..TextStyle::default() };
     let dir = config::data_dir();
     p.text(&dir.to_string_lossy(), RectF { x: r.x + INSET, y: r.y + 58.0, w: r.w - 2.0 * INSET, h: 18.0 }, &mono);
     draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
@@ -1218,7 +1810,7 @@ fn draw_backup(p: &mut Painter, ptr: &Pointer, r: RectF, s: &backup::State, hits
     };
     draw_buttons(p, ptr, r.x + INSET, r.y + 62.0, buttons, hits);
     if let Some(words) = backup_words(s) {
-        let st = TextStyle { size: 12.5, color: faint(0xD8), ..TextStyle::default() };
+        let st = TextStyle { size: 13.0, color: faint(0xD8), ..TextStyle::default() };
         p.text(words, RectF { x: r.x + INSET, y: r.y + 104.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
     }
 }
@@ -1236,7 +1828,7 @@ fn update_words(s: &Status) -> (Option<String>, &'static str, Hit) {
 }
 
 fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits: &mut Vec<(RectF, Hit)>) {
-    let st = TextStyle { size: 12.5, color: faint(0xD8), ..TextStyle::default() };
+    let st = TextStyle { size: 13.0, color: faint(0xD8), ..TextStyle::default() };
     let mut line = trf("Version {}", &[&env!("CARGO_PKG_VERSION")]);
     if let Some(words) = update_words(status).0 {
         line = format!("{line}  ·  {words}");
@@ -1259,7 +1851,7 @@ fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits:
 fn draw_claude(p: &mut Painter, ptr: &Pointer, r: RectF, lines: &[String], signed_out: bool, hits: &mut Vec<(RectF, Hit)>) {
     for (i, line) in lines.iter().enumerate() {
         let last = i + 1 == lines.len();
-        let st = TextStyle { size: 12.5, color: faint(if last { 0x98 } else { 0xD8 }), ellipsis: true, ..TextStyle::default() };
+        let st = TextStyle { size: 13.0, color: faint(if last { 0x98 } else { 0xD8 }), ellipsis: true, ..TextStyle::default() };
         p.text(line, RectF { x: r.x + INSET, y: r.y + 38.0 + i as f32 * 20.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
     }
     let (x, y) = (r.x + INSET, r.y + 104.0);
@@ -1300,7 +1892,7 @@ fn button_rows(labels: &[&str], w: f32) -> Vec<usize> {
 
 /// A small picture of the open island at `r`, in the painter's theme: where
 /// its tabs are, its corners and lettering, how it marks and slides.
-fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>, hangs: bool) {
+pub(super) fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>, hangs: bool) {
     let t = p.theme.clone();
     let look = p.look();
     let light = |a: u8| Rgba(t.text.0, t.text.1, t.text.2, a);
@@ -1342,7 +1934,7 @@ fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>, hangs: 
     let body = RectF { x: body.x + 9.0, w: body.w - 18.0, y: body.y + 6.0, h: body.h - 10.0 };
     match name {
         Some(name) => {
-            let st = TextStyle { size: 12.5, weight: 600, color: t.text, ..TextStyle::default() };
+            let st = TextStyle { size: 13.0, weight: 600, color: t.text, ..TextStyle::default() };
             p.text(name, RectF { h: 18.0, ..body }, &st);
         }
         None => {
@@ -1401,13 +1993,17 @@ fn shell_open(path: &str) {
 }
 
 /// Where each row starts below the top of the page's content, and how tall
-/// it all is: the rows of a card touch, and cards stand `CARD_GAP` apart.
-fn stack(heights: &[f32], cards: &[Range<usize>]) -> (Vec<f32>, f32) {
+/// it all is: the rows of a card touch, and cards stand `CARD_GAP` apart. A
+/// row that begins a section has `HEAD_H` over it for its name.
+fn stack(heights: &[f32], cards: &[Range<usize>], heads: &[bool]) -> (Vec<f32>, f32) {
     let mut ys = vec![0.0; heights.len()];
     let mut y = 0.0;
     for (k, card) in cards.iter().enumerate() {
         if k > 0 {
             y += CARD_GAP;
+        }
+        if heads.get(card.start) == Some(&true) {
+            y += HEAD_H + if k > 0 { SECTION_GAP } else { 0.0 };
         }
         for i in card.clone() {
             ys[i] = y;
@@ -1431,12 +2027,30 @@ mod tests {
     const W: f32 = START_W;
     const H: f32 = START_H - 32.0;
 
+    /// The window with this section (or group) on top.
     fn view(title: &str, ptr: Pointer) -> View {
-        let pages = pages();
-        let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: crate::ui::painter::shot::config(), scroll: 0.0, drag: None, provider: 0, unsaved: None, ptr, size: (W, H), flip: None };
-        v.clamp_scroll();
+        let mut v = View::new(crate::ui::painter::shot::config());
+        (v.ptr, v.size) = (ptr, (W, H));
+        let at = v.pages.iter().enumerate().find_map(|(g, p)| {
+            let row = p.rows.iter().position(|r| r.head.is_some_and(|h| h.0 == title));
+            row.or((p.title == title).then_some(0)).map(|row| (g, row))
+        });
+        let (group, row) = at.expect("a section of this name");
+        v.go_to(group, row);
+        settle(&mut v);
         v
+    }
+
+    fn settle(v: &mut View) {
+        for s in [&mut v.unfold, &mut v.brow, &mut v.desk] {
+            s.jump(s.goal());
+        }
+        (v.found, v.turned, v.flip) = (None, None, None);
+    }
+
+    /// What can be pressed beside the column.
+    fn beside(hits: &[(RectF, Hit)]) -> Vec<&Hit> {
+        hits.iter().filter(|(r, _)| r.x >= SIDE_W).map(|(_, h)| h).collect()
     }
 
     fn drawn(name: &str, v: &View) -> Vec<(RectF, Hit)> {
@@ -1446,26 +2060,104 @@ mod tests {
     }
 
     #[test]
-    fn the_pages_names_stay_apart_and_inside_at_any_width() {
-        let n = pages().len();
-        for w in [MIN_W, START_W, 1600.0] {
-            let all = nav_places(n, w);
-            assert_eq!(all.len(), n);
-            assert!(all.iter().all(|r| r.w >= NAV_LEAST - 1.0 && r.x >= PAD && r.x + r.w <= w - PAD + 0.01), "{w}");
-            assert!(all.windows(2).all(|p| p[1].x >= p[0].x + p[0].w || p[1].y >= p[0].y + p[0].h), "{w}");
-            assert!(all[n - 1].y + NAV_H < MIN_H / 2.0, "room for the page: {w}");
+    fn the_column_has_room_for_every_group_at_the_least_height() {
+        for title in ["Look", "Notch", "Taskbar", "Recent apps", "More"] {
+            let mut v = view(title, Pointer::default());
+            v.size = (MIN_W, MIN_H - 32.0);
+            for unfold in [0.0, 0.5, 1.0] {
+                let at = v.places(unfold);
+                assert!(at.groups.windows(2).all(|p| p[1].y >= p[0].y + p[0].h), "{title}");
+                let end = at.groups.iter().map(|r| r.y + r.h).fold(0.0, f32::max);
+                assert!(end <= at.undo.y, "{title}: {end} runs into {}", at.undo.y);
+            }
+            let at = v.places(1.0);
+            assert!(at.sections.iter().all(|(s, _)| !at.groups.iter().any(|g| s.y < g.y + g.h && g.y < s.y + s.h)), "{title}");
         }
     }
 
     #[test]
     fn every_page_draws_inside_the_window() {
-        for page in pages() {
-            let hits = drawn("settings-any", &view(page.title, Pointer::default()));
-            assert!(hits.iter().any(|(_, h)| !matches!(h, Hit::Nav(_))), "{}", page.title);
-            for (r, h) in &hits {
-                assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{}: {h:?} at {r:?}", page.title);
+        for g in groups() {
+            for (_, title) in View::heads(&g) {
+                let hits = drawn("settings-any", &view(title, Pointer::default()));
+                assert!(!beside(&hits).is_empty(), "{title}");
+                for (r, h) in &hits {
+                    assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{title}: {h:?} at {r:?}");
+                }
             }
         }
+    }
+
+    #[test]
+    fn the_search_goes_to_the_setting_and_marks_it() {
+        let mut v = view("Look", Pointer::default());
+        v.query = "wheel".into();
+        let hits = drawn("settings-found", &v);
+        let Some(Hit::Go(g, i)) = beside(&hits).first().copied().cloned() else { panic!("nothing found") };
+        assert_eq!(v.pages[g].rows[i].label, "Volume with the wheel");
+        v.go_to(g, i);
+        assert!(v.query.is_empty() && v.found.is_some_and(|f| f.0 == i));
+        let y = v.stacked().0[i] - v.scroll;
+        assert!(y > 0.0 && y < H - ROW_DESC_H, "in sight at {y}");
+    }
+
+    #[test]
+    fn a_changed_setting_offers_its_usual_value_and_no_other_does() {
+        let mut v = view("Popups", Pointer::default());
+        let backs = |v: &View| drawn("settings-usual", v).into_iter().filter(|(_, h)| matches!(h, Hit::Usual(_))).count();
+        assert_eq!(backs(&v), 0);
+        v.set_config(config::parse("[popups]\nmic = false\n").unwrap());
+        assert_eq!(backs(&v), 1);
+    }
+
+    #[test]
+    fn a_group_unfolds_and_the_brow_goes_there() {
+        let mut v = view("Look", Pointer::default());
+        let from = v.brow.at;
+        v.turn_to(3);
+        assert!(v.moving() && v.brow.goal() > from);
+        for _ in 0..200 {
+            for s in [&mut v.unfold, &mut v.brow] {
+                s.step(1.0 / 60.0, 1.0);
+            }
+        }
+        let at = v.places(v.unfold.at / 100.0).groups[3];
+        assert_eq!((v.unfold.at, v.brow.at), (100.0, at.y + at.h / 2.0));
+    }
+
+    /// "Make it mine", the search, a changed setting and a look: to look at.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_settings_new() {
+        let at = |x: f32, y: f32| Pointer { at: Some((x, y)), down: false };
+        let mut v = view("Look", Pointer::default());
+        v.cfg.taskbar.enabled = true;
+        (v.cfg.taskbar.shape, v.cfg.taskbar.battery) = (config::BarShape::Frame, config::BatteryOpens::Panel);
+        v.cfg.island.idle = config::Idle::Both;
+        drawn("settings-a-look", &v);
+        v.desk.jump(100.0);
+        v.scroll = 330.0;
+        drawn("settings-b-look-open", &v);
+        for (i, whole) in looks::ALL.iter().enumerate() {
+            let mut l = view("Look", Pointer::default());
+            l.set_config(whole.config());
+            drawn(&format!("settings-look-{i}"), &l);
+        }
+        let mut v = view("Look", at(500.0, 180.0));
+        (v.query, v.typing) = ("clock".into(), true);
+        drawn("settings-c-found", &v);
+        v.query = "qqqq".into();
+        drawn("settings-d-none", &v);
+        let mut v = view("Opening", Pointer::default());
+        v.set_config(config::parse("[island]\nhover_delay_ms = 300\nopen_on = \"click\"\n[popups]\nmic = false\n").unwrap());
+        v.undo = Some(Vec::new());
+        v.found = Some((v.pages[1].rows.iter().position(|r| r.label == "Popup time").unwrap(), Instant::now()));
+        drawn("settings-e-usual", &v);
+        let mut v = view("Look", at(500.0, 180.0));
+        v.mine = Some(mine::ideas(mine::Facts { battery: true, screens: 2, height: 864.0, music: true, pins: 9, hides: true, light: true }, &v.cfg));
+        drawn("settings-f-mine", &v);
+        v.mine = Some(Vec::new());
+        drawn("settings-g-mine-none", &v);
     }
 
     #[test]
@@ -1491,7 +2183,7 @@ mod tests {
     #[test]
     fn the_docks_settings_wait_until_it_is_on() {
         let mut v = view("Taskbar", Pointer::default());
-        let on_page = |h: &Vec<(RectF, Hit)>| h.iter().filter(|(_, h)| !matches!(h, Hit::Nav(_))).count();
+        let on_page = |h: &Vec<(RectF, Hit)>| beside(h).len();
         let off = drawn("settings-taskbar-off", &v);
         assert!(on_page(&off) == 1 && off.iter().any(|(_, h)| matches!(h, Hit::Toggle("taskbar", "enabled", true))), "only its own switch");
         v.cfg.taskbar.enabled = true;
@@ -1502,7 +2194,7 @@ mod tests {
     fn a_switch_flips_from_anywhere_on_its_row() {
         let hits = drawn("settings-general", &view("General", Pointer::default()));
         let (r, _) = hits.iter().find(|(_, h)| matches!(h, Hit::Toggle("general", "start_with_windows", _))).expect("switch row");
-        assert!(r.w > W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
+        assert!(r.w > W - SIDE_W - 2.0 * SIDE_PAD - 1.0 && r.h >= ROW_H, "{r:?}");
     }
 
     /// Run with NP_SHOTS set to look at them.
@@ -1566,7 +2258,7 @@ mod tests {
         language.scroll = f32::MAX;
         language.clamp_scroll();
         drawn("settings-language", &language);
-        drawn("settings-appearance", &view("Appearance", at(120.0, 98.0)));
+        drawn("settings-appearance", &view("Details", at(120.0, 98.0)));
         drawn("settings-taskbar", &view("Taskbar", Pointer { at: Some((697.0, 282.0)), down: true }));
         drawn("settings-tabs", &view("Tabs", at(780.0, 190.0)));
         drawn("settings-data", &view("Data & about", at(330.0, 205.0)));
@@ -1587,10 +2279,12 @@ mod tests {
 
     #[test]
     fn rows_of_a_card_touch_and_cards_stand_apart() {
-        let (ys, total) = stack(&[50.0, 64.0, 50.0, 120.0], &[0..2, 2..3, 3..4]);
+        let (ys, total) = stack(&[50.0, 64.0, 50.0, 120.0], &[0..2, 2..3, 3..4], &[]);
         assert_eq!(ys, [0.0, 50.0, 114.0 + CARD_GAP, 164.0 + 2.0 * CARD_GAP]);
         assert_eq!(total, 284.0 + 2.0 * CARD_GAP);
-        assert_eq!(stack(&[], &[]), (vec![], 0.0));
+        assert_eq!(stack(&[], &[], &[]), (vec![], 0.0));
+        let (ys, total) = stack(&[50.0, 50.0], &[0..1, 1..2], &[true, true]);
+        assert_eq!((ys, total), (vec![HEAD_H, 2.0 * HEAD_H + 50.0 + CARD_GAP + SECTION_GAP], 2.0 * HEAD_H + 100.0 + CARD_GAP + SECTION_GAP));
     }
 
     #[test]

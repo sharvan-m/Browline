@@ -33,7 +33,6 @@ Area	区域
 Auto	自动
 Auto-hide	自动隐藏
 Background	背景
-Battery opens	单击电池时打开
 Behaviour	行为
 Black	黑色
 Bluetooth	蓝牙
@@ -170,7 +169,6 @@ Ghibli	吉卜力
 Glass	玻璃
 Google Calendar, Outlook or Todoist, by their secret link	通过私密链接添加 Google 日历、Outlook 或 Todoist
 Graphite	石墨
-Hang from the edge like the notch, or float above it	像刘海一样贴住边缘，或悬浮在边缘上方
 Heavy rain	大雨
 Hidden (password). Click to copy it again.	已隐藏（密码）。单击可再次复制。
 Hidden on screen and encrypted for your Windows account	在屏幕上隐藏，并针对你的 Windows 帐户加密
@@ -357,7 +355,6 @@ Browline is still in use: {}	Browline 仍在使用中：{}
 Browline is still running and couldn't be closed: {}	Browline 仍在运行，无法关闭：{}
 Browline isn't in that folder any more	Browline 已不在该文件夹中
 Browline needs Windows 11, or Windows 10 version 2004 or later.	Browline 需要 Windows 11，或 Windows 10 版本 2004 及更高版本。
-Browline's controls on the island, or Windows' quick settings	灵动岛上的 Browline 控件，或 Windows 快速设置
 Browline's own dock	Browline 自己的程序坞
 Popup time	弹窗时长
 Popups	弹窗
@@ -706,7 +703,6 @@ Browline's glasses, or the Windows logo	Browline 的眼镜或 Windows 徽标
 Licence	许可证
 Picture	图片
 This is Browline {}	这是 Browline {}
-Glasses	眼镜
 Empty	空白
 Keeps the time in view even when a fullscreen app is open	有全屏应用时仍显示时间
 Update by itself	自动更新
@@ -882,3 +878,16 @@ With their battery, when they tell Windows	设备告诉 Windows 时显示电量
 left	剩余
 until full	后充满
 until {}%	充到 {}%
+An app that calls for you brings the hidden taskbar out for a moment. Off, it only gets a small mark	呼叫你的应用会让隐藏的任务栏短暂出现。关闭时只显示一个小标记
+Come out for attention	需要注意时出现
+Glasses	眼镜
+Two lenses joined by the glasses, one that hangs from the edge, or one that floats	由眼镜连接的两片镜片、挂在边缘的一片，或悬浮的一片
+Recent apps	最近的应用
+Alt+Tab with live pictures, in the middle of the screen	带实时画面的 Alt+Tab，位于屏幕中央
+Browline's Alt+Tab	Browline 的 Alt+Tab
+Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answers	快速按下立即切换；按住 Alt 查看窗口。关闭时由 Windows 自己的响应
+One app's windows	一个应用的窗口
+Alt and the key above Tab	Alt 和 Tab 上方的键
+No window by that name	没有这个名字的窗口
+What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	点击声音或电池以及 Win+A 打开：Browline 自己的面板、岛，或 Windows 的
+Browline	Browline

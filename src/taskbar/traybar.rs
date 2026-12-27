@@ -425,7 +425,10 @@ impl Host {
                 _ => tr("Microphone").into(),
             },
             BarHit::Lang => tr("Keyboard language").into(),
-            BarHit::Battery => String::new(),
+            BarHit::Battery => match self.battery {
+                Some((pct, plugged)) => format!("{pct}%, {}", if plugged { tr("Plugged in") } else { tr("On battery") }),
+                None => String::new(),
+            },
             // While its speed shows, that is the tip.
             BarHit::Net if self.speed.is_some() => return,
             BarHit::Net => self.speed_tip(None),

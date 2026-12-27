@@ -91,7 +91,7 @@ pub struct Contents {
 }
 
 impl Contents {
-    const EMPTY: Self = Self {
+    pub const EMPTY: Self = Self {
         no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
         mic: false, lang: false, net: false, net_speed: false, sound: false,
         quick: false, battery: false, clock: false, desktop: false,

@@ -30,6 +30,7 @@ pub const CLASS: PCWSTR = w!("BrowlineFlyout");
 
 /// Corner radius and the gap from the dock (DIP).
 const RADIUS: f32 = 10.0;
+const PANEL_RADIUS: f32 = 20.0;
 const GAP: f32 = 8.0;
 /// A second click on the button that opened it, this soon after it
 /// closed, means "close", not "open again" (ms).
@@ -59,6 +60,8 @@ pub enum FlyoutKind {
     Windows(String),
     Menu(MenuOf),
     TrayOverflow,
+    /// Browline's quick settings, or the small month.
+    Now(super::now::NowKind),
 }
 
 /// Which menu a flyout is.
@@ -276,6 +279,8 @@ pub struct Flyout {
     scale: f32,
     /// Its size (DIP).
     pub size: (f32, f32),
+    /// How far its content is below the window's top (DIP).
+    down: f32,
     /// Where it grows from and shrinks back to (px, from its corner).
     origin: Vector2,
 }
@@ -283,6 +288,12 @@ pub struct Flyout {
 impl Flyout {
     /// A hidden flyout beside `anchor` (screen px). `show` puts it up.
     pub fn open(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, anchor: RectI, mon: &MonitorInfo, side: Side, size_dip: (f32, f32)) -> Result<Flyout> {
+        Flyout::open_linked(dev, theme, kind, anchor, mon, side, size_dip, None)
+    }
+
+    /// `link`: joined to the dock by a thin link at that x (screen px).
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_linked(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, anchor: RectI, mon: &MonitorInfo, side: Side, size_dip: (f32, f32), link: Option<i32>) -> Result<Flyout> {
         register_class();
         let s = mon.scale;
         let (w, h) = ((size_dip.0 * s).round() as i32, (size_dip.1 * s).round() as i32);
@@ -292,6 +303,12 @@ impl Flyout {
         } else {
             geometry::flyout_rect(anchor, w, h, mon.rect, gap, side)
         };
+        let link = link.filter(|_| !side.is_vertical());
+        // The window goes on to the dock where they are linked.
+        let reach = if link.is_some() { gap } else { 0 };
+        let above = if side == Side::Top { reach } else { 0 };
+        let r = RectI { top: r.top - above, bottom: r.bottom + reach - above, ..r };
+        let radius = if matches!(kind, FlyoutKind::Now(_)) { PANEL_RADIUS } else { RADIUS };
         let (ox, oy) = pop_origin(r, anchor);
         let hwnd = unsafe {
             CreateWindowExW(
@@ -302,7 +319,7 @@ impl Flyout {
                 r.left,
                 r.top,
                 w,
-                h,
+                h + reach,
                 None,
                 None,
                 Some(GetModuleHandleW(None)?.into()),
@@ -318,13 +335,18 @@ impl Flyout {
             let mut visual = IslandVisual::new(dev, hwnd)?;
             visual.set_pace(super::pace());
             visual.set_theme(theme)?;
-            visual.resize_content(dev, w as f32, h as f32)?;
-            let size = Vector2 { x: w as f32, y: h as f32 };
-            visual.set_lens(size, RADIUS * s)?;
+            visual.resize_content(dev, w as f32, (h + reach) as f32)?;
+            let size = Vector2 { x: w as f32, y: (h + reach) as f32 };
+            visual.set_lens(size, radius * s)?;
+            if let Some(x) = link {
+                let panel = RectF { x: 0.0, y: above as f32, w: w as f32, h: h as f32 };
+                let line = super::now::outline(panel, radius * s, Some(((x - r.left) as f32, reach as f32)), side, s);
+                visual.set_outline(Some(&line))?;
+            }
             Ok(visual)
         })();
         match built {
-            Ok(visual) => Ok(Flyout { hwnd, kind, visual, scale: s, size: size_dip, origin: Vector2 { x: ox, y: oy } }),
+            Ok(visual) => Ok(Flyout { hwnd, kind, visual, scale: s, size: size_dip, down: above as f32 / s, origin: Vector2 { x: ox, y: oy } }),
             Err(e) => {
                 unsafe {
                     let _ = DestroyWindow(hwnd);
@@ -337,8 +359,10 @@ impl Flyout {
     /// Paints the content (DIP coordinates from the flyout's corner).
     pub fn draw(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme, f: impl FnOnce(&mut Painter)) -> Result<()> {
         draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, |p| {
-            f(p);
-            p.block(RectF { x: 0.0, y: 0.0, w: self.size.0, h: 3.0 }, theme.accent);
+            if self.down == 0.0 {
+                return f(p);
+            }
+            p.moved(RectF { x: 0.0, y: 0.0, w: self.size.0, h: self.size.1 }, (0.0, self.down), 1.0, f);
         })
     }
 
@@ -365,7 +389,7 @@ impl Flyout {
     /// Lights up `r` (DIP), or fades the light out.
     pub fn show_hover(&mut self, r: Option<RectF>, theme: &Theme) {
         let s = self.scale;
-        let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+        let px = r.map(|r| RectF { x: r.x * s, y: (r.y + self.down) * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
         // Like Windows' menus, the row lights up under the pointer at once.
         if let Err(e) = self.visual.set_highlight_now(px, HOVER_RADIUS * s, c) {
@@ -380,7 +404,7 @@ impl Flyout {
 
     /// A client point (physical px) in DIP.
     pub fn to_dip(&self, x: i32, y: i32) -> (f32, f32) {
-        (x as f32 / self.scale, y as f32 / self.scale)
+        (x as f32 / self.scale, y as f32 / self.scale - self.down)
     }
 }
 

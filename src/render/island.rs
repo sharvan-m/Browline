@@ -42,7 +42,7 @@ pub struct IslandVisual {
     island: ContainerVisual,
     geometry: CompositionRoundedRectangleGeometry,
     /// Its own shape instead (see `set_outline`).
-    outline: Option<CompositionPathGeometry>,
+    outline: std::cell::RefCell<Option<CompositionPathGeometry>>,
     factory: ID2D1Factory1,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
@@ -273,7 +273,7 @@ impl IslandVisual {
             root,
             island,
             geometry,
-            outline: None,
+            outline: Default::default(),
             factory: dev.d2d_factory.clone(),
             backdrop,
             tint,
@@ -684,23 +684,23 @@ impl IslandVisual {
 
     /// Any closed outline (px, from the island's corner) instead of the
     /// rounded rectangle; `None` for that again. The line round it follows.
-    pub fn set_outline(&mut self, pts: Option<&[Vector2]>) -> Result<()> {
+    pub fn set_outline(&self, pts: Option<&[Vector2]>) -> Result<()> {
         let c = &self.dev_compositor;
         let Some(pts) = pts.filter(|p| p.len() > 2) else {
-            if self.outline.take().is_some() {
+            if self.outline.borrow_mut().take().is_some() {
                 self.island.SetClip(&c.CreateGeometricClipWithGeometry(&self.geometry)?)?;
                 self.edge_shape.SetGeometry(&self.geometry)?;
             }
             return Ok(());
         };
         let path = crate::render::shoulder::path(&self.factory, pts, false)?;
-        if let Some(geo) = &self.outline {
+        if let Some(geo) = &*self.outline.borrow() {
             return geo.SetPath(&path);
         }
         let geo = c.CreatePathGeometryWithPath(&path)?;
         self.island.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
         self.edge_shape.SetGeometry(&geo)?;
-        self.outline = Some(geo);
+        *self.outline.borrow_mut() = Some(geo);
         Ok(())
     }
 

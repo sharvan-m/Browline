@@ -417,6 +417,17 @@ impl Painter<'_> {
         }
     }
 
+    /// Draws `f` `k` times as large, its own (0, 0) at `at`.
+    pub fn scaled(&mut self, at: (f32, f32), k: f32, f: impl FnOnce(&mut Painter)) {
+        let mut was = Matrix3x2::default();
+        unsafe {
+            self.ctx.GetTransform(&mut was);
+            self.ctx.SetTransform(&Matrix3x2 { m11: was.m11 * k, m22: was.m22 * k, m31: was.m31 + at.0 * was.m11, m32: was.m32 + at.1 * was.m22, ..was });
+        }
+        f(self);
+        unsafe { self.ctx.SetTransform(&was) }
+    }
+
     pub fn push_clip(&mut self, r: RectF) {
         unsafe { self.ctx.PushAxisAlignedClip(&d2d_rect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
     }
@@ -805,6 +816,18 @@ impl Painter<'_> {
         unsafe { self.ctx.DrawGeometry(&geo, &self.brush, width, None) }
     }
 
+    /// Any closed shape, filled or as a line `width` wide.
+    pub fn shape(&mut self, pts: &[Vector2], width: Option<f32>, c: Rgba) {
+        let Some(geo) = self.geometry(pts, true) else { return };
+        self.set(c);
+        unsafe {
+            match width {
+                Some(w) => self.ctx.DrawGeometry(&geo, &self.brush, w, None),
+                None => self.ctx.FillGeometry(&geo, &self.brush, None),
+            }
+        }
+    }
+
     /// The brow over `r`: the one mark for "this one".
     pub fn brow_over(&mut self, r: RectF, c: Rgba) {
         self.fill_round(brow_place(r), BROW_H / 2.0, c);
@@ -1110,7 +1133,7 @@ pub mod shot {
         crate::config::parse(&format!("theme = \"{name}\"")).unwrap()
     }
 
-    fn theme() -> Theme {
+    pub fn theme() -> Theme {
         config().active_theme().clone()
     }
 

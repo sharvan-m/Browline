@@ -260,10 +260,29 @@ mod tests {
         }
     }
 
-    /// Thousands of made-up rules: the same days as the `rrule` crate.
+    /// Thousands of made-up rules: the same days as the `rrule` crate. In
+    /// four parts, which run side by side.
     #[test]
     fn every_rule_gives_what_the_rrule_crate_gives() {
-        let mut seed = 0x2545_F491u32;
+        compare_rules(0x2545_F491);
+    }
+
+    #[test]
+    fn every_rule_gives_the_same_part_two() {
+        compare_rules(0x9E37_79B9);
+    }
+
+    #[test]
+    fn every_rule_gives_the_same_part_three() {
+        compare_rules(0x1234_5677);
+    }
+
+    #[test]
+    fn every_rule_gives_the_same_part_four() {
+        compare_rules(0x0BAD_CAFE);
+    }
+
+    fn compare_rules(mut seed: u32) {
         let mut pick = |n: u32| {
             seed ^= seed << 13;
             seed ^= seed >> 17;
@@ -272,7 +291,7 @@ mod tests {
         };
         const DAYS: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
         let mut compared = 0;
-        for _ in 0..6000 {
+        for _ in 0..1500 {
             let first = at(2018 + pick(10) as i32, 1 + pick(12), 1 + pick(28)) + Duration::days(pick(4).into());
             let freq = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"][pick(4) as usize];
             let mut rule = format!("FREQ={freq};INTERVAL={}", 1 + pick(4));
@@ -314,6 +333,6 @@ mod tests {
             assert_eq!(ours(&rule, first, from, to), want, "{rule} from {first}");
             compared += 1;
         }
-        assert!(compared > 5000, "{compared}");
+        assert!(compared > 1250, "{compared}");
     }
 }

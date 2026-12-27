@@ -5,6 +5,7 @@
 5-hour limit: {}% used
 5-hour limit: {}% used, resets {}
 7 days
+A little less glass
 A note before events
 A round pill that floats below the top edge, instead of the notch
 A thin strip at the end of the dock
@@ -19,14 +20,18 @@ Add a time, like 6pm or tomorrow
 Add the task “{}”
 Adjust
 Airplane mode
+Alarm clock
 All
 All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
+Alt and the key above Tab
 Alt+Space
+Alt+Tab with live pictures, in the middle of the screen
 Alt+`
 Always
 Always show clock in fullscreen
+An app that calls for you brings the hidden taskbar out for a moment. Off, it only gets a small mark
 Android emulator
 Animation speed
 Anime
@@ -35,6 +40,7 @@ Appearance
 Apps listed under Watch
 Apps not kept
 Apps on each screen
+Apps on their own screen
 Apps show up here once they play something.
 Apps, processor and memory
 Apps, settings, files, sums and commands
@@ -44,9 +50,11 @@ Ask {}: {}
 Auto
 Auto-hide
 Automatic
+Back
+Back to usual
 Background
 Backup
-Battery opens
+Battery in the glasses
 Behaviour
 Black
 Bluetooth
@@ -54,9 +62,13 @@ Bluetooth and devices
 Bluetooth devices
 Bluetooth devices disconnecting
 Bluetooth is off
+Bluetooth off
+Bluetooth on
 Bottom
 Brightness
 Brightness can't be changed on this screen
+Brightness to {}%
+Browline
 Browline Settings
 Browline Setup
 Browline is removed
@@ -65,9 +77,11 @@ Browline is still in use: {}
 Browline is still running and couldn't be closed: {}
 Browline isn't in that folder any more
 Browline needs Windows 11, or Windows 10 version 2004 or later.
-Browline's controls on the island, or Windows' quick settings
+Browline suits this PC already
+Browline's Alt+Tab
 Browline's glasses, or the Windows logo
 Browline's own dock
+Browline's taskbar
 Built-in screen
 Busy
 Calendar
@@ -76,6 +90,7 @@ Calm
 Camera
 Can't be read
 Cancel
+Cancel what was going to happen to the PC
 Caps Lock
 Cast
 Catch up
@@ -98,6 +113,8 @@ Claude usage on the closed island
 Clear
 Clear all
 Clear all?
+Clear glass
+Clear glass takes more of the battery
 Clear sky
 Clear unpinned?
 Clear?
@@ -117,6 +134,8 @@ Close
 Close after leaving
 Close all windows
 Close window
+Close {}
+Closed
 Closed corners
 Closed height
 Closed width
@@ -124,6 +143,8 @@ Closing…
 Cloudy
 Color filters
 Colors
+Come out for attention
+Complete looks
 Compressed memory
 Connect
 Connected
@@ -163,6 +184,7 @@ Delete it?
 Delete settings and history too
 Desktop PCs only
 Desktop Window Manager
+Details
 Device Manager
 Digital
 Disconnect
@@ -191,6 +213,9 @@ Empty
 End
 End task
 Energy saver
+Energy saver off
+Energy saver on
+Enter goes to the first, the arrow keys choose
 Environment variables
 Events from the calendars you use
 Every screen
@@ -202,6 +227,7 @@ File
 Files
 Files to hand for later
 Find
+Find a setting
 Find an app
 Find it, work it out or get it done
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
@@ -220,6 +246,7 @@ Fonts
 For the weather under Glance
 Force end
 Forest
+Found
 Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
@@ -244,7 +271,6 @@ Google Calendar, Outlook or Todoist, by their secret link
 Graphics
 Graphite
 Group Policy
-Hang from the edge like the notch, or float above it
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.
@@ -288,6 +314,7 @@ Island in the music's colour
 It couldn't be put in that folder: {}
 It couldn't be saved
 It couldn't be started: {}
+It hides itself, as your taskbar does now
 It is in {}
 It is only for this account and doesn't start with Windows unless you choose so in Settings.
 It stays on your PC. Off in Settings, Tabs.
@@ -320,11 +347,13 @@ Line on Show desktop
 Links
 Listen
 Live captions
+Live pictures of your windows, and quick taps switch at once
 Loading controls…
 Local Security Policy
 Location
 Lock screen
 Lock the PC
+Look
 Look back
 Look up: your focus session is over
 Looking outside…
@@ -335,6 +364,7 @@ Lyrics on closed island
 Magnifier
 Main screen
 Make
+Make it mine
 Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
@@ -343,6 +373,7 @@ Memory
 Memory is {}% full
 Memory nearly full
 Microphone
+Microphone back on
 Microphone in use
 Microphone is muted
 Microphone mute
@@ -367,6 +398,8 @@ Mouse
 Move
 Multitasking
 Music
+Mute the microphone
+Mute the sound
 Muted
 Muted apps
 Narrator
@@ -387,10 +420,14 @@ New task
 New versions from GitHub go in while you are away from the PC
 New wallpaper every day
 New window
+Next song
 Next to the original, which is unchanged
 Next: {}
 Night light
 Night light can't be changed on this Windows build
+Night light off
+Night light on
+Night neon
 No Wi-Fi adapter
 No app is playing sound
 No app matches
@@ -403,8 +440,10 @@ No paired devices
 No place by that name
 No rain in the next hours
 No screenshot
+No setting like that
 No sound device
 No text found
+No window by that name
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -416,6 +455,7 @@ Not connected
 Not converted
 Not converted: {}
 Not converted: {} and {} more
+Not now
 Not read yet
 Not saved. Browline can't write to its folder: {}
 Not saved. There is a mistake in config.toml.
@@ -433,6 +473,7 @@ Nothing is at that place
 Nothing on this day
 Nothing playing
 Nothing to do
+Nothing to suggest
 Notification access is off
 Notifications
 Notifications aren't set up: {}. You can do it later under Catch up.
@@ -455,6 +496,8 @@ On battery
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
+One app's windows
+One click changes the theme, the notch, the clock and the taskbar together
 One moment
 Only a thin line stays; point at it and the island comes back
 Only an administrator can close this app
@@ -477,6 +520,7 @@ Open island key
 Open network
 Open width
 Open {}
+Opening
 Opens Find from any app
 Opens Windows' search
 Opens and saves your files. Busy for a while is normal.
@@ -500,6 +544,7 @@ Pin to taskbar
 Pinned
 Pinned items are always kept
 Plan
+Play or pause the music
 Player doesn't report progress
 Player to follow
 Plugged in
@@ -512,6 +557,7 @@ Power plans
 Press Enter to save
 Press Enter twice to look it up on Google
 Preview files with Space
+Previous song
 Printers and scanners
 Privacy and security
 Processor
@@ -519,15 +565,20 @@ Programs and Features
 Project
 Project page
 Push the pointer against the edge to bring the dock back
+Put the PC to sleep
 Quick
 Quick settings
 Quick settings button
+Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answers
 Quit
 Rain
 Rain likely around {}
+Reading room
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
+Recent apps
 Recovery
+Remind you {}: {}
 Reminder
 Remote Desktop
 Remove
@@ -536,6 +587,7 @@ Remove Browline from this PC?
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.
 Restart
+Restart the PC
 Restore
 Restore and restart
 Right
@@ -551,6 +603,8 @@ Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
 Says text, image or file, never what is in it
 Screen
+Screen a little brighter
+Screen a little darker
 Screen time. Off: nothing is counted, and it never leaves your PC.
 Screen {}
 Screens
@@ -585,6 +639,7 @@ Showers
 Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
+Shut the PC down
 Side
 Sign in
 Sign in to Claude
@@ -600,6 +655,7 @@ Some files are still in use: {}
 Something copied
 Song title on the closed island
 Sound
+Sound back on
 Sound devices
 Sound on the dock
 Sound output
@@ -613,6 +669,7 @@ Start it, then click the song again
 Start on the dock
 Start settings
 Start with Windows
+Starting, updates and the language
 Startup and where the island shows
 Startup apps
 Sticky keys
@@ -659,15 +716,20 @@ The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
+The glasses open Start, and what you see matches the notch
 The last ones show here
+The light theme
 The link didn't answer: check the internet connection, or copy it again.
+The music's colour
 The notch already shows the time when nothing is playing
+The notch takes the cover's colour while it plays
 The one playing
 The picture service didn't answer
 The shelf is full
 The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
 The weather service didn't answer
+The whole screen for windows
 The window couldn't be opened.
 Their copies stay out of the history
 Theme
@@ -690,6 +752,7 @@ This file couldn't be converted
 This file isn't whole ({} names)
 This is Browline itself
 This is Browline {}
+This is a laptop: the right lens fills with its battery, the left with memory in use
 This is no Browline backup, or it is damaged.
 This is the newest
 This needs Microsoft Office or LibreOffice
@@ -697,6 +760,7 @@ This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Time's up
 Timer
+Timer for {} min
 To drag out again anywhere
 To {}  ·  {}%
 Today
@@ -711,6 +775,7 @@ Tray icons
 Troubleshoot
 Try a larger area, or zoom in first
 Try again
+Try another word for it
 Try another word, or another tab
 Turn auto-hide off
 Turn auto-hide on
@@ -718,11 +783,13 @@ Turn it on to change the settings below. Windows' own taskbar hides meanwhile.
 Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
+Two lenses joined by the glasses, one that hangs from the edge, or one that floats
 Type your town to see it here
 Typing
 UV index
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Undo last change
 Unknown title
 Unpin from taskbar
 Unread badges
@@ -737,14 +804,18 @@ Updated just now
 Updated {} h ago
 Updated {} min ago
 Use Browline's taskbar
+Use these {}
 VPN
 Version {}
 Very busy
 Violet
 Voice access
 Volume
+Volume down a little
 Volume mixer
 Volume per app
+Volume to {}%
+Volume up a little
 Volume with the wheel
 Volume, Wi-Fi and more in one click
 Volume, brightness, Wi-Fi and more
@@ -758,9 +829,11 @@ Weekday
 Weekly limit: {}% used
 Weekly limit: {}% used, resets {}
 Wet for the next hours
+What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'
 What comes in and what goes out, right now.
 What drops down from the island
 What is playing
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.
 What the closed island shows
 What you copied
 What you copy, kept for later
@@ -771,6 +844,7 @@ When it goes in or out, with the battery
 When nothing is playing
 When several apps have music, the island shows this one
 Where Browline goes
+Where the notch is, and what it shows
 Where things are kept, and the version
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English
 Which monitor shows the island
@@ -779,6 +853,8 @@ Which tabs the open island has, and their keys
 While something plays
 Wi-Fi
 Wi-Fi is off
+Wi-Fi off
+Wi-Fi on
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
 Wind
@@ -801,6 +877,8 @@ Windows features
 Windows go under the dock
 Windows has no support for this file's format
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows in dark colours
+Windows in light colours
 Windows itself
 Windows kept {} on
 Windows needs a language with text recognition
@@ -828,10 +906,17 @@ Write something down…
 Write the note “{}”
 W{}
 Yesterday
+You have music open. The song's title and artist are sent to LRCLIB to find them
+You have {} screens: each taskbar then shows the windows on its own
 You're all caught up
+Your apps are in light colours
 Your calendars
 Your info
+Your picture
+Your screen is low: windows may go under the notch
 Your {} minute timer
+Your {} pinned apps come with you
+Your {} pinned apps come with you, and it hides itself as yours does now
 Yours
 left
 min
@@ -853,6 +938,7 @@ until {}%
 {} free
 {} h
 {} h {} min
+{} in {} min
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings.

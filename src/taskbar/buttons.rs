@@ -258,6 +258,49 @@ fn uses_window_icon(program_has_icon: bool, named: bool, custom: bool) -> bool {
     !program_has_icon || (custom && !named)
 }
 
+/// Where an open window's icon can come from, best first, as on a dock
+/// without its pin.
+pub(crate) fn window_icon_sources(w: &TaskWindow) -> Vec<String> {
+    let own = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut v = if winwatch::is_this_program(w.hwnd) {
+        icon_order(None, Some(pins::entry_for_window(w)), &own, &own, None, None)
+    } else {
+        let has_icon = icons::has_icon(&w.exe);
+        let named = w.aumid.as_deref().is_some_and(|id| !tasks::is_web_app(id));
+        let custom = if has_icon && !named { icons::custom_window_icon(w.hwnd, &w.exe) } else { None };
+        let window = (!has_icon).then(|| icons::window_source(w.hwnd));
+        let custom = custom.filter(|_| uses_window_icon(has_icon, named, true)).map(|icon| icons::custom_source(w.hwnd, icon));
+        icon_order(None, Some(pins::entry_for_window(w)), &w.exe, &own, window, custom)
+    };
+    if w.aumid.as_ref().is_some_and(|a| !a.is_empty())
+        && let Some(icon) = relaunch::icon(w.hwnd)
+    {
+        v.insert(0, icon);
+    }
+    v.push(icons::window_source(w.hwnd));
+    v
+}
+
+/// The names of the apps windows belong to, each looked up once.
+#[derive(Default)]
+pub(crate) struct AppNames(std::collections::HashMap<String, String>);
+
+impl AppNames {
+    pub(crate) fn of(&mut self, w: &TaskWindow) -> String {
+        self.0.entry(tasks::window_key(w)).or_insert_with(|| app_name(w)).clone()
+    }
+}
+
+/// The name its window gives, else Start's, else the program's own.
+fn app_name(w: &TaskWindow) -> String {
+    let given = || w.aumid.as_ref().filter(|a| !a.is_empty()).and_then(|_| relaunch::of_window(w.hwnd)?.1);
+    let entry = pins::entry_for_window(w);
+    let start = || matches!(pins::pin_target(&entry), PinTarget::App(_)).then(|| icons::shell_name(&entry)).flatten();
+    let own = || crate::taskmgr::sys::file_description(&w.exe);
+    let file = || std::path::Path::new(&w.exe).file_stem().map(|s| s.to_string_lossy().into_owned());
+    given().or_else(start).or_else(own).or_else(file).unwrap_or_default()
+}
+
 /// What opens a running window's app: a packaged app or a browser's web app
 /// by its id, else its program.
 fn window_launch(w: &TaskWindow) -> Option<String> {
@@ -390,6 +433,8 @@ impl Host {
             let large = if self.cfg.zoom { self.icons.get_zoom(&self.dev, &g.key, &sources, px, large_px) } else { None };
             let unread = if self.cfg.badges { self.badges.count(&self.app_ids(g)) } else { 0 };
             out.push(TaskCell {
+                key: g.key.clone(),
+                windows: g.windows.len(),
                 icon,
                 large,
                 badge: badges::label(unread),
@@ -712,7 +757,7 @@ impl Host {
             .map(|l| MenuItem::item(tr(l.label()).into(), l.glyph(), None, l == DockLine::Update, l.cmd()))
             .collect();
         let b = &self.bars[i];
-        let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
+        let anchor = geometry::pointer_anchor(b.seen(), b.rect.left + x, b.rect.top + y, b.side.is_vertical());
         self.toggle_menu(i, MenuOf::Dock, items, Some(anchor), flyout::MENU_W);
     }
 
@@ -1006,6 +1051,10 @@ impl Host {
             let bar = f.bar;
             if was_tray {
                 self.tip.hide();
+            }
+            if matches!(f.flyout.kind, FlyoutKind::Now(_)) {
+                // Its service ends with it.
+                self.now = None;
             }
             self.last_close = Some((f.flyout.kind.clone(), bar, now_ms()));
             self.fade(f.flyout);

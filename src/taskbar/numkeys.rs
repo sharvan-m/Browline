@@ -3,7 +3,7 @@
 //! counts by its own order, so a low-level keyboard hook on its own thread
 //! takes them first. Every other key passes straight through.
 
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
@@ -34,6 +34,18 @@ pub struct Mods {
 pub fn number(vk: u32, m: Mods) -> Option<usize> {
     let digit = vk.checked_sub(u32::from(b'1')).filter(|d| *d < 9)?;
     (m.win && !m.other).then_some(digit as usize)
+}
+
+/// Win+A opens Browline's quick settings.
+static WIN_A: AtomicBool = AtomicBool::new(false);
+
+pub fn take_win_a(on: bool) {
+    WIN_A.store(on, Ordering::Relaxed);
+}
+
+/// Win+A alone.
+fn win_a(vk: u32, m: Mods) -> Option<usize> {
+    (vk == u32::from(b'A') && m.win && !m.shift && !m.other).then_some(super::now::WIN_A)
 }
 
 /// The window told about a press (`WM_APP_NUMBER`).
@@ -109,7 +121,7 @@ fn mods() -> Mods {
     Mods { win: down(VK_LWIN) || down(VK_RWIN), shift: down(VK_SHIFT), other: down(VK_CONTROL) || down(VK_MENU) }
 }
 
-fn press_nothing() {
+pub(crate) fn press_nothing() {
     let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_NOTHING, dwFlags: flags, ..Default::default() } },
@@ -124,7 +136,8 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
     if code == HC_ACTION as i32 {
         // SAFETY: for HC_ACTION, lParam points to the key's KBDLLHOOKSTRUCT.
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-        let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode) && k.flags.0 & LLKHF_INJECTED.0 == 0;
+        let ours = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode) || k.vkCode == u32::from(b'A') && (WIN_A.load(Ordering::Relaxed) || HELD.load(Ordering::Relaxed) == k.vkCode);
+        let digit = ours && k.flags.0 & LLKHF_INJECTED.0 == 0;
         if digit {
             let held = HELD.load(Ordering::Relaxed) == k.vkCode;
             if k.flags.0 & LLKHF_UP.0 != 0 {
@@ -137,7 +150,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
                 return LRESULT(1);
             } else {
                 let m = mods();
-                if let Some(n) = number(k.vkCode, m) {
+                if let Some(n) = number(k.vkCode, m).or(win_a(k.vkCode, m)) {
                     HELD.store(k.vkCode, Ordering::Relaxed);
                     press_nothing();
                     let target = HWND(TARGET.load(Ordering::Relaxed) as *mut _);
@@ -162,6 +175,9 @@ mod tests {
         assert_eq!(number(u32::from(b'1'), win), Some(0));
         assert_eq!(number(u32::from(b'9'), win), Some(8));
         assert_eq!(number(u32::from(b'3'), Mods { shift: true, ..win }), Some(2));
+        assert_eq!(win_a(u32::from(b'A'), win), Some(super::super::now::WIN_A));
+        assert_eq!(win_a(u32::from(b'A'), Mods { shift: true, ..win }), None);
+        assert_eq!(win_a(u32::from(b'A'), Mods::default()), None);
         // Typing a digit, Win+0, Win+D and Win+Alt+1 are not ours.
         assert_eq!(number(u32::from(b'1'), Mods::default()), None);
         assert_eq!(number(u32::from(b'0'), win), None);

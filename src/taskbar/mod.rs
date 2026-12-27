@@ -16,12 +16,13 @@ mod net;
 mod ontop;
 pub mod badges;
 pub mod bar;
-mod buttons;
+pub(crate) mod buttons;
 pub mod clock;
 mod drag;
 pub mod drop;
 pub mod explorer;
 pub mod flyout;
+pub mod frame;
 pub mod geometry;
 pub mod hide;
 pub mod icons;
@@ -29,6 +30,7 @@ pub mod jumplist;
 pub mod layout;
 pub mod lang;
 pub mod lens;
+mod now;
 pub mod numkeys;
 pub mod peek;
 mod peekbar;
@@ -72,7 +74,7 @@ use windows::core::w;
 
 use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS, WM_APP_FRAME};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
@@ -177,6 +179,8 @@ enum Deferred {
     Clock,
     /// A dock's resize animation ended (its raw HWND).
     AnimDone(isize),
+    /// The next frame of a dock whose parts move (its raw HWND).
+    Frame(isize),
     /// Windows reported a battery or power source change.
     Battery,
     /// The microphone was muted or unmuted, or is another one now.
@@ -203,6 +207,10 @@ enum Deferred {
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
     Number(usize, bool),
+    /// What plays now, for the quick settings.
+    Song(Option<now::Song>),
+    /// The devices' state, the volume or the brightness, for them too.
+    Controls(Box<AppEvent>),
 }
 
 thread_local! {
@@ -351,6 +359,9 @@ struct Host {
     over: drop::DragOver,
     /// Win+1 to 9, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
+    /// The open quick settings or month (its window is the flyout).
+    now: Option<now::Now>,
+    song: Option<now::Song>,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -380,6 +391,13 @@ fn run(job: Deferred) {
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
         Deferred::AnimDone(key) => slot.iter_mut().for_each(|h| h.on_anim_done(key)),
+        Deferred::Frame(key) => {
+            if let Some(h) = slot.as_mut()
+                && let Some(b) = h.bars.iter_mut().find(|b| b.hwnd.0 as isize == key)
+            {
+                b.on_frame(&h.dev, &h.text, &h.theme, h.cfg.speed.pace());
+            }
+        }
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
         Deferred::Mic => slot.iter_mut().for_each(Host::refresh_mic),
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
@@ -396,7 +414,10 @@ fn run(job: Deferred) {
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
+        Deferred::Number(now::WIN_A, _) => slot.iter_mut().for_each(Host::on_win_a),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
+        Deferred::Song(s) => slot.iter_mut().for_each(|h| h.on_song(s.clone())),
+        Deferred::Controls(e) => slot.iter_mut().for_each(|h| h.on_controls(&e)),
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
     });
@@ -450,6 +471,16 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
 
 /// Events the bar reacts to.
 pub fn on_event(e: &AppEvent) {
+    let news = match e {
+        AppEvent::Controls(s) => Some(AppEvent::Controls(s.clone())),
+        AppEvent::Volume { level, muted, popup } => Some(AppEvent::Volume { level: *level, muted: *muted, popup: *popup }),
+        AppEvent::Brightness(b) => Some(AppEvent::Brightness(*b)),
+        AppEvent::MicMuted(m) => Some(AppEvent::MicMuted(*m)),
+        _ => None,
+    };
+    if let Some(n) = news.filter(|_| enabled()) {
+        run(Deferred::Controls(Box::new(n)));
+    }
     match e {
         AppEvent::TrayChanged => run(Deferred::Tray),
         AppEvent::MicMuted(_) => run(Deferred::Mic),
@@ -466,6 +497,13 @@ pub fn on_event(e: &AppEvent) {
             run(Deferred::Notifications(all));
         }
         _ => {}
+    }
+}
+
+/// What plays now (None: nothing, or it is paused).
+pub fn on_song(live: Option<crate::panels::Live>) {
+    if enabled() {
+        run(Deferred::Song(live.map(now::song_of)));
     }
 }
 
@@ -520,6 +558,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         }
         if msg == WM_APP_TASKS {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Window(wp.0 as isize)));
+            return Some(LRESULT(0));
+        }
+        if msg == WM_APP_FRAME {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Frame(hwnd.0 as isize)));
             return Some(LRESULT(0));
         }
         if msg == WM_APP_NET {
@@ -597,6 +639,8 @@ impl Host {
             lang_target: 0,
             watching: None,
             icons: icons::IconCache::default(),
+            now: None,
+            song: None,
             flyout: None,
             last_close: None,
             tray_menu: None,
@@ -670,7 +714,7 @@ impl Host {
     fn place_tray(&self) {
         let primary = self.bars.iter().find(|b| b.monitor.primary).or(self.bars.first());
         if let (Some(t), Some(b)) = (&self.tray, primary) {
-            t.set_frame(b.rect);
+            t.set_frame(b.seen());
         }
     }
 
@@ -1149,6 +1193,7 @@ impl Host {
 
     /// Win+1 to 9 are reported to the first bar too.
     fn watch_numbers(&mut self) {
+        numkeys::take_win_a(self.mode == Mode::Real && self.own_now());
         let Some(b) = self.bars.first().filter(|_| self.mode == Mode::Real) else { return };
         match &self.number_keys {
             Some(k) => k.report_to(b.hwnd),
@@ -1179,9 +1224,11 @@ impl Host {
         let turned = next.on != b.lens.on;
         b.lens = next;
         if turned {
-            unsafe {
+            if b.framed() {
+                b.move_on();
+            } else { unsafe {
                 SetTimer(Some(b.hwnd), TIMER_LENS, lens::FRAME_MS, None);
-            }
+            } }
             // Come in over a gap between buttons, no part armed the leave
             // message: without it the dock stayed swollen against the
             // windows above it and kept a stale highlight.
@@ -1332,6 +1379,9 @@ impl Host {
 
     fn on_message(&mut self, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         if self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd == hwnd) {
+            if let Some(r) = self.on_now(hwnd, msg, wp, lp) {
+                return Some(r);
+            }
             return self.on_flyout(msg, wp, lp);
         }
         if self.peek.as_ref().is_some_and(|p| p.hwnd == hwnd) {
@@ -1359,6 +1409,8 @@ impl Host {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
+            WM_APP_FRAME => self.bars[i].on_frame(&self.dev, &self.text, &self.theme, self.cfg.speed.pace()),
+            WM_APP_NUMBER if wp.0 == now::WIN_A => self.on_win_a(),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
             WM_APP_NET => self.on_net_changed(),
@@ -1444,6 +1496,11 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
+                    Some(h) if self.now_of(h).is_some() => {
+                        if let Some(k) = self.now_of(h) {
+                            self.toggle_now(i, k, Some(h));
+                        }
+                    }
                     Some(BarHit::Net) => self.toggle_speed(i),
                     Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
@@ -1578,7 +1635,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
-            BatteryOpens::Island => tx.send(AppEvent::OpenControls),
+            BatteryOpens::Island | BatteryOpens::Panel => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
         BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang | BarHit::Net => {}

@@ -632,6 +632,8 @@ pub enum BarHide {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BatteryOpens {
+    /// Browline's own panel, out of the dock.
+    Panel,
     /// The island's quick controls.
     #[default]
     Island,
@@ -726,6 +728,9 @@ pub enum BarShape {
     Notch,
     /// A rounded pill floating `gap` away from the edge.
     Island,
+    /// Two lenses joined by the glasses, floating like the island: what the
+    /// taskbar gets when it is switched on anew (see `settings::model`).
+    Frame,
 }
 
 /// The tray icons and their "^" button move together.
@@ -785,6 +790,8 @@ pub struct TaskbarCfg {
     pub tray: BarMonitors,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
+    /// An app that asks for attention brings a hidden dock out for a moment.
+    pub attention: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
     /// How fast it moves.
@@ -856,6 +863,7 @@ impl Default for TaskbarCfg {
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             badges: true,
+            attention: false,
             zoom: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
@@ -886,6 +894,21 @@ impl Default for TaskbarCfg {
     }
 }
 
+/// Our own Alt+Tab (see `lineup`).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RecentCfg {
+    pub enabled: bool,
+    /// Alt and the key above Tab: the windows of the app in front.
+    pub same_app: bool,
+}
+
+impl Default for RecentCfg {
+    fn default() -> Self {
+        Self { enabled: false, same_app: true }
+    }
+}
+
 impl TaskbarCfg {
     /// Whether maximised windows stop beside the dock: it stays, and isn't
     /// floated over them.
@@ -910,7 +933,7 @@ impl TaskbarCfg {
     pub fn gap_dip(&self) -> f32 {
         match self.shape {
             BarShape::Notch => 0.0,
-            BarShape::Island => self.gap.clamp(0.0, 24.0),
+            BarShape::Island | BarShape::Frame => self.gap.clamp(0.0, 24.0),
         }
     }
 }
@@ -1034,6 +1057,7 @@ pub struct Config {
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
     pub taskbar: TaskbarCfg,
+    pub recent: RecentCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
     pub search: SearchCfg,
@@ -1058,6 +1082,7 @@ impl Default for Config {
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
             taskbar: TaskbarCfg::default(),
+            recent: RecentCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
             search: SearchCfg::default(),

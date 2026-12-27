@@ -25,8 +25,8 @@ pub(super) const TIMER_EDGE: usize = 3;
 pub(super) const TIMER_AWAY: usize = 4;
 /// How long the pointer must push before the dock comes (a pointer only
 /// passing along the edge doesn't call it).
-const EDGE_MS: u32 = 120;
-const AWAY_MS: u32 = 250;
+const EDGE_MS: u32 = 70;
+const AWAY_MS: u32 = 140;
 
 /// The desktop (there are small helper windows of its class too).
 fn is_whole_desktop(hwnd: HWND) -> bool {
@@ -195,11 +195,11 @@ impl Host {
     fn in_use(&self, i: usize) -> bool {
         let b = &self.bars[i];
         let out = b.hiding.place() == Place::Out;
-        (out && pointer_in(b.rect))
+        (out && pointer_in(b.seen()))
             || (out && pointer_in(b.keep_open_strip()))
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
-            || (out && menu_against(b.rect, b.monitor.rect))
+            || (out && menu_against(b.seen(), b.monitor.rect))
     }
 
     fn apply_hiding(&mut self, i: usize, next: Hiding) {
@@ -267,7 +267,8 @@ impl Host {
     /// Window `w` began to flash: the tucked docks with its button come out
     /// for a moment. The one in front needs no showing.
     pub(super) fn show_flash(&mut self, w: isize) {
-        if self.tasks.active() == Some(w) {
+        // Its button is marked either way.
+        if !self.cfg.attention || self.tasks.active() == Some(w) {
             return;
         }
         for i in 0..self.bars.len() {

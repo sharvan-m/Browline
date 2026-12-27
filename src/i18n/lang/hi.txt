@@ -33,7 +33,6 @@ Area	क्षेत्र
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
 Background	पृष्ठभूमि
-Battery opens	बैटरी क्लिक पर खुले
 Behaviour	व्यवहार
 Black	काला
 Bluetooth	Bluetooth
@@ -170,7 +169,6 @@ Ghibli	Ghibli
 Glass	ग्लास
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook या Todoist, उनके गुप्त लिंक से
 Graphite	ग्रेफ़ाइट
-Hang from the edge like the notch, or float above it	नॉच की तरह किनारे से लटकाएँ या उसके ऊपर तैराएँ
 Heavy rain	भारी बारिश
 Hidden (password). Click to copy it again.	छिपा है (पासवर्ड)। फिर से कॉपी करने के लिए क्लिक करें।
 Hidden on screen and encrypted for your Windows account	स्क्रीन पर छिपा और आपके Windows खाते के लिए एन्क्रिप्ट किया हुआ
@@ -357,7 +355,6 @@ Browline is still in use: {}	Browline अभी भी उपयोग में
 Browline is still running and couldn't be closed: {}	Browline अभी भी चल रहा है और बंद नहीं हो सका: {}
 Browline isn't in that folder any more	Browline अब उस फ़ोल्डर में नहीं है
 Browline needs Windows 11, or Windows 10 version 2004 or later.	Browline के लिए Windows 11, या Windows 10 संस्करण 2004 या बाद का चाहिए।
-Browline's controls on the island, or Windows' quick settings	आइलैंड पर Browline के नियंत्रण या Windows की त्वरित सेटिंग्स
 Browline's own dock	Browline का अपना डॉक
 Popup time	पॉपअप समय
 Popups	पॉपअप
@@ -706,7 +703,6 @@ Browline's glasses, or the Windows logo	Browline का चश्मा या W
 Licence	लाइसेंस
 Picture	चित्र
 This is Browline {}	यह Browline {} है
-Glasses	चश्मा
 Empty	खाली
 Keeps the time in view even when a fullscreen app is open	फ़ुलस्क्रीन ऐप खुला होने पर भी समय दिखता रहता है
 Update by itself	अपने आप अपडेट
@@ -882,3 +878,16 @@ With their battery, when they tell Windows	उनकी बैटरी के �
 left	बाकी
 until full	पूरा होने तक
 until {}%	{}% तक
+An app that calls for you brings the hidden taskbar out for a moment. Off, it only gets a small mark	आपको बुलाने वाला ऐप छिपे टास्कबार को थोड़ी देर बाहर लाता है। बंद होने पर बस एक छोटा निशान
+Come out for attention	ध्यान के लिए बाहर आए
+Glasses	चश्मा
+Two lenses joined by the glasses, one that hangs from the edge, or one that floats	चश्मे से जुड़े दो लेंस, किनारे से लटका एक, या तैरता एक
+Recent apps	हाल के ऐप
+Alt+Tab with live pictures, in the middle of the screen	लाइव तस्वीरों वाला Alt+Tab, स्क्रीन के बीच में
+Browline's Alt+Tab	Browline का Alt+Tab
+Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answers	जल्दी दबाने पर तुरंत बदलता है; अपनी विंडो देखने के लिए Alt दबाए रखें। बंद होने पर Windows का अपना चलता है
+One app's windows	एक ऐप की विंडो
+Alt and the key above Tab	Alt और Tab के ऊपर की कुंजी
+No window by that name	इस नाम की कोई विंडो नहीं
+What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	आवाज़ या बैटरी पर क्लिक और Win+A क्या खोलते हैं: Browline का अपना पैनल, आइलैंड या Windows का
+Browline	Browline

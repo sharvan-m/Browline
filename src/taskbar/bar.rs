@@ -29,17 +29,20 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
+use super::frame::{self, Flow, Glass};
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
 use crate::monitors::MonitorInfo;
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::render::shoulder::Edge;
+use crate::ui::glide::Frames;
+use crate::ui::motion;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 pub const CLASS: PCWSTR = w!("BrowlineBar");
@@ -116,9 +119,9 @@ const GLYPH_MIC: char = '\u{E720}';
 const GLYPH_MIC_OFF: char = '\u{EC54}';
 const MIC_ICON: f32 = 15.0;
 const GLYPH_WIFI: char = '\u{E701}';
-const GLYPH_WIFI_1: char = '\u{E871}';
-const GLYPH_WIFI_2: char = '\u{E872}';
-const GLYPH_WIFI_3: char = '\u{E873}';
+const GLYPH_WIFI_1: char = '\u{E872}';
+const GLYPH_WIFI_2: char = '\u{E873}';
+const GLYPH_WIFI_3: char = '\u{E874}';
 const GLYPH_WIRED: char = '\u{E839}';
 /// The speaker with no, one, two and three waves.
 const GLYPH_SOUND: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
@@ -258,6 +261,9 @@ impl BarScene {
 
 /// One app's button.
 pub struct TaskCell {
+    /// Its app (see `Group::key`), to know it again as others come and go.
+    pub key: String,
+    pub windows: usize,
     pub icon: Option<ID2D1Bitmap1>,
     /// A larger one, for when it grows under the pointer.
     pub large: Option<ID2D1Bitmap1>,
@@ -331,6 +337,25 @@ pub struct Bar {
     /// Down a side: icons start at the top rather than being centred.
     top: bool,
     status_order: [StatusItem; 8],
+    /// Two lenses and a bridge, unless it lies flat along the edge.
+    frame: Option<Framed>,
+}
+
+/// What a dock in that shape keeps: its parts on their way.
+#[derive(Default)]
+struct Framed {
+    flow: Flow,
+    /// Where the glass belongs (window DIPs).
+    glass: Glass,
+    /// The apps' names, by cell.
+    apps: Vec<String>,
+    /// From where the flow counts (window DIP).
+    origin: f32,
+    /// Runs while anything moves.
+    frames: Option<Frames>,
+    last: Option<std::time::Instant>,
+    /// Where the window takes the pointer.
+    region: Vec<RectI>,
 }
 
 fn register_class() {
@@ -448,8 +473,10 @@ impl Bar {
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
         let top = cfg.vertical_align == VerticalAlign::Top;
+        let framed = cfg.shape == BarShape::Frame;
         let (edge, _) = flat(full, gap);
-        let area = geometry::reserve_rect(mon.rect, mon.scale, thick + rest_swell(), edge, side);
+        let more = if framed && !full { 0.0 } else { rest_swell() };
+        let area = geometry::reserve_rect(mon.rect, mon.scale, thick + more, edge, side);
         let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, top);
         let hwnd = create_window(first)?;
         let visual = match IslandVisual::new(dev, hwnd) {
@@ -492,6 +519,7 @@ impl Bar {
             full,
             top,
             status_order: resolved_status_order(&cfg.status_order),
+            frame: framed.then(Framed::default),
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -502,14 +530,17 @@ impl Bar {
     /// change) and puts a drawn dock back in the middle of it.
     pub fn place(&mut self, dev: &RenderDevice) -> Result<()> {
         let s = self.monitor.scale;
-        self.area = geometry::reserve_rect(self.monitor.rect, s, self.thick + rest_swell(), self.edge_gap(), self.side);
+        if let Some(f) = &mut self.frame {
+            f.flow.clear();
+        }
+        self.area = geometry::reserve_rect(self.monitor.rect, s, self.thick + self.rest_swell(), self.edge_gap(), self.side);
         // One surface big enough for any size the dock can take.
         let more = (Lens::full(0.0).swell() * s).ceil();
         let (mw, mh) = if self.side.is_vertical() { (more, 0.0) } else { (0.0, more) };
         self.visual.resize_content(dev, self.area.width() as f32 + mw, self.area.height() as f32 + mh)?;
         if self.dock.is_some() {
             self.lens = Lens::default();
-            let dock = self.dock_for(self.parts.len, rest_swell());
+            let dock = self.dock_for(self.parts.len, self.rest_swell());
             self.rest = Some(dock);
             self.jump_to(dock)?;
         }
@@ -524,6 +555,29 @@ impl Bar {
     /// Between the dock and the screen's edge (DIP): none while full width.
     fn edge_gap(&self) -> f32 {
         flat(self.full, self.gap).0
+    }
+
+    /// In the shape of the glasses just now.
+    pub fn framed(&self) -> bool {
+        self.frame.is_some() && !self.full
+    }
+
+    fn rest_swell(&self) -> f32 {
+        if self.framed() { 0.0 } else { rest_swell() }
+    }
+
+    /// Where the dock is seen: a framed one's window is longer.
+    pub fn seen(&self) -> RectI {
+        match self.dock {
+            Some(d) if self.framed() && self.hiding.place() == Place::Out => d,
+            _ => self.rect,
+        }
+    }
+
+    /// As long as the edge allows (DIP).
+    fn span(&self) -> f32 {
+        let len = if self.side.is_vertical() { self.area.height() } else { self.area.width() };
+        len as f32 / self.monitor.scale - 2.0 * self.edge_gap() - 2.0 * self.shoulder()
     }
 
     fn radius_dip(&self) -> f32 {
@@ -574,6 +628,9 @@ impl Bar {
 
     /// Lets the window take the pointer on `dock` only (or on all of it).
     fn clip(&mut self, dock: Option<RectI>) {
+        if let Some(f) = &mut self.frame {
+            f.region.clear();
+        }
         if self.clipped == dock {
             return;
         }
@@ -681,6 +738,12 @@ impl Bar {
     fn jump_to(&mut self, dock: RectI) -> Result<()> {
         self.dock = Some(dock);
         self.shrinking = false;
+        if self.framed() {
+            let window = if self.hiding.place() == Place::Tucked { dock } else { self.dock_for(self.span(), 0.0) };
+            self.set_window(window)?;
+            return self.visual.set_shape(size_of_rect(window), ZERO, 0.0, None, 0.0, false);
+        }
+        self.visual.set_outline(None)?;
         self.set_window(dock)?;
         let (r, sh) = (self.radius_px(), self.shoulder_px());
         self.visual.set_shape(size_of_rect(dock), ZERO, r, self.hang, sh, false)
@@ -753,29 +816,141 @@ impl Bar {
         self.show_hover(self.hovered, theme);
     }
 
+    /// The same for the two lenses. The window stays, and the parts set off.
+    fn lay_out_frame(&mut self) {
+        let Some(scene) = &self.scene else { return };
+        let s = self.monitor.scale;
+        let vertical = self.side.is_vertical();
+        let contents = contents_of(scene, self.status_order);
+        let (parts, glass) = frame::layout(self.thick, self.span(), vertical, contents, frame::Words::of(scene), frame::BUTTON * self.icons);
+        let apps: Vec<String> = scene.tasks.iter().take(parts.tasks.len()).map(|t| t.key.clone()).collect();
+        let front = scene.tasks.iter().position(|t| t.active);
+        let front = front.and_then(|i| parts.tasks.get(i).copied().or(parts.more));
+        let dock = self.dock_for(parts.len, 0.0);
+        self.rest = Some(dock);
+        let window = self.dock_for(self.span(), 0.0);
+        let placed = if self.rect != window || self.dock.is_none() { self.jump_to(dock) } else { Ok(()) };
+        if let Err(e) = placed {
+            log::debug(&format!("taskbar resize failed: {e}"));
+        }
+        self.dock = Some(dock);
+        self.laid = self.rect;
+        let at = offset_in(dock, self.rect);
+        let (dx, dy) = (at.x / s, at.y / s);
+        let by = |r: RectF| RectF { x: r.x + dx, y: r.y + dy, ..r };
+        self.parts = parts.moved(dx, dy);
+        self.hits = hits_of(&self.parts);
+        let still = !crate::ui::hover::animations_on() || self.hiding.place() != Place::Out;
+        let Some(f) = &mut self.frame else { return };
+        f.glass = Glass { apps: by(glass.apps), now: glass.now.map(by), bridge: by(glass.bridge) };
+        f.apps = apps;
+        // From the top it grows down; else both ways from the middle.
+        f.origin = if vertical && self.top { 0.0 } else { (if vertical { self.rect.height() } else { self.rect.width() }) as f32 / s / 2.0 };
+        let (mut p, mut g) = (self.parts.clone(), f.glass);
+        f.flow.aim(&mut p, &mut g, &f.apps, front.map(by), f.origin, vertical, still);
+        self.take_pointer(true);
+        if self.frame.as_ref().is_some_and(|f| f.flow.moving()) {
+            self.move_on();
+        }
+    }
+
+    /// Frames come until everything rests.
+    pub fn move_on(&mut self) {
+        let hwnd = self.hwnd.0 as isize;
+        if let Some(f) = &mut self.frame
+            && f.frames.is_none()
+        {
+            f.last = None;
+            f.frames = Some(Frames::start(hwnd, crate::events::WM_APP_FRAME));
+        }
+    }
+
+    /// One frame: everything a little nearer to its place.
+    pub fn on_frame(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, pace: f32) {
+        let out = self.hiding.place() == Place::Out && self.framed();
+        let Some(f) = &mut self.frame else { return };
+        let now = std::time::Instant::now();
+        let dt = f.last.replace(now).map_or(1.0 / 60.0, |l| (now - l).as_secs_f32());
+        let mut moves = f.flow.step(dt, pace);
+        match self.lens.step(pace * super::lens::STEP_S / dt.clamp(0.002, 0.05)) {
+            Some(l) => {
+                self.lens = l;
+                moves = true;
+            }
+            None => moves |= !self.lens.at_rest() && !self.lens.on,
+        }
+        if out {
+            self.repaint(dev, text, theme);
+        }
+        let Some(f) = &mut self.frame else { return };
+        if let Some(t) = &f.frames {
+            t.done();
+        }
+        if !moves || !out {
+            f.frames = None;
+            self.take_pointer(false);
+        }
+    }
+
+    /// The window takes the pointer where the glass belongs, and while it
+    /// moves (`both`) also where it still is.
+    fn take_pointer(&mut self, both: bool) {
+        let s = self.monitor.scale;
+        let side = self.side;
+        if self.hiding.place() != Place::Out {
+            return;
+        }
+        let mut now = Glass::default();
+        let vertical = side.is_vertical();
+        let Some(f) = &mut self.frame else { return };
+        let mut want: Vec<RectI> = Vec::new();
+        let mut add = |g: &Glass| {
+            // All of its cell: the lenses swing into it.
+            let bridge = (g.bridge.w > 0.0 && g.bridge.h > 0.0).then_some(g.bridge);
+            for r in [Some(g.apps), g.now, bridge].into_iter().flatten() {
+                want.push(RectI { left: (r.x * s).floor() as i32, top: (r.y * s).floor() as i32, right: ((r.x + r.w) * s).ceil() as i32, bottom: ((r.y + r.h) * s).ceil() as i32 });
+            }
+        };
+        add(&f.glass);
+        if both && f.flow.moving() {
+            let mut p = DockParts::default();
+            now = f.glass;
+            f.flow.place(&mut p, &mut now, &[], f.origin, vertical);
+        }
+        if now != Glass::default() {
+            add(&now);
+        }
+        if want == f.region {
+            return;
+        }
+        unsafe {
+            let all = CreateRectRgn(0, 0, 0, 0);
+            for r in &want {
+                let one = CreateRectRgn(r.left, r.top, r.right, r.bottom);
+                CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+                let _ = DeleteObject(one.into());
+            }
+            // The window owns the region from here on.
+            if SetWindowRgn(self.hwnd, Some(all), true) == 0 {
+                let _ = DeleteObject(all.into());
+                log::debug("taskbar region failed");
+            }
+        }
+        f.region = want;
+        // So that `clip` takes it away again.
+        self.clipped = Some(RectI::default());
+    }
+
     /// Puts the dock and its parts where the scene and the lens want them.
     fn lay_out(&mut self) {
+        if self.framed() {
+            return self.lay_out_frame();
+        }
         let Some(scene) = &self.scene else { return };
         let s = self.monitor.scale;
         let vertical = self.side.is_vertical();
         let span = if vertical { self.area.height() } else { self.area.width() } as f32 / s - 2.0 * self.shoulder();
-        let contents = Contents {
-            no_start: !scene.start,
-            tasks: scene.tasks.len(),
-            tray: scene.tray.len(),
-            chevron: scene.chevron.is_some(),
-            search: scene.search,
-            mic: scene.mic.is_some(),
-            lang: scene.lang.is_some(),
-            net: scene.net.is_some(),
-            net_speed: scene.net_rates.is_some(),
-            sound: scene.sound.is_some(),
-            quick: scene.quick,
-            battery: scene.battery.is_some(),
-            clock: scene.clock.is_some(),
-            desktop: scene.desktop,
-            status_order: self.status_order,
-        };
+        let contents = contents_of(scene, self.status_order);
         let swell = rest_swell() + bump(&self.lens);
         let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
         let parts = if self.full { stretch(&parts, span, vertical, self.top) } else { parts };
@@ -817,6 +992,9 @@ impl Bar {
     pub fn repaint(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme) {
         let (Some(scene), Some(dock)) = (&self.scene, self.dock) else { return };
         let s = self.monitor.scale;
+        if let Some(f) = self.frame.as_ref().filter(|_| !self.full) {
+            return self.repaint_frame(f, scene, dev, text, theme);
+        }
         let at = offset_in(dock, self.rect);
         let (dx, dy) = self.body_start();
         let body = RectF {
@@ -832,11 +1010,36 @@ impl Bar {
         }
     }
 
+    fn repaint_frame(&self, f: &Framed, scene: &BarScene, dev: &RenderDevice, text: &TextCache, theme: &Theme) {
+        let s = self.monitor.scale;
+        let vertical = self.side.is_vertical();
+        let (mut parts, mut glass) = (self.parts.clone(), f.glass);
+        f.flow.place(&mut parts, &mut glass, &f.apps, f.origin, vertical);
+        let line = frame::outline(&glass, self.side);
+        let px: Vec<Vector2> = line.iter().map(|p| Vector2 { x: p.x * s, y: p.y * s }).collect();
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: 0.0 };
+        let brow = f.flow.brow(glass.apps, f.origin, vertical);
+        let here = |key: &str| f.flow.here(key);
+        let res = self.visual.set_outline(Some(&px)).and_then(|()| draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint_frame(p, &parts, &glass, &line, scene, &look, brow, &here)));
+        if let Err(e) = res {
+            log::debug(&format!("taskbar draw failed: {e}"));
+        }
+    }
+
     /// Glides the glass highlight to the part under the pointer (or fades it).
     pub fn show_hover(&mut self, part: Option<BarHit>, theme: &Theme) {
         self.hovered = part;
         let s = self.monitor.scale;
         let vertical = self.side.is_vertical();
+        if self.framed() {
+            let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| frame_highlight(*r, *hit, self.side));
+            let px = cell.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+            let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
+            if let Err(e) = self.visual.set_highlight(px, FRAME_HIGHLIGHT * s, c) {
+                log::debug(&format!("taskbar hover failed: {e}"));
+            }
+            return;
+        }
         // It glides straight to the size its icon is growing to.
         let full = self.lens.on.then(|| self.thick + rest_swell() + BUMP);
         let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| {
@@ -875,9 +1078,35 @@ impl Bar {
         Some(cell_on_screen(self.laid, *r, self.monitor.scale))
     }
 
+    /// The right lens on the screen, when the dock has two.
+    pub fn right_lens(&self) -> Option<RectI> {
+        let now = self.frame.as_ref()?.glass.now?;
+        Some(cell_on_screen(self.laid, now, self.monitor.scale))
+    }
+
     /// How many apps have a button; the rest are under "more".
     pub fn shown_tasks(&self) -> usize {
         self.parts.tasks.len()
+    }
+}
+
+fn contents_of(scene: &BarScene, status_order: [StatusItem; 8]) -> Contents {
+    Contents {
+        no_start: !scene.start,
+        tasks: scene.tasks.len(),
+        tray: scene.tray.len(),
+        chevron: scene.chevron.is_some(),
+        search: scene.search,
+        mic: scene.mic.is_some(),
+        lang: scene.lang.is_some(),
+        net: scene.net.is_some(),
+        net_speed: scene.net_rates.is_some(),
+        sound: scene.sound.is_some(),
+        quick: scene.quick,
+        battery: scene.battery.is_some(),
+        clock: scene.clock.is_some(),
+        desktop: scene.desktop,
+        status_order,
     }
 }
 
@@ -930,6 +1159,8 @@ fn cell_on_screen(window: RectI, cell: RectF, scale: f32) -> RectI {
 
 impl Drop for Bar {
     fn drop(&mut self) {
+        // Its frames stop before the window goes.
+        self.frame = None;
         if self.appbar.take().is_some() {
             super::appbar::remove(self.hwnd);
         }
@@ -1105,6 +1336,163 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let Some(cell) = parts.desktop.filter(|_| scene.desktop_line) {
         p.round_rect(desktop_mark(cell, side), 1.0, faint);
+    }
+}
+
+const FRAME_HIGHLIGHT: f32 = 10.0;
+
+/// The light under the pointer: inside the lens with the same room all round.
+fn frame_highlight(cell: RectF, hit: BarHit, side: Side) -> RectF {
+    const ROOM: f32 = 6.0;
+    if hit == BarHit::Start {
+        let r = frame::bridge_seen(cell, side);
+        return if side.is_vertical() { r.inset(3.0) } else { RectF { x: r.x + 4.0, w: r.w - 8.0, y: r.y + 3.0, h: r.h - 6.0 } };
+    }
+    if side.is_vertical() {
+        RectF { x: cell.x + ROOM, w: cell.w - 2.0 * ROOM, y: cell.y + 1.0, h: cell.h - 2.0 }
+    } else {
+        RectF { x: cell.x + 1.0, w: cell.w - 2.0, y: cell.y + ROOM, h: cell.h - 2.0 * ROOM }
+    }
+}
+
+/// The dock as a pair of glasses.
+fn paint_frame(p: &mut Painter, parts: &DockParts, glass: &Glass, line: &[Vector2], scene: &BarScene, look: &Look, brow: Option<(RectF, f32)>, here: &dyn Fn(&str) -> f32) {
+    let (theme, side, vertical) = (look.theme, look.side, look.side.is_vertical());
+    let tone = |a: u8| Rgba(theme.text.0, theme.text.1, theme.text.2, a);
+    // Half of it is outside and cut away: one fine line is left.
+    p.shape(line, Some(look.hair * 2.0), tone(0x2A));
+    // The quiet brow along both.
+    for r in [Some(glass.apps), glass.now].into_iter().flatten() {
+        let len = if vertical { r.h } else { r.w } - 2.0 * frame::RADIUS;
+        p.bar(frame::on_brow(r, side, len.max(0.0), look.hair * 2.0), tone(0x38));
+    }
+    if has_room(parts.start) {
+        let (cell, zoom) = (parts.start, look.zoom(parts.start).min(1.15));
+        match scene.start_logo {
+            StartLogo::Accent => {
+                let w = if vertical { FRAME_GLASSES * 0.75 } else { FRAME_GLASSES } * zoom;
+                p.glasses(cell.x + (cell.w - w) / 2.0, cell.y + (cell.h - w * 0.4) / 2.0, w, scene.accent, theme.text);
+            }
+            StartLogo::Windows => windows_logo(p, cell, WINDOWS_BLUE, zoom),
+        }
+    }
+    if let Some(cell) = parts.search {
+        p.icon(GLYPH_SEARCH, cell, FRAME_SEARCH * look.zoom(cell), theme.text);
+    }
+    let whole = glass.apps;
+    for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
+        let there = here(&t.key);
+        if there < 1.0 {
+            p.moved(whole, (0.0, motion::CONTENT_RISE * (1.0 - there)), there, |p| frame_task(p, *cell, t, scene.accent, look));
+        } else {
+            frame_task(p, *cell, t, scene.accent, look);
+        }
+    }
+    if let Some(more) = parts.more {
+        p.icon(GLYPH_MORE, more, ICON * 0.8 * look.icons, theme.text);
+    }
+    // The one bright mark, over the app in front.
+    if let Some((cell, there)) = brow {
+        let (len, h) = frame::CURRENT;
+        let c = scene.accent;
+        p.bar(frame::on_brow(cell, side, len * (0.4 + 0.6 * there), h), Rgba(c.0, c.1, c.2, (255.0 * there) as u8));
+    }
+    if let (Some(cell), Some(open)) = (parts.chevron, scene.chevron) {
+        p.icon(chevron_glyph(side, open), cell, CHEVRON, theme.subtext);
+    }
+    for (cell, bmp) in parts.tray.iter().zip(&scene.tray) {
+        if let Some(bmp) = bmp {
+            p.crisp_image(bmp, centred(*cell, TRAY_ICON));
+        }
+    }
+    if let (Some(cell), Some(m)) = (parts.mic, scene.mic) {
+        let (glyph, color) = mic_look(m, scene.accent, theme);
+        p.icon(glyph, cell, FRAME_ICON, color);
+    }
+    if let (Some(cell), Some(l)) = (parts.lang, &scene.lang) {
+        let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+        p.text(&l.lang, cell, &st);
+    }
+    if let Some(cell) = parts.net {
+        let icon = scene.net.map(|n| net_look(n, theme));
+        match (icon, scene.net_rates) {
+            (_, Some(rates)) => net_speed(p, cell, icon, rates, theme, vertical),
+            (Some((glyph, color)), None) => p.icon(glyph, cell, FRAME_ICON, color),
+            (None, None) => {}
+        }
+    }
+    if let (Some(cell), Some(s)) = (parts.sound, scene.sound) {
+        p.icon(s.glyph(), cell, FRAME_ICON, theme.text);
+    }
+    if let Some(cell) = parts.quick.filter(|_| scene.quick) {
+        p.icon(GLYPH_QUICK, cell, FRAME_ICON, theme.text);
+    }
+    if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
+        battery_ring(p, cell, level, theme, vertical);
+    }
+    if let (Some(cell), Some((time, _))) = (parts.clock, &scene.clock) {
+        let st = TextStyle { size: if vertical { 11.0 } else { 13.0 }, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        p.text(time, RectF { x: cell.x - 6.0, w: cell.w + 12.0, ..cell }, &st);
+    }
+    if let Some(cell) = parts.desktop.filter(|_| scene.desktop_line) {
+        p.round_rect(desktop_mark(cell, side), 1.0, tone(0x50));
+    }
+}
+
+/// The width of the glasses on the bridge, and the glyphs in the lens of
+/// what is on now (DIP).
+const FRAME_GLASSES: f32 = 32.0;
+const FRAME_ICON: f32 = 16.0;
+const FRAME_SEARCH: f32 = 17.0;
+
+/// One app: its icon, its windows' marks at the brow, and its badge.
+fn frame_task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
+    let (theme, side) = (look.theme, look.side);
+    let zoom = look.zoom(cell);
+    let icon = centred(cell, ICON * 1.1 * zoom);
+    match (&t.icon, &t.large) {
+        (_, Some(large)) => p.scaled_image(large, icon),
+        (Some(bmp), None) => p.crisp_image(bmp, centred(cell, ICON)),
+        (None, _) => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
+    }
+    if t.flashing {
+        // Asks for attention: a small still dot, and nothing else.
+        let d = frame::on_brow(cell, side, 6.0, 6.0);
+        p.circle(d.x + 3.0, d.y + 3.0 + if side.is_vertical() { 0.0 } else { 2.0 }, 3.0, accent);
+    } else if t.running && !t.active {
+        for m in frame::window_marks(cell, side, t.windows) {
+            p.bar(m, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x9A));
+        }
+    }
+    if let Some(n) = &t.badge {
+        let st = TextStyle { size: BADGE_TEXT, weight: 600, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
+        let w = (p.text_width(n, &st).ceil() + 7.0).max(FRAME_BADGE);
+        // Inside the icon's lower corner: the brow stays free.
+        let r = RectF { x: icon.x + icon.w + 4.0 - w, y: icon.y + icon.h + 3.0 - FRAME_BADGE, w, h: FRAME_BADGE };
+        p.round_rect(r.inset(-1.5), FRAME_BADGE, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+        p.round_rect(r, FRAME_BADGE / 2.0, accent);
+        p.text(n, RectF { y: r.y - 0.5, ..r }, &st);
+    }
+}
+
+const FRAME_BADGE: f32 = 14.0;
+
+/// The battery as a ring, with its number only when that matters.
+fn battery_ring(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Theme, vertical: bool) {
+    const RING: f32 = 18.0;
+    let low = pct <= frame::LOW;
+    let label = (low && !vertical).then(|| format!("{pct}%"));
+    let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+    let words = label.as_ref().map_or(0.0, |l| p.text_width(l, &st).ceil() + 5.0);
+    let r = RectF { x: cell.x + (cell.w - RING - words) / 2.0, y: cell.y + (cell.h - RING) / 2.0, w: RING, h: RING };
+    let c = if charging { battery_color(true, theme) } else if low { MUTED } else { theme.text };
+    p.ring(r, 1.0, 2.5, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x30));
+    p.ring(r, f32::from(pct) / 100.0, 2.5, c);
+    if charging {
+        p.icon('\u{E945}', r, 9.0, c);
+    }
+    if let Some(l) = label {
+        p.text(&l, RectF { x: r.x + RING + 5.0, w: words + 4.0, ..cell }, &st);
     }
 }
 
@@ -1480,7 +1868,7 @@ mod tests {
             battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true,
-            tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
+            tasks: vec![TaskCell { key: "a".into(), windows: 1, icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
         };
         let main = make().with_tray(true);
         let second = make().with_tray(false);
@@ -1651,10 +2039,13 @@ mod tests {
 
     const THICK: f32 = 48.0;
 
+    use crate::ui::painter::shot;
+
     /// The dock with made-up apps, at the bottom of `h` DIP.
     fn picture(name: &str, h: f32, lens: impl Fn(f32) -> Lens) {
-        use crate::ui::painter::shot;
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
+            key: format!("{glyph}"),
+            windows: usize::from(running),
             icon: Some(shot::app_icon(p, 40, glyph, c)),
             large: Some(shot::app_icon(p, 80, glyph, c)),
             badge: badge.map(Into::into),
@@ -1692,7 +2083,7 @@ mod tests {
                 start_logo: StartLogo::Accent,
                 start: true,
                 battery: Some((84, false)),
-                net: Some(Net::Wifi(Some(3))),
+                net: Some(Net::Wifi(Some(4))),
                 net_rates: Some((250.0, 125.0)),
                 sound: Some(Sound::of(0.5, false)),
                 quick: false,
@@ -1711,6 +2102,76 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_dock() {
         picture("dock", THICK, |_| Lens::default());
+    }
+
+    fn frame_apps(p: &mut Painter, n: usize) -> Vec<TaskCell> {
+        let look = [
+            ('\u{E8B7}', Rgba(0xEA, 0xB3, 0x08, 0xFF), 1, None),
+            ('\u{E774}', Rgba(0x3B, 0x82, 0xF6, 0xFF), 2, None),
+            ('\u{E715}', Rgba(0x0E, 0xA5, 0xA5, 0xFF), 1, Some("3")),
+            ('\u{E8D6}', Rgba(0xF9, 0x73, 0x55, 0xFF), 3, None),
+            ('\u{E91B}', Rgba(0xA8, 0x55, 0xF7, 0xFF), 0, None),
+            ('\u{E70B}', Rgba(0x64, 0x74, 0x8B, 0xFF), 0, Some("12")),
+            ('\u{E756}', Rgba(0x22, 0x2A, 0x3A, 0xFF), 1, None),
+            ('\u{E7FC}', Rgba(0x22, 0xC5, 0x5E, 0xFF), 0, None),
+        ];
+        (0..n)
+            .map(|i| {
+                let (glyph, c, windows, badge) = look[i % look.len()];
+                TaskCell {
+                    key: format!("app {i}"),
+                    windows,
+                    icon: Some(shot::app_icon(p, 40, glyph, c)),
+                    large: Some(shot::app_icon(p, 80, glyph, c)),
+                    badge: badge.map(Into::into),
+                    running: windows > 0,
+                    active: i == 1,
+                    flashing: i == 6,
+                }
+            })
+            .collect()
+    }
+
+    /// The two lenses, on `ground`.
+    fn frame_picture(name: &str, side: Side, apps: usize, battery: (u8, bool), ground: Rgba, lens: Lens, hover: Option<BarHit>, max: f32) {
+        let theme = shot::theme();
+        let mut scene = BarScene {
+            clock: Some(("21:47".into(), "28-12-2026".into())), accent: theme.accent, hover, search: true, mic: None, lang: None, start_logo: StartLogo::Accent,
+            start: true, battery: Some(battery), net: Some(Net::Wifi(Some(4))), net_rates: None, sound: Some(Sound::of(0.5, false)), quick: false,
+            tasks: Vec::new(), tray: vec![None, None], chevron: Some(false), desktop: false, desktop_line: false,
+        };
+        let contents = Contents { tasks: apps, ..contents_of(&scene, crate::config::DEFAULT_STATUS_ORDER) };
+        let vertical = side.is_vertical();
+        let (parts, glass) = frame::layout(THICK, max, vertical, contents, frame::Words::of(&scene), frame::BUTTON);
+        const ROOM: f32 = 14.0;
+        let by = |r: RectF| RectF { x: r.x + ROOM, y: r.y + ROOM, ..r };
+        let (parts, glass) = (parts.moved(ROOM, ROOM), Glass { apps: by(glass.apps), now: glass.now.map(by), bridge: by(glass.bridge) });
+        let (w, h) = if vertical { (THICK, parts.len) } else { (parts.len, THICK) };
+        shot::clear(name, (w + 2.0 * ROOM) as u32, (h + 2.0 * ROOM) as u32, |p| {
+            scene.tasks = frame_apps(p, apps);
+            scene.tray = vec![Some(shot::app_icon(p, 32, '\u{E753}', Rgba(0x38, 0x7A, 0xD8, 0xFF))), Some(shot::app_icon(p, 32, '\u{E8BD}', Rgba(0x6A, 0x5A, 0xCD, 0xFF)))];
+            p.block(RectF { x: 0.0, y: 0.0, w: w + 2.0 * ROOM, h: h + 2.0 * ROOM }, ground);
+            let line = frame::outline(&glass, side);
+            p.shape(&line, None, theme.tint);
+            if let Some((r, hit)) = hover.and_then(|hv| hits_of(&parts).into_iter().find(|(_, h)| *h == hv)) {
+                p.round_rect(frame_highlight(r, hit, side), FRAME_HIGHLIGHT, Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA));
+            }
+            let look = Look { theme: &theme, side, lens, hair: 0.5, icons: 1.0, radius: 0.0 };
+            let brow = parts.tasks.get(1).map(|r| (*r, 1.0));
+            paint_frame(p, &parts, &glass, &line, &scene, &look, brow, &|_| 1.0);
+        });
+    }
+
+    #[test]
+    #[ignore = "a picture"]
+    fn picture_frame() {
+        let (dark, light, blue) = (Rgba(0x14, 0x18, 0x22, 0xFF), Rgba(0xF2, 0xEF, 0xEA, 0xFF), Rgba(0x3C, 0x5A, 0x86, 0xFF));
+        frame_picture("frame-a", Side::Bottom, 7, (84, false), blue, Lens::default(), None, 1500.0);
+        frame_picture("frame-b-light", Side::Bottom, 7, (12, false), light, Lens::default(), Some(BarHit::Task(2)), 1500.0);
+        frame_picture("frame-c-dark", Side::Bottom, 7, (58, true), dark, Lens::default(), Some(BarHit::Start), 1500.0);
+        frame_picture("frame-d-zoom", Side::Bottom, 7, (84, false), blue, Lens::full(200.0), None, 1500.0);
+        frame_picture("frame-e-many", Side::Bottom, 30, (84, false), blue, Lens::default(), None, 1100.0);
+        frame_picture("frame-side", Side::Left, 5, (84, false), blue, Lens::default(), None, 1000.0);
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

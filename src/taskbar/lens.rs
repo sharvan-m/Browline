@@ -7,6 +7,8 @@ const REACH: f32 = 2.0;
 /// One frame, and how much the effect comes or goes in it.
 pub const FRAME_MS: u32 = crate::ui::motion::FRAME_MS;
 const STEP: f32 = 0.125;
+/// The time one step stands for (s).
+pub const STEP_S: f32 = 0.016;
 /// How much thicker the dock gets with the effect fully in (DIP), so the
 /// largest icon keeps its room.
 const SWELL: f32 = 10.0;

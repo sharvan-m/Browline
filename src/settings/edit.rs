@@ -131,8 +131,88 @@ pub fn save_key(table: &str, key: &str, value: &str) -> Result<crate::config::Co
     save_keys(table, &[(key, value)])
 }
 
+/// One key as it should be: its table, its name, and the value as TOML.
+pub type Change = (String, String, String);
+
+/// What was in the file before a change: `None` where the key was not there.
+pub type Before = Vec<(String, String, Option<String>)>;
+
 /// Sets several keys of one table at once.
 pub fn save_keys(table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Config, SaveError> {
+    let all: Vec<Change> = keys.iter().map(|(k, v)| (table.to_string(), k.to_string(), v.to_string())).collect();
+    save_all(&all).map(|(c, _)| c)
+}
+
+/// Sets keys of any tables at once; the new config, and how to go back.
+pub fn save_all(all: &[Change]) -> Result<(crate::config::Config, Before), SaveError> {
+    write_with(|old| {
+        let bar: Vec<(&str, &str)> = all.iter().filter(|(t, ..)| t == "taskbar").map(|(_, k, v)| (k.as_str(), v.as_str())).collect();
+        let more = first_taskbar(old, &bar);
+        let more = more.into_iter().map(|(k, v)| ("taskbar".to_string(), k.to_string(), v.to_string()));
+        let all: Vec<Change> = all.iter().cloned().chain(more).collect();
+        let before = all.iter().map(|(t, k, _)| (t.clone(), k.clone(), value_of(old, t, k))).collect();
+        (all.iter().fold(old.to_string(), |text, (t, k, v)| set_value(&text, t, k, v)), before)
+    })
+}
+
+/// Puts back what a change replaced, and nothing else of the file. Gives
+/// back how to do that change again.
+pub fn put_back(was: &Before) -> Result<(crate::config::Config, Before), SaveError> {
+    write_with(|old| {
+        let before = was.iter().map(|(t, k, _)| (t.clone(), k.clone(), value_of(old, t, k))).collect();
+        let text = was.iter().rev().fold(old.to_string(), |text, (t, k, v)| match v {
+            Some(v) => set_value(&text, t, k, v),
+            None => without(&text, t, k),
+        });
+        (text, before)
+    })
+}
+
+/// Where `[table]`'s lines start and end, and where `key` is among them.
+fn find_key(lines: &[String], table: &str, key: &str) -> Option<usize> {
+    let mut here = table.is_empty();
+    let mut i = 0;
+    while i < lines.len() {
+        let head = lines[i].split('#').next().unwrap_or("").trim();
+        if let Some(t) = head.strip_prefix('[').and_then(|s| s.strip_suffix(']')).filter(|_| key_of(&lines[i]).is_none()) {
+            here = name(t) == table && !t.starts_with('[');
+        } else if let Some(k) = key_of(&lines[i]) {
+            if here && k == key {
+                return Some(i);
+            }
+            i = value_end(lines, i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// `key`'s value in `[table]` as it is written, if it is.
+fn value_of(text: &str, table: &str, key: &str) -> Option<String> {
+    let lines: Vec<String> = text.lines().map(str::to_string).collect();
+    find_key(&lines, table, key)?;
+    let all = text.parse::<toml::Table>().ok()?;
+    let at = if table.is_empty() { &all } else { table.split('.').try_fold(&all, |t, part| t.get(name(part))?.as_table())? };
+    at.get(key).map(|v| v.to_string())
+}
+
+/// `text` without `key` in `[table]`.
+fn without(text: &str, table: &str, key: &str) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    if let Some(i) = find_key(&lines, table, key) {
+        let last = value_end(&lines, i);
+        lines.drain(i..=last);
+    }
+    let mut out = lines.join(nl);
+    if !out.is_empty() {
+        out.push_str(nl);
+    }
+    out
+}
+
+/// Reads the file, changes it with `change`, and writes it whole.
+fn write_with(change: impl FnOnce(&str) -> (String, Before)) -> Result<(crate::config::Config, Before), SaveError> {
     let path = crate::config::config_path();
     let old = match std::fs::read_to_string(&path) {
         Ok(t) => t,
@@ -140,11 +220,35 @@ pub fn save_keys(table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Co
         // Locked or damaged: writing now would lose every other setting.
         Err(e) => return Err(SaveError::Disk(format!("can't read the settings: {e}"))),
     };
-    let new = keys.iter().fold(old, |text, (key, value)| set_value(&text, table, key, value));
-    let cfg = crate::config::parse(&new).map_err(|e| SaveError::Refused(format!("refused {table} {keys:?}: {e}")))?;
+    let (new, before) = change(&old);
+    let cfg = crate::config::parse(&new).map_err(|e| {
+        let keys: Vec<String> = before.iter().map(|(t, k, _)| format!("{t}.{k}")).collect();
+        SaveError::Refused(format!("refused {}: {e}", keys.join(", ")))
+    })?;
     let tmp = path.with_extension("toml.tmp");
     std::fs::write(&tmp, &new).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| SaveError::Disk(format!("save failed: {e}")))?;
-    Ok(cfg)
+    Ok((cfg, before))
+}
+
+/// Switched on without a shape of its own yet, the taskbar gets the glasses
+/// and their clock. One that is on keeps the shape it has always had.
+fn first_taskbar(old: &str, keys: &[(&str, &str)]) -> Vec<(&'static str, &'static str)> {
+    let on = keys.contains(&("enabled", "true"));
+    let off = keys.contains(&("enabled", "false"));
+    if !on && !off {
+        return Vec::new();
+    }
+    let all = old.parse::<toml::Table>().unwrap_or_default();
+    let has = |k: &str| all.get("taskbar").and_then(|t| t.get(k)).is_some() || keys.iter().any(|(key, _)| *key == k);
+    let was_on = all.get("taskbar").and_then(|t| t.get("enabled")).and_then(|v| v.as_bool()) == Some(true);
+    match (has("shape"), was_on) {
+        (false, true) => vec![("shape", "\"notch\"")],
+        (false, false) if on => {
+            let new = [("shape", "\"frame\""), ("clock", "true"), ("battery", "\"panel\"")];
+            new.into_iter().filter(|(k, _)| !has(k)).collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// A TOML basic string.
@@ -182,6 +286,33 @@ mod tests {
             set_value(t, "island", "hover_delay_ms", "400"),
             "# mine\n[island]\n# delay\nhover_delay_ms = 400\nshape = \"hanging\"\n"
         );
+    }
+
+    #[test]
+    fn what_was_there_is_put_back_and_the_rest_stays() {
+        let t = "# mine\ntheme = \"glass\"\npanels = [\n  \"music\",\n  \"tools\",\n]\n[island]\nidle = 'both' # as I like it\n[taskbar]\nenabled = false\n";
+        assert_eq!(value_of(t, "", "theme").as_deref(), Some("\"glass\""));
+        assert_eq!(value_of(t, "", "panels").as_deref(), Some("[\"music\", \"tools\"]"));
+        assert_eq!(value_of(t, "island", "idle").as_deref(), Some("\"both\""));
+        assert_eq!(value_of(t, "", "idle"), None, "another table's");
+        assert_eq!(value_of(t, "island", "enabled"), None);
+        assert_eq!(without(t, "", "idle"), t);
+        assert_eq!(without(t, "", "panels"), t.replace("panels = [\n  \"music\",\n  \"tools\",\n]\n", ""));
+        assert_eq!(without(&set_value(t, "taskbar", "shape", "\"frame\""), "taskbar", "shape"), t);
+        assert_eq!(without("a = 1", "", "a"), "");
+    }
+
+    #[test]
+    fn a_taskbar_switched_on_anew_gets_the_glasses_and_another_keeps_its_shape() {
+        let on = [("enabled", "true")];
+        let glasses = ("shape", "\"frame\"");
+        let panel = ("battery", "\"panel\"");
+        assert_eq!(first_taskbar("", &on), [glasses, ("clock", "true"), panel]);
+        assert_eq!(first_taskbar("[taskbar]\nclock = false\nenabled = false\n", &on), [glasses, panel]);
+        assert!(first_taskbar("[taskbar]\nshape = \"island\"\n", &on).is_empty());
+        assert_eq!(first_taskbar("[taskbar]\nenabled = true\n", &[("enabled", "false")]), [("shape", "\"notch\"")], "and still has it when it comes back");
+        assert!(first_taskbar("", &[("enabled", "false")]).is_empty());
+        assert!(first_taskbar("[taskbar]\nenabled = true\n", &[("zoom", "false")]).is_empty());
     }
 
     #[test]

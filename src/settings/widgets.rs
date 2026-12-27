@@ -167,12 +167,19 @@ const SEG_PAD: f32 = 3.0;
 const SEG_ROOM: f32 = 14.0;
 
 fn seg_style(on: bool, ink: Rgba) -> TextStyle {
-    TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: if on { ink } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
+    TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: if on { ink } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
 }
 
 fn segment_widths(p: &Painter, labels: &[&str]) -> Vec<f32> {
     // Measured in bold, so a segment doesn't change size when chosen.
     labels.iter().map(|l| p.text_width(l, &seg_style(true, white())).ceil() + 2.0 * SEG_ROOM).collect()
+}
+
+/// About as wide as `segments` will draw these, without measuring: rather
+/// too much than too little.
+pub fn segments_guess(labels: &[&str]) -> f32 {
+    let letter = |c: char| if (c as u32) >= 0x2E80 { 13.5 } else { 7.6 };
+    labels.iter().map(|l| l.chars().map(letter).sum::<f32>() + 2.0 * SEG_ROOM).sum::<f32>() + 2.0 * SEG_PAD
 }
 
 /// How wide `segments` draws these.
@@ -217,8 +224,23 @@ const BUTTON_H: f32 = 30.0;
 const BUTTON_ROOM: f32 = 16.0;
 
 /// A button at (`x`, `y`); returns where it is.
+/// The one that does what the page is for: filled with the accent.
+pub fn main_button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
+    let accent = p.theme.accent;
+    let st = TextStyle { size: 13.0, weight: 600, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
+    let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
+    let alpha = match ptr.look(b) {
+        Look::Idle => 0xFF,
+        Look::Hover => 0xE6,
+        Look::Pressed => 0xC8,
+    };
+    p.round_rect(b, BUTTON_H / 2.0, Rgba(accent.0, accent.1, accent.2, alpha));
+    p.text(label, b, &st);
+    b
+}
+
 pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
-    let st = TextStyle { size: 12.5, color: white(), align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 13.0, color: white(), align: Align::Center, ..TextStyle::default() };
     let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
     let look = ptr.look(b);
     let fill = match look {
@@ -260,7 +282,7 @@ fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&st
     let check = if tick { 22.0 } else { 0.0 };
     let words = RectF { x: r.x + 12.0, w: r.w - 24.0, ..r };
     let short = RectF { w: words.w - check, ..words };
-    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: if marked { white() } else { faint(0xDC) }, ..TextStyle::default() };
+    let st = TextStyle { size: 13.0, weight: if marked { 600 } else { 400 }, color: if marked { white() } else { faint(0xDC) }, ..TextStyle::default() };
     match sub {
         Some(sub) => {
             p.text(name, RectF { y: r.y + r.h / 2.0 - 16.0, h: 17.0, ..short }, &st);

@@ -143,6 +143,11 @@ fn set_autohide(main: HWND, on: bool) {
     }
 }
 
+/// Whether Windows' own taskbar hides itself.
+pub fn windows_hides() -> bool {
+    explorer_main_tray().is_some_and(autohide_on)
+}
+
 /// The edge Windows' own taskbar is on; `None` when Windows can't say.
 pub fn windows_side() -> Option<Side> {
     let mut d = appbar_data(HWND::default(), 0);

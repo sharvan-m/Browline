@@ -105,30 +105,37 @@ pub fn hit(cards: &[Card], x: f32, y: f32) -> Option<PeekHit> {
 }
 
 /// A window's live picture; unregistered when dropped.
-struct Thumb(isize);
+pub(crate) struct Thumb(isize);
 
 impl Thumb {
     /// Registers `source`'s picture on `dest`. `None` when Windows has none.
-    fn new(dest: HWND, source: HWND) -> Option<Thumb> {
+    pub(crate) fn new(dest: HWND, source: HWND) -> Option<Thumb> {
         unsafe { DwmRegisterThumbnail(dest, source) }.ok().map(Thumb)
     }
 
-    fn source_size(&self) -> Option<(f32, f32)> {
+    pub(crate) fn source_size(&self) -> Option<(f32, f32)> {
         let s = unsafe { DwmQueryThumbnailSourceSize(self.0) }.ok()?;
         (s.cx > 0 && s.cy > 0).then_some((s.cx as f32, s.cy as f32))
     }
 
     /// Shows it at `r` (physical px in the popup).
-    fn place(&self, r: RECT) -> Result<()> {
+    pub(crate) fn place(&self, r: RECT, opacity: u8) -> Result<()> {
         let p = DWM_THUMBNAIL_PROPERTIES {
             dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY,
             rcDestination: r,
-            opacity: 255,
+            opacity,
             fVisible: BOOL(1),
             fSourceClientAreaOnly: BOOL(0),
             ..Default::default()
         };
         unsafe { DwmUpdateThumbnailProperties(self.0, &p) }
+    }
+
+    pub(crate) fn hide(&self) {
+        let p = DWM_THUMBNAIL_PROPERTIES { dwFlags: DWM_TNP_VISIBLE, ..Default::default() };
+        unsafe {
+            let _ = DwmUpdateThumbnailProperties(self.0, &p);
+        }
     }
 }
 
@@ -264,7 +271,7 @@ impl Peek {
             let src = t.source_size()?;
             let r = fitted((src.0 / self.scale, src.1 / self.scale), c.picture);
             let r = RECT { left: px(r.x), top: px(r.y), right: px(r.x + r.w), bottom: px(r.y + r.h) };
-            t.place(r).map_err(|e| log::debug(&format!("taskbar preview failed: {e}"))).ok()?;
+            t.place(r, 255).map_err(|e| log::debug(&format!("taskbar preview failed: {e}"))).ok()?;
             Some(t)
         };
         self.thumbs = self.windows.iter().zip(&self.cards).map(one).collect();
