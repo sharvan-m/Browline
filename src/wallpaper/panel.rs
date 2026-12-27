@@ -177,7 +177,7 @@ impl WallPanel {
                 p.side_mark(row, theme.accent);
             }
             p.light_as(row, RADIUS);
-            let st = TextStyle { size: 12.5, weight: if here { 700 } else { 400 }, color: if here { theme.text } else { theme.subtext }, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: if here { 600 } else { 400 }, color: if here { theme.text } else { theme.subtext }, ..TextStyle::default() };
             p.text(tr(name), RectF { x: row.x + 12.0, w: row.w - 24.0, ..row }, &st);
             if self.daily == Some(*section) {
                 p.bar(RectF { x: row.x + row.w - 10.0, y: row.y + h / 2.0 - 2.0, w: 4.0, h: 4.0 }, theme.accent);
@@ -200,7 +200,7 @@ impl WallPanel {
     fn draw_trouble(&self, p: &mut Painter, r: RectF, words: &str) {
         // Made in English on a worker thread: shown in the current language.
         let words = tr(words);
-        let st = TextStyle { size: 12.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
         let w = (p.text_width(words, &st).ceil() + 28.0).min(r.w);
         let pill = RectF { x: r.x + (r.w - w) / 2.0, y: r.y + r.h - 34.0, w, h: 26.0 };
         p.round_rect(pill, 8.0, TROUBLE);
@@ -221,7 +221,7 @@ impl WallPanel {
             Pick::Picture(_) if todays => Some(tr("Today's")),
             Pick::Picture(_) => None,
         };
-        let small = TextStyle { size: 10.5, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
+        let small = TextStyle { size: 11.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
         if let Some(name) = name {
             let w = p.text_width(name, &small).ceil() + 14.0;
             let tag = RectF { x: r.x, y: r.y + r.h - 20.0, w, h: 20.0 };
@@ -237,7 +237,7 @@ impl WallPanel {
         }
         if self.changes.marked() == Some(pick) {
             p.round_rect(r, RADIUS, SHADE);
-            p.text(tr("Changing…"), r, &TextStyle { size: 12.0, ..small });
+            p.text(tr("Changing…"), r, &TextStyle { size: 12.5, ..small });
         }
     }
 

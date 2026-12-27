@@ -438,7 +438,7 @@ fn draw_tile(p: &mut Painter, r: RectF, t: &Tile, on: bool) {
     p.icon(t.meter.glyph(), RectF { y: r.y + 8.0, w: 12.0, h: 14.0, ..line }, 11.0, hue.unwrap_or(theme.subtext));
     let name = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
     fitting(p, t.meter.name(), RectF { x: line.x + 17.0, w: line.w - 17.0, y: r.y + 8.0, h: 14.0 }, name);
-    let value = TextStyle { size: TILE_VALUE, weight: 700, color: theme.text, ..TextStyle::default() };
+    let value = TextStyle { size: TILE_VALUE, weight: 600, color: theme.text, ..TextStyle::default() };
     let size = value_size(p.text_width(&t.value, &value), line.w);
     p.text(&t.value, RectF { y: r.y + 23.0, h: 27.0, ..line }, &TextStyle { size, ..value });
     // Memory says how much under it, so its word stands beside the number.
@@ -449,7 +449,7 @@ fn draw_tile(p: &mut Painter, r: RectF, t: &Tile, on: bool) {
             fitting(p, mood_word(mood), RectF { x: line.x + used, w: line.w - used, y: r.y + 27.0, h: 22.0 }, st);
         }
     }
-    let small = TextStyle { size: 10.5, color: theme.subtext, ..TextStyle::default() };
+    let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
     let low = RectF { y: r.y + 65.0, h: 14.0, ..line };
     let Some(v) = t.percent else {
         // No measure of full: the other half stands there.
@@ -515,15 +515,15 @@ impl TaskPanel {
             Meter::Memory => t.more.clone(),
             _ => t.value.clone(),
         };
-        let bold = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let bold = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let name_w = p.text_width(t.meter.name(), &bold) + 8.0;
         p.text(t.meter.name(), head, &bold);
         if t.percent.is_some() {
-            let st = TextStyle { size: 12.0, weight: 600, color: mood_color(mood).unwrap_or(theme.subtext), ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, color: mood_color(mood).unwrap_or(theme.subtext), ..TextStyle::default() };
             p.text(mood_word(mood), RectF { x: r.x + name_w, w: r.w - name_w, ..head }, &st);
         }
-        p.text(&right, head, &TextStyle { size: 12.0, align: Align::Right, ..bold });
-        fitting(p, t.meter.about(), RectF { y: r.y + 19.0, h: 16.0, ..r }, TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() });
+        p.text(&right, head, &TextStyle { size: 12.5, align: Align::Right, ..bold });
+        fitting(p, t.meter.about(), RectF { y: r.y + 19.0, h: 16.0, ..r }, TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() });
         let graph = RectF { y: r.y + 42.0, h: (r.h - 46.0).max(10.0), ..r };
         p.block(RectF { y: graph.y + graph.h, h: 1.0, ..graph }, faint(theme.text, 0x24));
         p.bars(&points, HISTORY, graph, mood_color(mood).unwrap_or(theme.accent));
@@ -537,7 +537,7 @@ impl TaskPanel {
         let sort = self.sort.unwrap_or_default();
         let mut x = open.x - 6.0;
         for (label, by) in [(tr("Most memory"), SortBy::Memory), (tr("Most processor"), SortBy::Cpu)] {
-            let pill_st = TextStyle { size: 11.5, weight: 700, ..TextStyle::default() };
+            let pill_st = TextStyle { size: 11.0, weight: 600, ..TextStyle::default() };
             let w = (p.text_width(label, &pill_st).ceil() + 20.0).min(132.0);
             x -= w;
             let pill = RectF { x, w, ..r };
@@ -568,7 +568,7 @@ impl TaskPanel {
     fn draw_numbers(&self, p: &mut Painter, r: RectF, (cpu, mem): (f32, u64)) {
         let theme = p.theme.clone();
         let sort = self.sort.unwrap_or_default();
-        let st = |on: bool| TextStyle { size: 12.0, weight: if on { 700 } else { 400 }, color: if on { theme.text } else { theme.subtext }, align: Align::Right, ..TextStyle::default() };
+        let st = |on: bool| TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, align: Align::Right, ..TextStyle::default() };
         let right = r.x + r.w - END_W - 4.0;
         let share = if cpu < 0.05 { "0%".into() } else if cpu < 9.95 { format!("{cpu:.1}%") } else { format!("{cpu:.0}%") };
         p.text(&share, RectF { x: right - MEM_W - CPU_W, w: CPU_W, ..r }, &st(sort == SortBy::Cpu));
@@ -598,7 +598,7 @@ impl TaskPanel {
                 return None;
             }
             Line::Part(row) => {
-                p.text(&row.display, name(46.0), &TextStyle { size: 12.0, color: theme.subtext, ..st });
+                p.text(&row.display, name(46.0), &TextStyle { size: 12.5, color: theme.subtext, ..st });
                 self.draw_numbers(p, r, (row.cpu, row.mem));
                 return None;
             }
@@ -707,7 +707,7 @@ impl Panel for TaskPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let Some(s) = self.sample.clone() else {
-            let st = TextStyle { size: 13.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("Measuring…"), area, &st);
             return;
         };
@@ -728,7 +728,7 @@ impl Panel for TaskPanel {
         self.draw_list_head(p, head, hits);
         let top = head.y + LIST_HEAD_H + 6.0;
         if s.apps.is_empty() && !self.find.text.trim().is_empty() {
-            let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("No app matches"), RectF { y: top, h: ROW_H * 2.0, ..area }, &st);
         }
         let lines = self.lines(&s);
@@ -758,7 +758,7 @@ impl Panel for TaskPanel {
         }
         p.pop_clip();
         if let Some((r, words)) = tip {
-            let st = TextStyle { size: 11.5, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
             let w = (p.text_width(words, &st).ceil() + 20.0).min(r.w - END_W);
             let b = RectF { x: r.x + r.w - END_W - w - 2.0, y: r.y + 3.0, w, h: r.h - 6.0 };
             p.round_rect(b, b.h / 2.0, Rgba(0x3A, 0x3A, 0x3E, 0xFF));

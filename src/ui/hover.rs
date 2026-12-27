@@ -63,7 +63,7 @@ pub fn animations_on() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
     let mut on = windows::core::BOOL(1);
     let read = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some(&mut on as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
-    read.is_err() || on.as_bool()
+    (read.is_err() || on.as_bool()) && crate::controls::system::energy_saver() != Some(true)
 }
 
 /// What is lit under the pointer.

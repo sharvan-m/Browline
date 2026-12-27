@@ -49,6 +49,7 @@ use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
 use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
+use crate::ui::motion;
 use crate::ui::glint;
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
@@ -181,10 +182,6 @@ const EDGE_FINE_DIP: f32 = 1.0;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// One wheel notch: a finger's swipe turns the tabs by this much.
 const WHEEL_NOTCH: i32 = 120;
-/// Content fades: out fast when closing, in once the shape has mostly grown.
-const FADE_OUT_MS: i64 = 60;
-const FADE_IN_MS: i64 = 120;
-const FADE_IN_DELAY_MS: i64 = 40;
 
 pub struct App {
     pub cfg: ConfigHolder,
@@ -398,7 +395,7 @@ fn closed_lyric_delay(size: SizeClass, paused: bool, presence: Presence, live: O
 /// The song's title over its artist (or current synced lyric), each cut short with "…".
 fn draw_live_title(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
     let mid = area.y + area.h / 2.0;
-    let title = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
+    let title = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
     let sub = live_subtitle(l);
     if sub.is_empty() {
         p.text(&l.title, RectF { y: mid - 8.0, h: 16.0, ..area }, &title);
@@ -422,7 +419,7 @@ fn strip_badge_rect(x: f32, mid: f32, text_w: f32) -> RectF {
 }
 
 fn strip_badge_style() -> TextStyle {
-    TextStyle { size: STRIP_BADGE_TEXT, weight: 700, color: STRIP_BADGE_INK, align: Align::Center, ..TextStyle::default() }
+    TextStyle { size: STRIP_BADGE_TEXT, weight: 600, color: STRIP_BADGE_INK, align: Align::Center, ..TextStyle::default() }
 }
 
 /// How wide an indicator is drawn: `glyph_w` for a glyph, else its badge.
@@ -1171,7 +1168,7 @@ impl App {
                 return;
             }
             self.redraw();
-            let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
+            let _ = self.visual.fade_content(1.0, motion::CONTENT_MS, motion::CONTENT_WAIT_MS);
         } else {
             // A notification can replace a passive popup of the same size.
             self.sync_closed_input(!self.shrinking);
@@ -1231,7 +1228,7 @@ impl App {
         let bare = self.size == SizeClass::Slim || !self.visual.is_seen();
         let before = self.shape_animations;
         if !bare {
-            let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
+            let _ = self.visual.fade_content(0.0, motion::CONTENT_OUT_MS, 0);
         }
         let _ = self.visual.set_bars(None);
         if let Err(e) = self.place(self.rest_size(), animate) {
@@ -1246,7 +1243,7 @@ impl App {
             self.show_closed_content();
         } else {
             unsafe {
-                SetTimer(Some(self.hwnd()), TIMER_CONTENT, FADE_OUT_MS as u32, None);
+                SetTimer(Some(self.hwnd()), TIMER_CONTENT, motion::CONTENT_OUT_MS as u32, None);
             }
         }
     }
@@ -1260,7 +1257,7 @@ impl App {
             log::debug(&format!("content settle failed: {e}"));
         }
         self.redraw();
-        let _ = self.visual.fade_content(1.0, FADE_IN_MS, 0);
+        let _ = self.visual.fade_content(1.0, motion::CONTENT_MS, 0);
         self.update_bars();
         let now = Self::now_ms();
         if self.size == SizeClass::Idle && self.shows_logo() && self.visual.is_seen() && glint::rested(self.glint, now) && glint::wanted() {
@@ -1834,7 +1831,10 @@ impl App {
         self.redraw();
         self.tell_near();
         self.look_at_wallpaper(false);
-        let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
+        let _ = self.visual.fade_content(1.0, motion::CONTENT_MS, motion::CONTENT_WAIT_MS);
+        if crate::ui::hover::animations_on() {
+            let _ = self.visual.rise_content(motion::CONTENT_RISE * self.monitor.scale);
+        }
     }
 
     fn collapse(&mut self) {

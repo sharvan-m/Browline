@@ -32,7 +32,7 @@ use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 const CLASS: PCWSTR = w!("BrowlinePreview");
 
 /// Sizes in DIP.
-const RADIUS: f32 = 5.0;
+const RADIUS: f32 = 10.0;
 const HEAD: f32 = 52.0;
 const PAD: f32 = 12.0;
 const BUTTON: f32 = 36.0;
@@ -279,7 +279,7 @@ impl PreviewWindow {
         self.lines = Vec::new();
         let (w, h) = ((self.size.0 * s).round(), (self.size.1 * s).round());
         self.visual.resize_content(dev, w, h)?;
-        self.visual.set_shape(Vector2 { x: w, y: h }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+        self.visual.set_lens(Vector2 { x: w, y: h }, RADIUS * s)?;
         self.draw(dev, text, theme)?;
         let (x, y) = (mon.rect.left + (mon.rect.width() - w as i32) / 2, mon.rect.top + (mon.rect.height() - h as i32) / 2);
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), x, y, w as i32, h as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW)? };
@@ -383,8 +383,8 @@ fn draw_head(p: &mut Painter, w: f32, file: &Loaded, back: bool, theme: &Theme) 
     }
     let x = if back { PAD + BUTTON } else { PAD + 6.0 };
     let room = open.x - x - 8.0;
-    p.text(&file.name, RectF { x, y: 9.0, w: room, h: 21.0 }, &TextStyle { size: 15.0, weight: 700, color: theme.text, ..TextStyle::default() });
-    p.text(&file.facts, RectF { x, y: 29.0, w: room, h: 16.0 }, &TextStyle { size: 11.5, color: theme.subtext, align: Align::Left, ..TextStyle::default() });
+    p.text(&file.name, RectF { x, y: 9.0, w: room, h: 21.0 }, &TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() });
+    p.text(&file.facts, RectF { x, y: 29.0, w: room, h: 16.0 }, &TextStyle { size: 11.0, color: theme.subtext, align: Align::Left, ..TextStyle::default() });
     p.icon(GLYPH_OPEN, open, 14.0, theme.accent);
     p.icon(GLYPH_CLOSE, close, 13.0, theme.text);
 }

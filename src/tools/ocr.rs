@@ -77,7 +77,7 @@ mod tests {
         let (w, h) = (360u32, 60u32);
         let px = shot::drawn(&shot::device(), (w, h), 1.0, (0, 0), crate::config::Rgba(255, 255, 255, 255), |p| {
             let r = crate::layout::RectF { x: 0.0, y: 0.0, w: w as f32, h: h as f32 };
-            let st = TextStyle { size: 18.0, color: crate::config::Rgba(0, 0, 0, 255), ..TextStyle::default() };
+            let st = TextStyle { size: 20.0, color: crate::config::Rgba(0, 0, 0, 255), ..TextStyle::default() };
             p.text("Glasses for your screen 2027", crate::layout::RectF { x: 12.0, ..r }, &st);
         });
         let shot = Shot { at: RectI { left: 0, top: 0, right: w as i32, bottom: h as i32 }, px };

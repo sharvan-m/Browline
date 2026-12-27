@@ -41,8 +41,8 @@ const PIC_W: f32 = 200.0;
 const PIC_H: f32 = 112.0;
 const GAP: f32 = 2.0;
 const DOCK_GAP: f32 = 8.0;
-const RADIUS: f32 = 5.0;
-const CARD_RADIUS: f32 = 4.0;
+const RADIUS: f32 = 10.0;
+const CARD_RADIUS: f32 = 8.0;
 const CLOSE: f32 = 24.0;
 const CLOSE_GLYPH: char = '\u{E8BB}';
 const APP_GLYPH: char = '\u{ECAA}';
@@ -224,7 +224,7 @@ impl Peek {
             visual.set_pace(super::pace());
             visual.set_theme(theme)?;
             visual.resize_content(dev, w as f32, h as f32)?;
-            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            visual.set_lens(Vector2 { x: w as f32, y: h as f32 }, RADIUS * s)?;
             Ok(visual)
         })();
         let visual = match built {

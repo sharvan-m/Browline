@@ -204,11 +204,11 @@ impl NotifPanel {
 
     fn draw_head(&self, p: &mut Painter, r: RectF, count: usize, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let t = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let title = tr("Notifications");
         let tw = p.text_width(title, &t).ceil().min(r.w * 0.5);
         p.text(title, RectF { w: tw + 2.0, ..r }, &t);
-        let c = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        let c = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
         p.text(&count.to_string(), RectF { x: r.x + (tw + 8.0).max(104.0), w: 40.0, ..r }, &c);
         if count == 0 {
             return;
@@ -219,7 +219,7 @@ impl NotifPanel {
         } else {
             (tr("Clear all"), 72.0, theme.subtext, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14))
         };
-        let st = TextStyle { size: 11.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 11.0, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
         let w = (p.text_width(label, &st).ceil() + 22.0).max(least);
         let b = RectF { x: r.x + r.w - w, w, ..r };
         p.round_rect(b, 8.0, bg);
@@ -236,13 +236,13 @@ impl NotifPanel {
         };
         p.card(r);
         hits.push(HitRegion { rect: r, action: Action::Notif(NotifAction::Open(it.id)), drag: false });
-        let age = TextStyle { size: 11.5, weight: 600, color: theme.accent, align: Align::Center, ..TextStyle::default() };
+        let age = TextStyle { size: 11.0, weight: 600, color: theme.accent, align: Align::Center, ..TextStyle::default() };
         p.text(&relative_time(now, it.at_ms), RectF { x: r.x + 2.0, w: 40.0, ..r }, &age);
         let x = r.x + 46.0;
         let w = r.x + r.w - 62.0 - x;
-        let title = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let title = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(&it.title, RectF { x, y: r.y + 6.0, w, h: 18.0 }, &title);
-        let body = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        let body = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
         let line = it.body.lines().next().unwrap_or("");
         p.text(line, RectF { x, y: r.y + 24.0, w, h: 18.0 }, &body);
         let [mute, close] = card_buttons(r);
@@ -277,7 +277,7 @@ impl Panel for NotifPanel {
                 let (x, y) = self.draw_message(p, area, tr("Notifications need your permission"), tr("Windows asks once; Browline then restarts"));
                 let accent = p.theme.accent;
                 let ink = Rgba(0x1E, 0x13, 0x0C, 0xFF);
-                let st = TextStyle { size: 12.5, weight: 700, color: ink, align: Align::Center, ..TextStyle::default() };
+                let st = TextStyle { size: 12.5, weight: 600, color: ink, align: Align::Center, ..TextStyle::default() };
                 let label = tr("Set up");
                 let b = RectF { x, y, w: (p.text_width(label, &st).ceil() + 28.0).max(92.0), h: 30.0 };
                 p.round_rect(b, 8.0, accent);
@@ -317,7 +317,7 @@ impl Panel for NotifPanel {
                 Some(bmp) => p.scaled_image(&bmp, pic),
                 None => p.icon(GLYPH_NOTE, pic, 15.0, theme.subtext),
             }
-            let st = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
             let x = pic.x + pic.w + 8.0;
             p.text(app, RectF { x, w: who.x + who.w - 8.0 - x, ..who }, &st);
             p.bar(RectF { x: list.x + APP_W, y, w: 2.0, h: tall }, theme.accent);

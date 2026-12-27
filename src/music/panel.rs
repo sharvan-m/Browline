@@ -238,7 +238,7 @@ fn ink_on(c: Rgba) -> Rgba {
 
 /// The title, on two lines if it needs them, and the artist in the accent.
 fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
-    let title = TextStyle { size: 18.0, weight: 700, color: p.theme.text, ..TextStyle::default() };
+    let title = TextStyle { size: 20.0, weight: 600, color: p.theme.text, ..TextStyle::default() };
     let name = if s.title.is_empty() { tr("Unknown title") } else { s.title.as_str() };
     let app = app_name(&s.app_id);
     // Browsers often send no artist: where it plays goes in its place.
@@ -250,7 +250,7 @@ fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
     if let Some(rest) = rest {
         p.text(rest, RectF { y: y + 23.0, h: 24.0, ..r }, &title);
     }
-    p.text(second, RectF { y: y + h - 18.0, h: 18.0, ..r }, &TextStyle { size: 13.0, color: accent, ..TextStyle::default() });
+    p.text(second, RectF { y: y + h - 18.0, h: 18.0, ..r }, &TextStyle { size: 12.5, color: accent, ..TextStyle::default() });
 }
 
 /// `s` cut between two words, if it is wider than `w` and can be: as much on
@@ -286,12 +286,12 @@ fn lyric_alpha(n: usize) -> u8 {
 /// on by a line softly.
 fn draw_lyrics(p: &mut Painter, r: RectF, lines: &[LyricLine], at: Option<usize>, since: u64) {
     let c = p.theme.text;
-    let now = TextStyle { size: 15.0, weight: 700, color: c, ..TextStyle::default() };
+    let now = TextStyle { size: 15.0, weight: 600, color: c, ..TextStyle::default() };
     // A line that would be cut at the edge fades away before it gets there.
     let other = |n: usize, y: f32| {
         let room = (y - 10.0 - r.y).min(r.y + r.h - y - 10.0);
         let seen = (1.0 + room / (LYRIC_STEP / 2.0)).clamp(0.0, 1.0);
-        TextStyle { size: 13.0, weight: 500, color: soften(c, (f32::from(lyric_alpha(n)) * seen * seen * seen) as u8), ..TextStyle::default() }
+        TextStyle { size: 12.5, weight: 400, color: soften(c, (f32::from(lyric_alpha(n)) * seen * seen * seen) as u8), ..TextStyle::default() }
     };
     let word = |i: usize| match lines[i].text.trim() {
         "" => "\u{266A}",
@@ -426,7 +426,7 @@ fn draw_source(p: &mut Painter, r: RectF, s: &MediaSnapshot, open: bool, accent:
     p.round_rect(pill, r.h / 2.0, soften(if open { accent } else { theme.text }, if open { 0x30 } else { 0x16 }));
     let badge = RectF { x: pill.x + 9.0, y: r.y + (r.h - COUNT) / 2.0, w: COUNT, h: COUNT };
     p.round_rect(badge, COUNT / 2.0, accent);
-    p.text(&s.players.len().to_string(), badge, &TextStyle { size: 12.0, weight: 700, color: ink_on(accent), align: Align::Center, ..TextStyle::default() });
+    p.text(&s.players.len().to_string(), badge, &TextStyle { size: 12.5, weight: 600, color: ink_on(accent), align: Align::Center, ..TextStyle::default() });
     p.text(&app, RectF { x: badge.x + COUNT + 9.0, w: (pill.x + pill.w - 12.0 - badge.x - COUNT - 9.0).max(0.0), ..r }, &name);
     p.light_as(pill, r.h / 2.0);
     hits.push(HitRegion { rect: pill, action: Action::Music(MusicAction::Players), drag: false });
@@ -886,14 +886,14 @@ impl Panel for MusicPanel {
             });
         }
         let times = RectF { y: at.seek.y + TIMES_GAP + 2.0, h: TIMES_H, ..at.seek };
-        let mono = TextStyle { size: 12.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
+        let mono = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
         if duration > 0 {
             let shown_ms = (frac.clamp(0.0, 1.0) as f64 * duration as f64) as u64;
             p.text(&fmt_time(shown_ms), times, &mono);
             let rem = format!("-{}", fmt_time(left_ms(duration, shown_ms)));
             p.text(&rem, times, &TextStyle { align: Align::Right, ..mono });
             if let (Some(n), None) = (note, at.side) {
-                p.text(tr(n), times, &TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
+                p.text(tr(n), times, &TextStyle { size: 11.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
             }
         } else {
             let left = if pos > 0 { fmt_time(pos) } else { "--:--".into() };
@@ -901,7 +901,7 @@ impl Panel for MusicPanel {
             if at.side.is_none() {
                 p.text("--:--", times, &TextStyle { align: Align::Right, ..mono });
             }
-            let hint = TextStyle { size: 11.5, color: theme.subtext, align: if at.side.is_some() { Align::Right } else { Align::Center }, ..TextStyle::default() };
+            let hint = TextStyle { size: 11.0, color: theme.subtext, align: if at.side.is_some() { Align::Right } else { Align::Center }, ..TextStyle::default() };
             p.text(tr("Player doesn't report progress"), RectF { x: times.x + 40.0, w: times.w - if at.side.is_some() { 40.0 } else { 80.0 }, ..times }, &hint);
         }
     }

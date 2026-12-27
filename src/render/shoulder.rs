@@ -153,7 +153,7 @@ pub fn body_clip(hang: Option<Edge>, size: Vector2, radius: f32, shoulder: f32) 
     }
 }
 
-fn path(factory: &ID2D1Factory1, pts: &[Vector2], open: bool) -> Result<CompositionPath> {
+pub(super) fn path(factory: &ID2D1Factory1, pts: &[Vector2], open: bool) -> Result<CompositionPath> {
     let geo = polygon(&factory.cast()?, pts, open)?;
     let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec(), open }.into();
     CompositionPath::Create(&source)

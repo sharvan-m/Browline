@@ -590,7 +590,7 @@ impl ControlsPanel {
         card(p, r);
         let head = RectF { x: r.x + 8.0, y: r.y + 5.0, w: r.w - 16.0, h: 24.0 };
         p.icon(GLYPH_BACK, RectF { w: 24.0, ..head }, 11.0, theme.text);
-        let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
+        let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(tr("Sound output"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
         hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
         let list_y = head.y + head.h + 3.0;
@@ -608,7 +608,7 @@ impl ControlsPanel {
                 if o.default {
                     p.round_rect(row, 9.0, fade(theme.accent, 0x30));
                 }
-                let s = TextStyle { size: 12.0, weight: if o.default { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
+                let s = TextStyle { size: 12.5, weight: if o.default { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
                 p.text(&o.name, RectF { x: row.x + 10.0, w: row.w - 38.0, ..row }, &s);
                 if o.default {
                     p.icon(GLYPH_CHECK, RectF { x: row.x + row.w - 28.0, w: 24.0, ..row }, 11.0, theme.accent);
@@ -627,18 +627,18 @@ impl ControlsPanel {
         card(p, r);
         let head = RectF { x: r.x + 8.0, y: r.y + 6.0, w: r.w - 16.0, h: 26.0 };
         p.icon(GLYPH_BACK, RectF { w: 24.0, ..head }, 11.0, theme.text);
-        let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
+        let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(tr("Volume per app"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
         hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowApps), drag: false });
         let body = RectF { x: r.x + 14.0, y: head.y + head.h + 4.0, w: r.w - 28.0, h: (r.h - head.h - 14.0).max(0.0) };
         if st.apps.is_empty() {
-            let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
+            let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
             return p.text(tr("No app is playing sound"), RectF { h: ROW_H, ..body }, &t);
         }
         let total = st.apps.len() as f32 * APP_ROW_H;
         self.apps_scroll = self.apps_scroll.clamp(0.0, (total - body.h).max(0.0));
         crate::ui::scroll::report(RectF { x: r.x + 4.0, w: r.w - 8.0, ..body }, self.apps_scroll, total, false, WHEEL_STEP);
-        let name = TextStyle { size: 11.5, color: theme.text, ..TextStyle::default() };
+        let name = TextStyle { size: 11.0, color: theme.text, ..TextStyle::default() };
         let first_hit = hits.len();
         p.push_clip(RectF { x: r.x + 4.0, w: r.w - 8.0, ..body });
         let mut y = body.y - self.apps_scroll;
@@ -663,7 +663,7 @@ impl ControlsPanel {
         let theme = p.theme.clone();
         let ground = fade(theme.text, 0x14);
         let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
-        let t = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let more = st.outputs.len() > 1;
         let side = 36.0 + if more { 26.0 } else { 14.0 };
         let out = RectF { w: (p.text_width(name, &t).ceil() + side).min(OUTPUT_W), ..r };
@@ -700,7 +700,7 @@ impl ControlsPanel {
         }
         if let Some(e) = &st.error {
             let x = apps.x + apps.w + 12.0;
-            p.text(tr(e), RectF { x, w: (end - 8.0 - x).max(0.0), ..r }, &TextStyle { size: 11.5, color: DANGER, ..TextStyle::default() });
+            p.text(tr(e), RectF { x, w: (end - 8.0 - x).max(0.0), ..r }, &TextStyle { size: 11.0, color: DANGER, ..TextStyle::default() });
         }
     }
 
@@ -779,7 +779,7 @@ impl ControlsPanel {
         p.round_rect(back, 10.0, fade(theme.text, 0x10));
         p.icon(GLYPH_BACK, back, 11.0, theme.text);
         hits.push(HitRegion { rect: back, action: Action::Ctl(CtlAction::Back), drag: false });
-        let t = TextStyle { size: 13.5, weight: 700, color: theme.text, ..TextStyle::default() };
+        let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(detail_title(kind), RectF { x: head.x + 40.0, w: 200.0, ..head }, &t);
         let radio = match kind {
             DetailKind::Wifi => Some((TileId::Wifi, st.wifi)),
@@ -794,7 +794,7 @@ impl ControlsPanel {
 
         let foot = RectF { y: area.y + area.h - FOOT_H, h: FOOT_H, ..area };
         let (link, _) = detail_link(kind);
-        let lt = TextStyle { size: 12.0, color: theme.text, ..TextStyle::default() };
+        let lt = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
         let lr = RectF { x: foot.x + 4.0, w: (p.text_width(link, &lt).ceil() + 4.0).min(foot.w * 0.6), ..foot };
         p.text(link, lr, &lt);
         hits.push(HitRegion { rect: lr, action: Action::Ctl(CtlAction::MoreSettings), drag: false });
@@ -816,7 +816,7 @@ impl ControlsPanel {
             let Some((label, _)) = detail_help(kind, st) else { return p.text(detail_empty(kind, st), list, &et) };
             let words = RectF { x: list.x + 24.0, w: list.w - 48.0, h: list.h - HELP_H - 8.0, ..list };
             p.text(detail_empty(kind, st), words, &et);
-            let help = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let help = TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
             let w = (p.text_width(label, &help).ceil() + 32.0).clamp(HELP_W, list.w);
             let b = RectF { x: list.x + (list.w - w) / 2.0, y: words.y + words.h, w, h: HELP_H };
             p.round_rect(b, HELP_H / 2.0, fade(theme.text, 0x18));
@@ -931,7 +931,7 @@ fn clip_hits(hits: &mut Vec<HitRegion>, from: usize, view: RectF) {
 }
 
 fn button_style(c: Rgba) -> TextStyle {
-    TextStyle { size: 11.5, weight: 600, color: c, align: Align::Center, ..TextStyle::default() }
+    TextStyle { size: 11.0, weight: 600, color: c, align: Align::Center, ..TextStyle::default() }
 }
 
 /// A row's button: wide enough for its word, at least 88.
@@ -1002,7 +1002,7 @@ fn draw_pill(p: &mut Painter, r: RectF, value: f32, live: bool, words: &Pill) {
     p.round_rect(r, PILL_R, fade(theme.text, 0x1C));
     let write = |p: &mut Painter, ink: Rgba| {
         p.icon(words.glyph, RectF { x: r.x + 4.0, w: PILL_FACE - 4.0, ..r }, 16.0, ink);
-        let st = TextStyle { size: 13.0, weight: 600, color: ink, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: ink, ..TextStyle::default() };
         let part = screen_part(r);
         let end = if words.more.is_some() { part.x - 6.0 } else if words.value.is_some() { r.x + r.w - PERCENT_W } else { r.x + r.w - 10.0 };
         let x = r.x + PILL_FACE + 4.0;
@@ -1014,7 +1014,7 @@ fn draw_pill(p: &mut Painter, r: RectF, value: f32, live: bool, words: &Pill) {
             p.text(more, RectF { x: part.x + 18.0, w: (part.w - 18.0).max(0.0), ..r }, &TextStyle { size: 11.0, weight: 400, ..st });
         }
         if let Some(v) = &words.value {
-            p.text(v, RectF { x: r.x + r.w - PERCENT_W, w: PERCENT_W - 12.0, ..r }, &TextStyle { size: 12.0, weight: 600, color: ink, align: Align::Right, ..TextStyle::default() });
+            p.text(v, RectF { x: r.x + r.w - PERCENT_W, w: PERCENT_W - 12.0, ..r }, &TextStyle { size: 12.5, weight: 600, color: ink, align: Align::Right, ..TextStyle::default() });
         }
     };
     let off = if words.value.is_some() { theme.text } else { theme.subtext };

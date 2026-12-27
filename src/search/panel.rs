@@ -442,7 +442,7 @@ impl SearchPanel {
             hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Show(i)), drag: false });
             right = b.x - 4.0;
         }
-        let st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
         p.text(f.shown_name(), RectF { x, y: r.y, w: (right - x).max(0.0), h: r.h }, &st);
     }
 
@@ -483,7 +483,7 @@ impl SearchPanel {
             let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
             p.text(&s.label, RectF { y: r.y + 5.0, h: 17.0, ..words }, &st);
             let typed = if s.typed.ends_with(' ') { format!("{}…", s.typed) } else { s.typed.to_string() };
-            p.text(&typed, RectF { y: r.y + 22.0, h: 14.0, ..words }, &TextStyle { size: 10.5, weight: 400, color: theme.subtext, ..st });
+            p.text(&typed, RectF { y: r.y + 22.0, h: 14.0, ..words }, &TextStyle { size: 11.0, weight: 400, color: theme.subtext, ..st });
             hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Start(i)), drag: false });
         }
     }
@@ -505,7 +505,7 @@ impl SearchPanel {
         }
         let foot = RectF { y: inner.y + inner.h - BUTTON_H, h: BUTTON_H, ..inner };
         // The name on as many lines as there is room for, up to three.
-        let big = TextStyle { size: 15.0, weight: 700, color: theme.text, ..TextStyle::default() };
+        let big = TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() };
         let top = icon.y + CARD_ICON + 10.0;
         let detail = if self.failed {
             tr("Couldn't be opened")
@@ -529,7 +529,7 @@ impl SearchPanel {
             }
         }
         if !detail.is_empty() && y + said <= foot.y {
-            let st = TextStyle { size: 11.5, color: if self.failed { theme.accent } else { theme.subtext }, ..TextStyle::default() };
+            let st = TextStyle { size: 11.0, color: if self.failed { theme.accent } else { theme.subtext }, ..TextStyle::default() };
             // A longer hint than a line takes two.
             match p.lines(detail, inner.w, &st) {
                 Some(l) => {
@@ -550,7 +550,7 @@ impl SearchPanel {
             t if self.is_running(t) => Some(tr("New window")),
             _ => None,
         };
-        let st = TextStyle { size: 12.5, weight: 700, color: p.ink_on(p.theme.accent), align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: p.ink_on(p.theme.accent), align: Align::Center, ..TextStyle::default() };
         let w = if second.is_some() { (foot.w - 6.0) / 2.0 } else { foot.w };
         let b = RectF { w, ..foot };
         p.round_rect(b, 9.0, theme.accent);
@@ -569,7 +569,7 @@ impl SearchPanel {
     fn draw_recent(&self, p: &mut Painter, list: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let head = RectF { x: list.x + 9.0, w: list.w - 18.0, h: RECENT_HEAD, ..list };
-        let st = TextStyle { size: 11.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
+        let st = TextStyle { size: 11.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
         p.text(tr("Recent"), head, &st);
         p.text(tr("Clear"), head, &TextStyle { align: Align::Right, ..st });
         let clear_w = p.text_width(tr("Clear"), &st).ceil() + 18.0;
@@ -678,7 +678,7 @@ impl Panel for SearchPanel {
             let taken = start_rows(list.h) as f32 * (START_H + START_GAP) + 4.0;
             let rest = RectF { y: list.y + taken, h: (list.h - taken).max(0.0), ..list };
             if self.no_files {
-                let st = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
+                let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
                 p.text(tr("Windows' search isn't running, so files are left out"), RectF { h: RECENT_HEAD, ..rest }, &st);
             } else if !self.found.is_empty() && recent_fit(rest.h - RECENT_HEAD).0 > 0 {
                 self.draw_recent(p, rest, hits);

@@ -99,7 +99,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, chosen: usize, hits: &mut 
     let segs = widgets::segments(p, ptr, x0, y + 14.0, &names, Some(chosen));
     hits.extend(segs.into_iter().enumerate().map(|(i, s)| (s, CalHit::Provider(i))));
     let pr = &PROVIDERS[chosen.min(PROVIDERS.len() - 1)];
-    let step = TextStyle { size: 12.0, color: faint(0xD8), ..TextStyle::default() };
+    let step = TextStyle { size: 12.5, color: faint(0xD8), ..TextStyle::default() };
     for (k, s) in pr.steps.iter().enumerate() {
         p.text(&format!("{}.  {}", k + 1, tr(s)), RectF { x: x0, y: y + 40.0 + k as f32 * LINE_H, w: r.w - 36.0, h: LINE_H }, &step);
     }
@@ -109,7 +109,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, chosen: usize, hits: &mut 
     let paste = widgets::button(p, ptr, open.x + open.w + 10.0, by, tr("Paste link"));
     hits.push((paste, CalHit::Paste));
     let (said, colour) = words(&feeds::check());
-    let st = TextStyle { size: 12.0, weight: if colour.is_some() { 600 } else { 400 }, color: colour.unwrap_or(faint(0x88)), ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: if colour.is_some() { 600 } else { 400 }, color: colour.unwrap_or(faint(0x88)), ..TextStyle::default() };
     p.text(&said, RectF { x: x0, y: by + 40.0, w: r.w - 36.0, h: LINE_H }, &st);
     let mut fy = r.y + ABOVE_LIST;
     for (i, f) in feeds::feeds().iter().enumerate() {
@@ -117,7 +117,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, chosen: usize, hits: &mut 
         p.circle(line.x + 5.0, line.y + FEED_H / 2.0, 4.0, f.colour);
         let name = TextStyle { size: 12.5, weight: 600, color: faint(0xFF), ellipsis: true, ..TextStyle::default() };
         p.text(&f.name, RectF { x: line.x + 18.0, w: line.w * 0.5, ..line }, &name);
-        let soft = TextStyle { size: 12.0, color: faint(0x88), align: Align::Right, ..TextStyle::default() };
+        let soft = TextStyle { size: 12.5, color: faint(0x88), align: Align::Right, ..TextStyle::default() };
         p.text(&state_of(f), RectF { x: line.x + line.w * 0.5, w: line.w * 0.5 - 36.0, ..line }, &soft);
         let x = RectF { x: line.x + line.w - 28.0, w: 28.0, ..line };
         widgets::cross(p, ptr, x, 10.0);

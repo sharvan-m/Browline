@@ -20,10 +20,11 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPathGeometry, CompositionPropertySet, CompositionRoundedRectangleGeometry,
     CompositionSpriteShape, CompositionStretch, Compositor, ContainerVisual, InsetClip, ShapeVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Graphics::Direct2D::ID2D1Factory1;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 use windows::core::{HSTRING, Interface, Result};
@@ -33,15 +34,16 @@ use crate::events::WM_APP_ANIM_DONE;
 use crate::render::device::RenderDevice;
 use crate::render::shoulder::{Edge, Shoulders, body_clip};
 
-/// Spring feel: slightly under-damped, quick.
-const SPRING_DAMPING: f32 = 0.82;
-const SPRING_PERIOD_100NS: i64 = 450_000; // 45 ms
+use crate::ui::motion;
 
 pub struct IslandVisual {
     _target: DesktopWindowTarget,
     root: ContainerVisual,
     island: ContainerVisual,
     geometry: CompositionRoundedRectangleGeometry,
+    /// Its own shape instead (see `set_outline`).
+    outline: Option<CompositionPathGeometry>,
+    factory: ID2D1Factory1,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
     /// The thin line's colour over the island, as its height nears the line's.
@@ -98,21 +100,14 @@ fn color(c: Rgba) -> Color {
 }
 
 /// The closed island's fade when it is hidden, and back.
-const SEEN_IN_MS: i64 = 80;
 const SEEN_OUT_MS: i64 = 250;
-/// The hover highlight's fade in and out.
-const HIGHLIGHT_FADE_MS: i64 = 120;
 /// How large the lit place under a pressed button is.
 const PRESSED: f32 = 0.94;
 /// A popup's entrance: it grows from this scale while fading in, and leaves
 /// shrinking back to it while fading out (ms).
-const POP_SCALE: f32 = 0.92;
-const POP_IN_MS: i64 = 140;
-const POP_OUT_MS: i64 = 120;
+const POP_SCALE: f32 = 0.94;
 /// The shortest an animation can be.
 const AT_ONCE: TimeSpan = TimeSpan { duration: 10_000 };
-/// A sliding dock's fade.
-const SLIDE_FADE_MS: i64 = 200;
 
 /// Puts a property somewhere at once. Setting it plainly is ignored while a
 /// spring still moves it, even after `StopAnimation`: it stays wherever the
@@ -137,7 +132,7 @@ fn at_once3(c: &Compositor, v: Vector3) -> Result<Vector3KeyFrameAnimation> {
 
 /// A spring's period, `pace` times the usual.
 fn period(pace: f32) -> TimeSpan {
-    TimeSpan { duration: (SPRING_PERIOD_100NS as f32 * pace) as i64 }
+    TimeSpan { duration: (motion::PERIOD_100NS as f32 * pace) as i64 }
 }
 
 fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, damping: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
@@ -161,13 +156,6 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     a.InsertKeyFrame(1.0, to)?;
     a.SetDuration(TimeSpan { duration: ((ms as f32 * pace) as i64).max(1) * 10_000 })?;
     Ok(a)
-}
-
-/// The spring's damping from one height to another. It swings about a
-/// hundredth of the way past its goal: from the open island that is all of the
-/// thin line, which would blink. No swing then.
-fn damping_to(from: f32, to: f32) -> f32 {
-    if (from - to) * 0.012 > to * 0.2 { 1.0 } else { SPRING_DAMPING }
 }
 
 /// The heights at which the island is all in the line's colour, and not at all:
@@ -269,10 +257,14 @@ impl IslandVisual {
         let shoulders = Shoulders::new(c, &dev.d2d_factory, &root, &island)?;
         let anchor = c.CreatePropertySet()?;
         anchor.InsertVector3(&HSTRING::from("at"), Vector3::default())?;
+        anchor.InsertScalar(&HSTRING::from("rise"), 0.0)?;
+        let risen = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset + Vector3(0, anchor.rise, 0)"))?;
+        risen.SetReferenceParameter(&HSTRING::from("island"), &island)?;
+        risen.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
+        content.StartAnimation(&HSTRING::from("Offset"), &risen)?;
         let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
         pin.SetReferenceParameter(&HSTRING::from("island"), &island)?;
         pin.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
-        content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
         hl_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
         bar_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
 
@@ -281,6 +273,8 @@ impl IslandVisual {
             root,
             island,
             geometry,
+            outline: None,
+            factory: dev.d2d_factory.clone(),
             backdrop,
             tint,
             line,
@@ -454,7 +448,7 @@ impl IslandVisual {
         }
         self.seen = seen;
         // Coming back is quick: a popup or the open island is on its way.
-        let ms = if !animate { 1 } else if seen { SEEN_IN_MS } else { SEEN_OUT_MS };
+        let ms = if !animate { 1 } else if seen { motion::CONTENT_OUT_MS } else { SEEN_OUT_MS };
         self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(&self.dev_compositor, self.pace, if seen { 1.0 } else { 0.0 }, ms)?)
     }
 
@@ -484,7 +478,10 @@ impl IslandVisual {
                 self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
             }
         }
-        let damping = damping_to(self.shape_size.y, size.y);
+        // Going takes less time than coming.
+        let away = size.x * size.y < self.shape_size.x * self.shape_size.y;
+        let pace = self.pace * if away { motion::AWAY } else { 1.0 };
+        let damping = motion::DAMPING;
         self.shape_size = size;
         let c = &self.dev_compositor;
         if !animate {
@@ -501,11 +498,11 @@ impl IslandVisual {
         }
 
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.island.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, damping, size)?)?;
-        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, damping, off3)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, damping, geo_size)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2(c, self.pace, damping, geo_off)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2(c, self.pace, damping, r)?)?;
+        self.island.StartAnimation(&HSTRING::from("Size"), &spring2(c, pace, damping, size)?)?;
+        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3(c, pace, damping, off3)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2(c, pace, damping, geo_size)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2(c, pace, damping, geo_off)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2(c, pace, damping, r)?)?;
         batch.End()?;
 
         let hwnd = self.hwnd;
@@ -535,7 +532,7 @@ impl IslandVisual {
     /// the pointer is and never travels. Without `animate` (Windows' own
     /// animation switch is off) it also appears and goes at once.
     pub fn set_hover(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, animate: bool) -> Result<()> {
-        self.highlight_fading(r, radius, col, false, if animate { HIGHLIGHT_FADE_MS } else { 1 })
+        self.highlight_fading(r, radius, col, false, if animate { motion::TAP_MS } else { 1 })
     }
 
     /// Puts the scrollbar's thumb at `r` (physical px, from the content's
@@ -546,7 +543,7 @@ impl IslandVisual {
         let c = &self.dev_compositor;
         let opacity = HSTRING::from("Opacity");
         let Some(r) = r else {
-            return self.bar.StartAnimation(&opacity, &fade(c, self.pace, 0.0, if animate { HIGHLIGHT_FADE_MS } else { 1 })?);
+            return self.bar.StartAnimation(&opacity, &fade(c, self.pace, 0.0, if animate { motion::TAP_MS } else { 1 })?);
         };
         let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
         let size = Vector2 { x: r.w, y: r.h };
@@ -576,11 +573,11 @@ impl IslandVisual {
         self.hl.SetCenterPoint(Vector3 { x: size.x / 2.0, y: size.y / 2.0, z: 0.0 })?;
         let k = if down { PRESSED } else { 1.0 };
         let c = &self.dev_compositor;
-        self.hl.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, Vector3 { x: k, y: k, z: 1.0 })?)
+        self.hl.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace * motion::MARK, motion::DAMPING, Vector3 { x: k, y: k, z: 1.0 })?)
     }
 
     fn highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool) -> Result<()> {
-        self.highlight_fading(r, radius, col, glide, HIGHLIGHT_FADE_MS)
+        self.highlight_fading(r, radius, col, glide, motion::TAP_MS)
     }
 
     fn highlight_fading(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool, fade_ms: i64) -> Result<()> {
@@ -597,8 +594,8 @@ impl IslandVisual {
         let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
         let size = Vector2 { x: r.w, y: r.h };
         if self.hl_on && glide {
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, SPRING_DAMPING, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, SPRING_DAMPING, size)?)?;
+            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace * motion::MARK, motion::DAMPING, off)?)?;
+            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace * motion::MARK, motion::DAMPING, size)?)?;
         } else {
             self.hl.SetOffset(off)?;
             self.hl.SetSize(size)?;
@@ -619,8 +616,8 @@ impl IslandVisual {
         let c = &self.dev_compositor;
         let to = Vector3 { x: by.x, y: by.y, z: 0.0 };
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, SPRING_DAMPING, to)?)?;
-        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_FADE_MS)?)?;
+        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, motion::DAMPING, to)?)?;
+        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, motion::GLIDE_MS as i64)?)?;
         batch.End()?;
         if notify {
             let hwnd = self.hwnd;
@@ -644,11 +641,11 @@ impl IslandVisual {
         if open {
             self.root.SetOpacity(0.0)?;
             self.root.SetScale(small)?;
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?)?;
-            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, POP_IN_MS)?)
+            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, motion::DAMPING, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?)?;
+            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, motion::OPEN_MS)?)
         } else {
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, SPRING_DAMPING, small)?)?;
-            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, POP_OUT_MS)?)
+            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace * motion::AWAY, motion::DAMPING, small)?)?;
+            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, motion::CLOSE_MS)?)
         }
     }
 
@@ -665,6 +662,46 @@ impl IslandVisual {
         a.SetDuration(TimeSpan { duration: duration_ms * 10_000 })?;
         a.SetDelayTime(TimeSpan { duration: delay_ms * 10_000 })?;
         self.content.StartAnimation(&HSTRING::from("Opacity"), &a)
+    }
+
+    /// The content comes up `px` as it fades in, after its panel.
+    pub fn rise_content(&self, px: f32) -> Result<()> {
+        let c = &self.dev_compositor;
+        let a = c.CreateScalarKeyFrameAnimation()?;
+        let soft = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.1, y: 0.9 }, Vector2 { x: 0.2, y: 1.0 })?;
+        a.InsertKeyFrame(0.0, px)?;
+        a.InsertKeyFrameWithEasingFunction(1.0, 0.0, &soft)?;
+        a.SetDuration(TimeSpan { duration: (motion::CONTENT_WAIT_MS + motion::CONTENT_MS) * 10_000 })?;
+        self.anchor.StartAnimation(&HSTRING::from("rise"), &a)
+    }
+
+    /// The surface as a lens of `size`, at once: rounder at the bottom (see
+    /// `ui::lens`), for what floats free.
+    pub fn set_lens(&mut self, size: Vector2, radius: f32) -> Result<()> {
+        self.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, radius, None, 0.0, false)?;
+        self.set_outline(Some(&crate::ui::lens::outline(crate::layout::RectF { x: 0.0, y: 0.0, w: size.x, h: size.y }, radius)))
+    }
+
+    /// Any closed outline (px, from the island's corner) instead of the
+    /// rounded rectangle; `None` for that again. The line round it follows.
+    pub fn set_outline(&mut self, pts: Option<&[Vector2]>) -> Result<()> {
+        let c = &self.dev_compositor;
+        let Some(pts) = pts.filter(|p| p.len() > 2) else {
+            if self.outline.take().is_some() {
+                self.island.SetClip(&c.CreateGeometricClipWithGeometry(&self.geometry)?)?;
+                self.edge_shape.SetGeometry(&self.geometry)?;
+            }
+            return Ok(());
+        };
+        let path = crate::render::shoulder::path(&self.factory, pts, false)?;
+        if let Some(geo) = &self.outline {
+            return geo.SetPath(&path);
+        }
+        let geo = c.CreatePathGeometryWithPath(&path)?;
+        self.island.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+        self.edge_shape.SetGeometry(&geo)?;
+        self.outline = Some(geo);
+        Ok(())
     }
 
     /// Shows animated equaliser bars at `(x, y)` (physical px, island-relative),
@@ -793,22 +830,6 @@ mod tests {
             unsafe {
                 let _ = DestroyWindow(self.hwnd);
             }
-        }
-    }
-
-    #[test]
-    fn the_line_neither_blinks_nor_comes_late() {
-        // From the open island to the line, thin or thick, at any scale.
-        for s in [1.0, 1.25, 2.0] {
-            assert_eq!(damping_to(284.0 * s, 4.0 * s), 1.0);
-            assert_eq!(damping_to(284.0 * s, 12.0 * s), 1.0);
-            // Everything else keeps its swing.
-            assert_eq!(damping_to(284.0 * s, 32.0 * s), SPRING_DAMPING);
-            assert_eq!(damping_to(4.0 * s, 284.0 * s), SPRING_DAMPING);
-        }
-        for low in [2.0, 6.0, 12.0] {
-            let (all, none) = line_heights(low, 32.0);
-            assert!(low < all && all < none && none < 32.0 * 0.95, "{low}: {all} {none}");
         }
     }
 

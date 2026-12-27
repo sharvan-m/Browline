@@ -192,7 +192,7 @@ fn draw_glasses(p: &mut Painter, x: f32, y: f32, glint: Option<f32>) {
 /// The places to start something, one under the other.
 fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
-    let st = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
     // Without names they stand side by side.
     let named = places.iter().any(|p| p.name.is_some());
     for (i, place) in places.iter().enumerate() {
@@ -223,7 +223,7 @@ pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, glint: Option<f32
     draw_glasses(p, area.x + 14.0, (area.y + area.h / 2.0 - 32.0).round(), glint);
     let x = area.x + 14.0 + GLASSES_W + TEXT_GAP;
     let text = RectF { x, w: area.x + area.w - x, ..area };
-    let title = TextStyle { size: 20.0, weight: 700, color: theme.text, ..TextStyle::default() };
+    let title = TextStyle { size: 20.0, weight: 600, color: theme.text, ..TextStyle::default() };
     p.text(tr("Nothing playing"), RectF { y: top, h: 28.0, ..text }, &title);
     let sub = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
     p.text(&second_line(last), RectF { y: top + 28.0, h: 18.0, ..text }, &sub);

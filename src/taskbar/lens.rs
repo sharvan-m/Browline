@@ -5,7 +5,7 @@ pub const GROWTH: f32 = 0.35;
 /// How far the effect reaches, in buttons.
 const REACH: f32 = 2.0;
 /// One frame, and how much the effect comes or goes in it.
-pub const FRAME_MS: u32 = 15;
+pub const FRAME_MS: u32 = crate::ui::motion::FRAME_MS;
 const STEP: f32 = 0.125;
 /// How much thicker the dock gets with the effect fully in (DIP), so the
 /// largest icon keeps its room.

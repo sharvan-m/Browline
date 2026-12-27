@@ -259,7 +259,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
 fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
     let theme = p.theme.clone();
     let inner = RectF { x: r.x + 14.0, w: r.w - 28.0, ..r };
-    let word = TextStyle { size: 12.5, weight: 700, color: theme.accent, align: Align::Right, ..TextStyle::default() };
+    let word = TextStyle { size: 12.5, weight: 600, color: theme.accent, align: Align::Right, ..TextStyle::default() };
     let name = TextStyle { weight: 600, color: theme.text, align: Align::Left, ..word };
     let line = match c.level {
         Some(level) => {
@@ -309,8 +309,8 @@ fn draw_battery(p: &mut Painter, r: RectF, c: &PopupContent, percent: Option<u8>
     let mut end = r.x + r.w - 18.0;
     let mid = r.y + r.h / 2.0;
     if let Some((time, then)) = side {
-        let st = TextStyle { size: 14.0, weight: 700, color: theme.text, align: Align::Right, ..TextStyle::default() };
-        let low = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st };
+        let st = TextStyle { size: 15.0, weight: 600, color: theme.text, align: Align::Right, ..TextStyle::default() };
+        let low = TextStyle { size: 12.5, weight: 400, color: theme.subtext, ..st };
         let w = p.text_width(&time, &st).max(p.text_width(&then, &low)).ceil() + 2.0;
         p.text(&time, RectF { x: end - w, y: mid - 20.0, w, h: 20.0 }, &st);
         p.text(&then, RectF { x: end - w, y: mid, w, h: 18.0 }, &low);
@@ -321,11 +321,11 @@ fn draw_battery(p: &mut Painter, r: RectF, c: &PopupContent, percent: Option<u8>
     match percent {
         Some(b) => {
             p.text(&c.title, RectF { x, y: mid - 24.0, w, h: 18.0 }, &TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() });
-            p.text(&format!("{b}%"), RectF { x, y: mid - 5.0, w, h: 27.0 }, &TextStyle { size: 21.0, weight: 700, color: theme.text, ..TextStyle::default() });
+            p.text(&format!("{b}%"), RectF { x, y: mid - 5.0, w, h: 27.0 }, &TextStyle { size: 20.0, weight: 600, color: theme.text, ..TextStyle::default() });
         }
         None => {
-            p.text(&c.title, RectF { x, y: mid - 21.0, w, h: 21.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() });
-            p.text(&c.detail, RectF { x, y: mid + 1.0, w, h: 18.0 }, &TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..TextStyle::default() });
+            p.text(&c.title, RectF { x, y: mid - 21.0, w, h: 21.0 }, &TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() });
+            p.text(&c.detail, RectF { x, y: mid + 1.0, w, h: 18.0 }, &TextStyle { size: 12.5, weight: 400, color: theme.subtext, ..TextStyle::default() });
         }
     }
 }
@@ -362,8 +362,8 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
         None => p.icon(c.glyph, side, 22.0, p.ink_on(accent)),
     }
     let text = RectF { x: side.x + side.w + 14.0, w: r.w - side.w - 28.0, ..r };
-    let title = TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() };
-    let sub = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..TextStyle::default() };
+    let title = TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() };
+    let sub = TextStyle { size: 12.5, weight: 400, color: theme.subtext, ..TextStyle::default() };
     let mid = r.y + r.h / 2.0;
     p.text(&c.title, RectF { y: mid - 22.0, h: 21.0, ..text }, &title);
     p.text(&c.detail, RectF { y: mid + 1.0, h: 18.0, ..text }, &sub);

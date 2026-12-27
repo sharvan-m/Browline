@@ -29,7 +29,7 @@ use crate::ui::painter::{Painter, TextCache, draw_on};
 pub const CLASS: PCWSTR = w!("BrowlineFlyout");
 
 /// Corner radius and the gap from the dock (DIP).
-const RADIUS: f32 = 5.0;
+const RADIUS: f32 = 10.0;
 const GAP: f32 = 8.0;
 /// A second click on the button that opened it, this soon after it
 /// closed, means "close", not "open again" (ms).
@@ -49,7 +49,7 @@ pub const MENU_ROW_H: f32 = 32.0;
 pub const MENU_HEADER_H: f32 = 26.0;
 pub const MENU_SEP_H: f32 = 9.0;
 /// The hover highlight, as on the dock.
-const HOVER_RADIUS: f32 = 4.0;
+const HOVER_RADIUS: f32 = 8.0;
 const HOVER_ALPHA: u8 = 0x24;
 
 /// What a flyout shows.
@@ -320,7 +320,7 @@ impl Flyout {
             visual.set_theme(theme)?;
             visual.resize_content(dev, w as f32, h as f32)?;
             let size = Vector2 { x: w as f32, y: h as f32 };
-            visual.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            visual.set_lens(size, RADIUS * s)?;
             Ok(visual)
         })();
         match built {

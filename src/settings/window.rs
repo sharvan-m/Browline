@@ -140,7 +140,7 @@ const CHECK_MS: u32 = 250;
 const TIMER_SLIDE: usize = 3;
 /// Looks again while Windows' dialog for a backup is up.
 const TIMER_BACKUP: usize = 4;
-const SLIDE_FRAME_MS: u32 = 15;
+const SLIDE_FRAME_MS: u32 = crate::ui::motion::FRAME_MS;
 
 struct Win {
     hwnd: HWND,
@@ -979,10 +979,10 @@ impl View {
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
-        let label = TextStyle { size: 14.0, color: white(), ..TextStyle::default() };
+        let label = TextStyle { size: 15.0, color: white(), ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
-            let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
+            let d = TextStyle { size: 12.5, color: faint(0xA8), ..TextStyle::default() };
             p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
         }
     }
@@ -998,7 +998,7 @@ impl View {
         let hit = RectF { x: track.x - 10.0, y: cy - 14.0, w: track.w + 20.0, h: 28.0 };
         let look = if dragged { Look::Pressed } else { ptr.look(hit) };
         widgets::slider(p, track, (v - min) / (max - min), look);
-        let st = TextStyle { size: 12.0, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{}{unit}", slider_toml(v, *step)), RectF { x: track.x - VALUE_W, y: cy - 9.0, w: VALUE_W - 16.0, h: 18.0 }, &st);
         hits.push((hit, Hit::Slider(i, track)));
     }
@@ -1044,11 +1044,11 @@ impl View {
     fn draw_chips(&self, p: &mut Painter, r: RectF, list: &[String], hint: &str, off: fn(String) -> Hit, hits: &mut Vec<(RectF, Hit)>) {
         let y = r.y + 58.0;
         if list.is_empty() {
-            let st = TextStyle { size: 12.0, color: faint(0x80), ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, color: faint(0x80), ..TextStyle::default() };
             p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.0, color: white(), ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, color: white(), ..TextStyle::default() };
         let mut x = r.x + INSET;
         for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
@@ -1092,7 +1092,7 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, glyph: char, name: 
     }
     let ink = if on { p.ink_on(p.theme.accent) } else { white() };
     p.icon(glyph, RectF { x: r.x + 10.0, w: NAV_ICON, ..r }, NAV_ICON, if on { ink } else { accent });
-    let st = TextStyle { size: 13.0, weight: if on { 700 } else { 400 }, color: ink, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: ink, ..TextStyle::default() };
     p.text(name, RectF { x: r.x + 33.0, w: r.w - 37.0, ..r }, &st);
 }
 
@@ -1100,11 +1100,11 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, glyph: char, name: 
 fn draw_brand(p: &mut Painter) {
     let accent = p.theme.accent;
     p.glasses(PAD, 22.0, 46.0, accent, faint(0xD0));
-    let title = TextStyle { size: 20.0, weight: 700, color: white(), ..TextStyle::default() };
+    let title = TextStyle { size: 20.0, weight: 600, color: white(), ..TextStyle::default() };
     let x = PAD + 60.0;
     let w = p.text_width("Browline", &title).ceil() + 2.0;
     p.text("Browline", RectF { x, y: 16.0, w, h: 30.0 }, &title);
-    let sub = TextStyle { size: 14.0, color: faint(0xA8), ..TextStyle::default() };
+    let sub = TextStyle { size: 15.0, color: faint(0xA8), ..TextStyle::default() };
     p.text(tr("Settings"), RectF { x: x + w + 10.0, y: 18.0, w: 200.0, h: 28.0 }, &sub);
 }
 
@@ -1118,7 +1118,7 @@ fn why_unsaved(e: &SaveError) -> String {
 
 /// What the page is about, or `trouble` in its place.
 fn draw_head(p: &mut Painter, page: &Page, trouble: Option<&str>, r: RectF) {
-    let sub = TextStyle { size: 14.0, weight: 600, color: if trouble.is_some() { TROUBLE } else { white() }, ..TextStyle::default() };
+    let sub = TextStyle { size: 15.0, weight: 600, color: if trouble.is_some() { TROUBLE } else { white() }, ..TextStyle::default() };
     p.block(RectF { w: 3.0, ..r }, if trouble.is_some() { TROUBLE } else { p.theme.accent });
     p.text(trouble.unwrap_or(tr(page.subtitle)), RectF { x: r.x + 12.0, w: r.w - 12.0, ..r }, &sub);
 }
@@ -1184,12 +1184,12 @@ fn labels(options: &[(&'static str, &'static str)]) -> Vec<&'static str> {
 }
 
 fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-    let mono = TextStyle { size: 12.0, color: faint(0xD8), mono: true, ..TextStyle::default() };
+    let mono = TextStyle { size: 12.5, color: faint(0xD8), mono: true, ..TextStyle::default() };
     let dir = config::data_dir();
     p.text(&dir.to_string_lossy(), RectF { x: r.x + INSET, y: r.y + 58.0, w: r.w - 2.0 * INSET, h: 18.0 }, &mono);
     draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
     let ident = if crate::notifications::listener::has_package_identity() { tr("Notifications: set up") } else { tr("Notifications: not set up yet: see Catch up") };
-    let st = TextStyle { size: 11.5, color: faint(0x88), ..TextStyle::default() };
+    let st = TextStyle { size: 11.0, color: faint(0x88), ..TextStyle::default() };
     p.text(ident, RectF { x: r.x + INSET, y: r.y + 124.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
 }
 
@@ -1218,7 +1218,7 @@ fn draw_backup(p: &mut Painter, ptr: &Pointer, r: RectF, s: &backup::State, hits
     };
     draw_buttons(p, ptr, r.x + INSET, r.y + 62.0, buttons, hits);
     if let Some(words) = backup_words(s) {
-        let st = TextStyle { size: 12.0, color: faint(0xD8), ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, color: faint(0xD8), ..TextStyle::default() };
         p.text(words, RectF { x: r.x + INSET, y: r.y + 104.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
     }
 }
@@ -1236,7 +1236,7 @@ fn update_words(s: &Status) -> (Option<String>, &'static str, Hit) {
 }
 
 fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits: &mut Vec<(RectF, Hit)>) {
-    let st = TextStyle { size: 12.0, color: faint(0xD8), ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, color: faint(0xD8), ..TextStyle::default() };
     let mut line = trf("Version {}", &[&env!("CARGO_PKG_VERSION")]);
     if let Some(words) = update_words(status).0 {
         line = format!("{line}  ·  {words}");
@@ -1259,7 +1259,7 @@ fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits:
 fn draw_claude(p: &mut Painter, ptr: &Pointer, r: RectF, lines: &[String], signed_out: bool, hits: &mut Vec<(RectF, Hit)>) {
     for (i, line) in lines.iter().enumerate() {
         let last = i + 1 == lines.len();
-        let st = TextStyle { size: 12.0, color: faint(if last { 0x98 } else { 0xD8 }), ellipsis: true, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, color: faint(if last { 0x98 } else { 0xD8 }), ellipsis: true, ..TextStyle::default() };
         p.text(line, RectF { x: r.x + INSET, y: r.y + 38.0 + i as f32 * 20.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
     }
     let (x, y) = (r.x + INSET, r.y + 104.0);
@@ -1342,7 +1342,7 @@ fn draw_mini(p: &mut Painter, r: RectF, radius: f32, name: Option<&str>, hangs: 
     let body = RectF { x: body.x + 9.0, w: body.w - 18.0, y: body.y + 6.0, h: body.h - 10.0 };
     match name {
         Some(name) => {
-            let st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, color: t.text, ..TextStyle::default() };
             p.text(name, RectF { h: 18.0, ..body }, &st);
         }
         None => {

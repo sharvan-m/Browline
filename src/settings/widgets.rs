@@ -112,13 +112,12 @@ pub fn switch(p: &mut Painter, right: f32, cy: f32, on: bool) -> RectF {
 }
 
 /// How long a flipped switch takes to slide across.
-pub const SWITCH_MS: u64 = 180;
+pub const SWITCH_MS: u64 = crate::ui::motion::GLIDE_MS;
 
 /// How far a switch flipped `ms` ago has slid toward its new side, from 0
 /// to 1: fast at first, easing into place.
 pub fn slide(ms: u64) -> f32 {
-    let t = (ms as f32 / SWITCH_MS as f32).min(1.0);
-    1.0 - (1.0 - t).powi(3)
+    crate::ui::motion::way(ms, SWITCH_MS)
 }
 
 /// `a` to `b`, `t` of the way.
@@ -168,7 +167,7 @@ const SEG_PAD: f32 = 3.0;
 const SEG_ROOM: f32 = 14.0;
 
 fn seg_style(on: bool, ink: Rgba) -> TextStyle {
-    TextStyle { size: 13.0, weight: if on { 600 } else { 400 }, color: if on { ink } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
+    TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: if on { ink } else { faint(0xC8) }, align: Align::Center, ..TextStyle::default() }
 }
 
 fn segment_widths(p: &Painter, labels: &[&str]) -> Vec<f32> {
@@ -219,7 +218,7 @@ const BUTTON_ROOM: f32 = 16.0;
 
 /// A button at (`x`, `y`); returns where it is.
 pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
-    let st = TextStyle { size: 13.0, color: white(), align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, color: white(), align: Align::Center, ..TextStyle::default() };
     let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
     let look = ptr.look(b);
     let fill = match look {
@@ -229,7 +228,6 @@ pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> Re
     };
     p.round_rect(b, BUTTON_H / 2.0, faint(fill));
     p.round_rect_stroke(b, BUTTON_H / 2.0, 1.0, faint(0x40));
-    p.top_mark(b, BUTTON_H / 2.0, 2.0, p.theme.accent);
     let words = if look == Look::Pressed { TextStyle { color: faint(0xC8), ..st } } else { st };
     p.text(label, b, &words);
     b

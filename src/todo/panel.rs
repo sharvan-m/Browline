@@ -152,7 +152,7 @@ impl TodoPanel {
         p.icon(GLYPH_ADD, RectF { x: r.x + r.w - 26.0, w: 20.0, ..r }, 13.0, theme.accent);
         // While typing, the day that is understood shows at the end.
         let when = parse(&self.field.text, now).and_then(|(_, due)| due).filter(|_| self.field.active()).map(|at| format!("{}  ·  Enter", when_text(at, now)));
-        let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
+        let st = TextStyle { size: 11.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
         let when_w = when.as_ref().map_or(0.0, |w| p.text_width(w, &st).ceil() + 12.0);
         let pad = p.field_pad();
         self.field.draw(p, RectF { x: r.x + pad, w: r.w - 32.0 - pad - when_w, ..r }, tr("Add a task, e.g. Pay rent friday"), 14.0);
@@ -183,12 +183,12 @@ impl TodoPanel {
         let due = t.due.filter(|_| !t.done).map(|at| when_text(at, now));
         let x = row.x + BOX_W + 10.0;
         let words = RectF { x, w: remove.x - x - 4.0, ..row };
-        let st = TextStyle { size: 13.0, weight: 600, color: if t.done { theme.subtext } else { theme.text }, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: if t.done { theme.subtext } else { theme.text }, ..TextStyle::default() };
         match &due {
             Some(d) => {
                 p.text(&t.text, RectF { y: row.y + 6.0, h: 18.0, ..words }, &st);
                 let color = if late { DANGER } else { theme.accent };
-                p.text(d, RectF { y: row.y + 24.0, h: 16.0, ..words }, &TextStyle { size: 11.5, weight: 400, color, ..st });
+                p.text(d, RectF { y: row.y + 24.0, h: 16.0, ..words }, &TextStyle { size: 11.0, weight: 400, color, ..st });
             }
             None => p.text(&t.text, words, &st),
         }
@@ -202,14 +202,14 @@ impl TodoPanel {
         let theme = p.theme.clone();
         let done = self.items.len() - self.open_count();
         p.icon(if self.show_done { GLYPH_UNFOLDED } else { GLYPH_FOLDED }, RectF { w: BOX_W, ..row }, 10.0, theme.subtext);
-        let st = TextStyle { size: 12.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
         p.text(&trf("{} done", &[&done]), RectF { x: row.x + BOX_W + 4.0, w: row.w - BOX_W - 90.0, ..row }, &st);
         let fold = RectF { y: seen.y, h: seen.h, w: row.w - 80.0, ..row };
         hits.push(HitRegion { rect: fold, action: Action::Todo(TodoAction::ShowDone), drag: false });
         if self.show_done {
             let b = RectF { x: row.x + row.w - 70.0, y: row.y + 3.0, w: 66.0, h: row.h - 6.0 };
             p.card(b);
-            p.text(tr("Clear"), b, &TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.text(tr("Clear"), b, &TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: RectF { y: seen.y.max(b.y), h: b.h.min(seen.h), ..b }, action: Action::Todo(TodoAction::ClearDone), drag: false });
         }
     }

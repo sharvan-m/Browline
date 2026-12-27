@@ -29,7 +29,7 @@ pub const CLASS: PCWSTR = w!("BrowlineTip");
 
 /// Sizes (DIP): corner radius, padding, line height, the widest a tip
 /// grows, and its gap from the dock.
-const RADIUS: f32 = 3.0;
+const RADIUS: f32 = 6.0;
 const PAD_X: f32 = 10.0;
 const PAD_Y: f32 = 5.0;
 const LINE_H: f32 = 18.0;
@@ -158,7 +158,7 @@ impl TipWindow {
             // Drawn first at the widest; the glass then fits the text.
             let widest = draw_lines(dev, cache, theme, &visual, s, lines)?;
             let w = px(widest.ceil() + 2.0 * PAD_X).min(max_w);
-            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            visual.set_lens(Vector2 { x: w as f32, y: h as f32 }, RADIUS * s)?;
             let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
             let (ox, oy) = pop_origin(r, anchor);
             visual.pop(Vector2 { x: ox, y: oy }, true)?;
@@ -192,7 +192,7 @@ impl TipWindow {
         }
         self.w = w;
         let h = px(2.0 * PAD_Y + lines.len() as f32 * LINE_H);
-        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+        self.visual.set_lens(Vector2 { x: w as f32, y: h as f32 }, RADIUS * s)?;
         let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, w, h, SWP_NOACTIVATE) }
     }

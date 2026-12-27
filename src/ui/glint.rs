@@ -23,7 +23,7 @@ pub fn rested(last: Option<u64>, now: u64) -> bool {
 
 /// Not without Windows' animations, nor while Energy saver is on.
 pub fn wanted() -> bool {
-    crate::ui::hover::animations_on() && crate::controls::system::energy_saver() != Some(true)
+    crate::ui::hover::animations_on()
 }
 
 #[cfg(test)]

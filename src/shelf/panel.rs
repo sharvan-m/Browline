@@ -91,7 +91,7 @@ fn zones(area: RectF, convert: bool) -> (RectF, Option<RectF>) {
 /// A glyph, a title and a line below it, in the middle of `r`.
 /// How wide the Copy / Move switch is: each half fits the longer word.
 fn switch_w(p: &Painter) -> f32 {
-    let st = TextStyle { size: 12.0, weight: 600, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
     let words = [tr("Copy"), tr("Move")].map(|w| p.text_width(w, &st).ceil() + 16.0);
     (2.0 * words[0].max(words[1])).max(SWITCH_W)
 }
@@ -100,9 +100,9 @@ fn sign(p: &mut Painter, r: RectF, glyph: char, color: Rgba, title: &str, detail
     let theme = p.theme.clone();
     let mid = r.y + r.h / 2.0;
     p.icon(glyph, RectF { y: mid - 45.0, h: 33.0, ..r }, 27.0, color);
-    let st = TextStyle { size: 14.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 15.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
     p.text(title, RectF { y: mid - 4.0, h: 20.0, ..r }, &st);
-    p.text(detail, RectF { y: mid + 17.0, h: 18.0, ..r }, &TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st });
+    p.text(detail, RectF { y: mid + 17.0, h: 18.0, ..r }, &TextStyle { size: 12.5, weight: 400, color: theme.subtext, ..st });
 }
 
 impl ShelfPanel {
@@ -208,7 +208,7 @@ impl ShelfPanel {
         let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let mut right = r.x + r.w;
         let mut pill = |p: &mut Painter, glyph: Option<char>, label: &str, a: ShelfAction| {
-            let mid = TextStyle { size: 12.0, align: Align::Center, ..st };
+            let mid = TextStyle { size: 12.5, align: Align::Center, ..st };
             let icon = if glyph.is_some() { 20.0 } else { 0.0 };
             let tw = p.text_width(label, &mid).ceil() + 1.0;
             let b = RectF { x: right - tw - icon - 24.0, w: tw + icon + 24.0, ..r };
@@ -247,7 +247,7 @@ impl ShelfPanel {
             // The other half lights up in the same shape.
             p.light_as(mark, radius);
             let color = if on { theme.text } else { theme.subtext };
-            p.text(label, half, &TextStyle { size: 12.0, weight: 600, color, align: Align::Center, ..TextStyle::default() });
+            p.text(label, half, &TextStyle { size: 12.5, weight: 600, color, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: half, action: Action::Shelf(ShelfAction::Moves(moves)), drag: false });
         }
     }
@@ -280,7 +280,7 @@ impl ShelfPanel {
         p.round_rect(r, RADIUS, faint(c, if on { 0x30 } else { 0x14 }));
         p.round_rect_stroke(r.inset(1.0), RADIUS - 1.0, 1.5, c);
         p.icon(GLYPH_ADD, RectF { y: r.y + 10.0, h: PICTURE, ..r }, 22.0, c);
-        let st = TextStyle { size: 11.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
         p.text(tr("Drop here"), RectF { x: r.x + 4.0, y: r.y + r.h - 25.0, w: r.w - 8.0, h: 18.0 }, &st);
     }
 

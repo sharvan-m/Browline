@@ -63,7 +63,7 @@ pub struct TextStyle {
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { size: 13.0, weight: 400, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Left, ellipsis: true, mono: false, serif: false }
+        Self { size: 12.5, weight: 400, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Left, ellipsis: true, mono: false, serif: false }
     }
 }
 
@@ -226,6 +226,15 @@ fn old_glyph(glyph: char) -> char {
 const SHARP_R: f32 = 5.0;
 /// A slider given this much height is one of the large ones.
 const WIDE_BAR: f32 = 18.0;
+
+/// The brow over something chosen: how thick, and how long (DIP).
+pub const BROW_H: f32 = 3.0;
+
+/// Where the brow goes over `r`: along its top, in the middle.
+pub fn brow_place(r: RectF) -> RectF {
+    let w = (r.w * 0.5).clamp(12.0, 36.0).min(r.w);
+    RectF { x: r.x + (r.w - w) / 2.0, y: r.y, w, h: BROW_H }
+}
 
 impl Painter<'_> {
     /// Draws `f` as `theme` has it, on the same ground.
@@ -774,6 +783,33 @@ impl Painter<'_> {
         unsafe { self.ctx.FillRectangle(&d2d_rect(r), &self.brush) }
     }
 
+    /// A surface: a lens, its upper corners `top` round and the lower ones
+    /// more (see `ui::lens`). Themes with other corners keep theirs.
+    pub fn lens(&mut self, r: RectF, top: f32, c: Rgba) {
+        if self.look().corners != Corners::Round {
+            return self.round_rect(r, top, c);
+        }
+        self.note(Shape { rect: r, radius: super::lens::fit(r, top).0, meant: false });
+        let Some(geo) = self.geometry(&super::lens::outline(r, top), true) else { return };
+        self.set(c);
+        unsafe { self.ctx.FillGeometry(&geo, &self.brush, None) }
+    }
+
+    /// The fine edge of one, just inside `r`.
+    pub fn lens_edge(&mut self, r: RectF, top: f32, width: f32, c: Rgba) {
+        if self.look().corners != Corners::Round {
+            return self.round_rect_stroke(r, top, width, c);
+        }
+        let Some(geo) = self.geometry(&super::lens::outline(r.inset(width / 2.0), top - width / 2.0), true) else { return };
+        self.set(c);
+        unsafe { self.ctx.DrawGeometry(&geo, &self.brush, width, None) }
+    }
+
+    /// The brow over `r`: the one mark for "this one".
+    pub fn brow_over(&mut self, r: RectF, c: Rgba) {
+        self.fill_round(brow_place(r), BROW_H / 2.0, c);
+    }
+
     /// A line or a bar as thick as `r`, with round ends where the theme's
     /// corners are round.
     pub fn bar(&mut self, r: RectF, c: Rgba) {
@@ -785,7 +821,7 @@ impl Painter<'_> {
     pub fn card(&mut self, r: RectF) {
         let t = self.theme.text;
         match self.look().corners {
-            Corners::Round => self.round_rect(r, CARD_ROUND, Rgba(t.0, t.1, t.2, 0x14)),
+            Corners::Round => self.lens(r, CARD_ROUND, Rgba(t.0, t.1, t.2, 0x14)),
             Corners::Cut => {
                 self.round_rect(r, CARD_R, Rgba(t.0, t.1, t.2, 0x0B));
                 self.round_rect_stroke(r, CARD_R, 1.0, Rgba(t.0, t.1, t.2, 0x24));
@@ -799,7 +835,7 @@ impl Painter<'_> {
         let c = self.theme.accent;
         self.round_rect(r, r.w * 0.28, Rgba(c.0, c.1, c.2, 0x38));
         let first: String = name.chars().find(|c| c.is_alphanumeric()).into_iter().flat_map(char::to_uppercase).collect();
-        let st = TextStyle { size: (r.h * 0.6).round(), weight: 700, color: c, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: (r.h * 0.6).round(), weight: 600, color: c, align: Align::Center, ..TextStyle::default() };
         self.text(&first, RectF { x: r.x - 6.0, w: r.w + 12.0, ..r }, &st);
     }
 
@@ -807,7 +843,7 @@ impl Painter<'_> {
     pub fn heading(&mut self, r: RectF, words: &str) {
         let (text, accent) = (self.theme.text, self.theme.accent);
         let look = self.look();
-        let st = TextStyle { size: 11.5, weight: 600, color: text, ..TextStyle::default() };
+        let st = TextStyle { size: 11.0, weight: 600, color: text, ..TextStyle::default() };
         let line = RectF { y: r.y + 1.0, h: 18.0, ..r };
         match look.corners {
             Corners::Round => self.text(words, line, &TextStyle { color: self.theme.subtext, ..st }),
@@ -829,8 +865,9 @@ impl Painter<'_> {
         let Rgba(red, green, blue, _) = t.accent;
         match self.look().mark {
             Mark::Block => {
-                self.round_rect(r, radius, t.accent);
-                self.ink_on(t.accent)
+                self.lens(r, radius.min(r.h * 0.36), Rgba(t.text.0, t.text.1, t.text.2, 0x20));
+                self.brow_over(r, t.accent);
+                t.text
             }
             Mark::Tint => {
                 self.round_rect(r, radius, Rgba(red, green, blue, 0x30));
@@ -855,7 +892,7 @@ impl Painter<'_> {
         } else {
             self.theme.subtext
         };
-        let st = TextStyle { size, weight: if on { 700 } else { 400 }, color, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size, weight: if on { 600 } else { 400 }, color, align: Align::Center, ..TextStyle::default() };
         self.text(word, r, &st);
         self.light_as(r, r.h / 2.0);
     }
@@ -875,7 +912,8 @@ impl Painter<'_> {
     /// a frame instead.
     pub fn top_mark(&mut self, r: RectF, radius: f32, h: f32, c: Rgba) {
         if self.look().corners == Corners::Round {
-            self.round_rect_stroke(r, radius, 1.5, c);
+            self.lens_edge(r, radius, 1.5, Rgba(c.0, c.1, c.2, 0x90));
+            self.brow_over(RectF { y: r.y - 0.5, ..r }, c);
         } else {
             self.block(RectF { h, ..r }, c);
         }
@@ -922,8 +960,8 @@ impl Painter<'_> {
         const W: f32 = 84.0;
         const SPACE: f32 = 22.0;
         let t = self.theme;
-        let big = TextStyle { size: 16.0, weight: 700, color: t.text, ..TextStyle::default() };
-        let small = TextStyle { size: 12.0, color: t.subtext, ..TextStyle::default() };
+        let big = TextStyle { size: 15.0, weight: 600, color: t.text, ..TextStyle::default() };
+        let small = TextStyle { size: 12.5, color: t.subtext, ..TextStyle::default() };
         let words = self.text_width(title, &big).max(self.text_width(about, &small)).ceil() + 2.0;
         let x = r.x + ((r.w - W - SPACE - words) / 2.0).max(0.0);
         let y = (r.y + r.h / 2.0 - 22.0).round();

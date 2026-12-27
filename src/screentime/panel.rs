@@ -100,7 +100,7 @@ impl TimePanel {
         let mut x = r.x;
         let pills = [(tr("Today"), TimeAction::Today, self.shown == Shown::Today || self.shown == Shown::Day(today)), (tr("7 days"), TimeAction::Week, self.shown == Shown::Week)];
         for (label, action, on) in pills {
-            let st = TextStyle { size: 12.5, weight: 700, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
             let b = RectF { x, w: p.text_width(label, &st).ceil() + 20.0, h: PILL_H, ..r };
             p.choice(b, label, 12.5, on);
             hits.push(HitRegion { rect: b, action: Action::Time(action), drag: false });
@@ -108,7 +108,7 @@ impl TimePanel {
         }
         let end = r.x + r.w;
         let bin = if clear_confirmed(self.clear_armed, tick_ms()) {
-            let st = TextStyle { size: 12.0, weight: 600, color: DANGER, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, color: DANGER, align: Align::Center, ..TextStyle::default() };
             let w = (p.text_width(tr("Clear?"), &st).ceil() + 20.0).max(66.0);
             let b = RectF { x: end - w, w, h: PILL_H, ..r };
             p.round_rect(b, 8.0, faint(DANGER, 0x33));
@@ -125,13 +125,13 @@ impl TimePanel {
     fn draw_total(&self, p: &mut Painter, r: RectF, today: i64) {
         let theme = p.theme.clone();
         let total = self.log.total(self.days(today));
-        p.text(&time_text(total), RectF { h: 34.0, ..r }, &TextStyle { size: 25.0, weight: 700, color: theme.text, ..TextStyle::default() });
+        p.text(&time_text(total), RectF { h: 34.0, ..r }, &TextStyle { size: 25.0, weight: 600, color: theme.text, ..TextStyle::default() });
         let about = match self.shown {
             Shown::Week => trf("{} a day", &[&time_text(total / self.log.used_days(week(today)).max(1) as u64)]),
             Shown::Today => Day::from_number(today).text("dddd d MMMM"),
             Shown::Day(d) => format!("{}, {}", Day::from_number(d).text("dddd"), distance(Day::from_number(d), Day::from_number(today)).to_lowercase()),
         };
-        p.text(&about, RectF { y: r.y + 33.0, h: 18.0, ..r }, &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() });
+        p.text(&about, RectF { y: r.y + 33.0, h: 18.0, ..r }, &TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() });
     }
 
     /// The last days as bars, one under the other; a click shows one's apps.
@@ -140,12 +140,12 @@ impl TimePanel {
         let days: Vec<(i64, u64)> = week(today).map(|d| (d, self.log.total(d..=d))).collect();
         let most = days.iter().map(|d| d.1).max().unwrap_or(0).max(1) as f32;
         let h = r.h / DAYS as f32;
-        let soft = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-        let name_w = days.iter().map(|d| p.text_width(&Day::from_number(d.0).text("ddd"), &TextStyle { weight: 700, ..soft })).fold(0.0, f32::max).ceil() + 10.0;
+        let soft = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
+        let name_w = days.iter().map(|d| p.text_width(&Day::from_number(d.0).text("ddd"), &TextStyle { weight: 600, ..soft })).fold(0.0, f32::max).ceil() + 10.0;
         for (i, (d, ms)) in days.into_iter().enumerate() {
             let cell = RectF { y: r.y + i as f32 * h, h, ..r };
             let on = self.days(today).contains(&d);
-            let st = TextStyle { weight: if on { 700 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..soft };
+            let st = TextStyle { weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..soft };
             p.text(&Day::from_number(d).text("ddd"), RectF { w: name_w, ..cell }, &st);
             let track = RectF { x: r.x + name_w, y: cell.y + h / 2.0 - 4.0, w: r.w - name_w, h: 8.0 };
             p.bar(track, faint(theme.text, 0x14));
@@ -183,7 +183,7 @@ impl TimePanel {
                 Some(b) => p.scaled_image(b, icon),
                 None => p.app_letter(icon, name),
             }
-            let st = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
             let (x, words) = (row.x + ICON + 10.0, time_text(*front));
             let right = TextStyle { align: Align::Right, ..st };
             let line = RectF { x, w: row.x + row.w - x, ..row };

@@ -115,13 +115,13 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     let r = foot(full, p.look().nav, tabs);
     let accent = p.theme.accent;
     p.round_rect(r, TAB_R, accent);
-    let st = TextStyle { size: 11.5, weight: 700, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 11.0, weight: 600, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
     p.text(tr("Update"), r, &st);
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
 /// How long going to another tab takes: the mark, the names and the pages.
-const SLIDE_MS: u64 = 200;
+const SLIDE_MS: u64 = super::motion::GLIDE_MS;
 /// How far a page comes from, and the last one goes (DIP).
 pub const PAGE_WAY: f32 = 26.0;
 
@@ -157,7 +157,7 @@ impl TabSlide {
         if t >= 1.0 {
             (self.from, self.way, self.page) = (None, None, None);
         } else {
-            self.way = Some(1.0 - (1.0 - t).powi(3));
+            self.way = Some(super::motion::ease(t));
         }
         self.way
     }
@@ -211,7 +211,7 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     }
     let chosen = order.iter().position(|&id| id == active);
     let title = tr(active.title());
-    let bold = TextStyle { size: 12.5, weight: 700, ..TextStyle::default() };
+    let bold = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
     let name = (p.text_width(title, &bold).ceil() + NAME_ROOM).min(NAME_MAX);
     let mut at = places(full, nav, n, chosen, name);
     let mut mark = chosen.map(|i| at[i]);

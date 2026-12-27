@@ -35,7 +35,7 @@ fn grid_h(count: usize, w: f32) -> f32 {
 }
 
 fn note(p: &mut Painter, r: RectF, y: f32, words: &str) {
-    let st = TextStyle { size: 12.0, color: faint(0x80), ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, color: faint(0x80), ..TextStyle::default() };
     p.text(words, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: LINE_H }, &st);
 }
 

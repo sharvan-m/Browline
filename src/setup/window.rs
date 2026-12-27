@@ -420,7 +420,7 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
         Page::Trouble(text) => draw_text(p, body, tr("That didn't work"), text),
     }
     if let Some(label) = page.button() {
-        let st = TextStyle { size: 13.5, weight: 700, color: p.ink_on(p.theme.accent), align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 12.5, weight: 600, color: p.ink_on(p.theme.accent), align: Align::Center, ..TextStyle::default() };
         // At least as wide as before; wider when its word needs it.
         let w = (p.text_width(label, &st).ceil() + 40.0).max(116.0);
         let b = RectF { x: W - PAD - w, y: H - 60.0, w, h: 36.0 };
@@ -436,18 +436,18 @@ fn draw_head(p: &mut Painter) {
     p.round_rect(RectF { x: 0.0, y: 0.0, w: W, h: H }, 0.0, ground());
     p.block(RectF { x: 0.0, y: 0.0, w: SIDE, h: H }, faint(0x12));
     p.glasses((SIDE - 104.0) / 2.0, H / 2.0 - 36.0, 104.0, accent, accent);
-    let title = TextStyle { size: 28.0, weight: 700, color: white(), ..TextStyle::default() };
+    let title = TextStyle { size: 28.0, weight: 600, color: white(), ..TextStyle::default() };
     let w = p.text_width("Browline", &title).ceil() + 2.0;
     p.text("Browline", RectF { x: LEFT, y: 24.0, w, h: 38.0 }, &title);
-    let sub = TextStyle { size: 12.0, color: faint(0x96), ..TextStyle::default() };
+    let sub = TextStyle { size: 12.5, color: faint(0x96), ..TextStyle::default() };
     let x = LEFT + w + 12.0;
     p.text(&trf("Version {}", &[&env!("CARGO_PKG_VERSION")]), RectF { x, y: 33.0, w: W - PAD - x, h: 24.0 }, &sub);
 }
 
 fn draw_text(p: &mut Painter, r: RectF, title: &str, text: &str) {
-    let t = TextStyle { size: 16.0, weight: 700, color: white(), ..TextStyle::default() };
+    let t = TextStyle { size: 15.0, weight: 600, color: white(), ..TextStyle::default() };
     p.text(title, RectF { h: 24.0, ..r }, &t);
-    let st = TextStyle { size: 13.0, color: faint(0xC0), ellipsis: false, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, color: faint(0xC0), ellipsis: false, ..TextStyle::default() };
     // Text stands in the middle of its place: give it just as much as it needs.
     let mut y = r.y + 30.0;
     for part in text.lines() {
@@ -458,21 +458,21 @@ fn draw_text(p: &mut Painter, r: RectF, title: &str, text: &str) {
 }
 
 fn note(p: &mut Painter, text: &str) {
-    let st = TextStyle { size: 12.0, color: faint(0x96), ellipsis: false, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, color: faint(0x96), ellipsis: false, ..TextStyle::default() };
     p.text(text, RectF { x: LEFT, y: H - 66.0, w: W - PAD - LEFT - 134.0, h: 48.0 }, &st);
 }
 
 /// A card with a label and what stands under it, as in Settings.
 fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
     widgets::card(p, r);
-    let st = TextStyle { size: 13.5, weight: 600, color: white(), ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: 600, color: white(), ..TextStyle::default() };
     p.text(label, RectF { x: r.x + 18.0, y: r.y + 12.0, w: r.w - 36.0 - room, h: 20.0 }, &st);
-    let st = TextStyle { size: 11.5, color: faint(0x96), ..TextStyle::default() };
+    let st = TextStyle { size: 11.0, color: faint(0x96), ..TextStyle::default() };
     p.text(text, RectF { x: r.x + 18.0, y: r.y + 33.0, w: r.w - 36.0 - room, h: 18.0 }, &st);
 }
 
 fn draw_folder(p: &mut Painter, r: RectF, dir: &str, hits: &mut Vec<(RectF, Hit)>) {
-    let st = TextStyle { size: 12.0, weight: 600, color: white(), align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: 600, color: white(), align: Align::Center, ..TextStyle::default() };
     let w = (p.text_width(tr("Change"), &st).ceil() + 28.0).max(78.0);
     card(p, r, tr("Folder"), dir, w + 12.0);
     let b = RectF { x: r.x + r.w - 18.0 - w, y: r.y + 17.0, w, h: 30.0 };

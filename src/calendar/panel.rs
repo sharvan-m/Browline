@@ -177,7 +177,7 @@ impl CalendarPanel {
         let of_day = self.reminders.on(self.picked);
         let events = feeds::on(self.picked);
         if of_day.is_empty() && events.is_empty() {
-            let st = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
             let next = self.reminders.next().next().map(|n| (when_text(n.at, remind::now()), n.what.clone()));
             p.text(tr("Nothing on this day"), RectF { h: 20.0, ..r }, &st);
             if let Some((when, what)) = next {
@@ -236,7 +236,7 @@ impl CalendarPanel {
 
     fn draw_head(&self, p: &mut Painter, r: RectF, today: Day, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let title = TextStyle { size: 14.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let title = TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(&self.month.first().text("MMMM yyyy"), RectF { x: r.x + 4.0, w: r.w - 142.0, ..r }, &title);
         let on = RectF { x: r.x + r.w - BUTTON, w: BUTTON, ..r };
         let back = RectF { x: on.x - BUTTON, ..on };
@@ -245,7 +245,7 @@ impl CalendarPanel {
             hits.push(HitRegion { rect: cell, action: Action::Cal(CalAction::Move(by)), drag: false });
         }
         if self.month != Month::of(today) || self.picked != today {
-            let st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
             // As wide as its word needs, at least as before.
             let w = (p.text_width(tr("Today"), &st).ceil() + 20.0).max(54.0);
             let b = RectF { x: back.x - 4.0 - w, y: r.y + 2.0, w, h: r.h - 4.0 };
@@ -258,7 +258,7 @@ impl CalendarPanel {
     fn draw_month(&self, p: &mut Painter, r: RectF, today: Day, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let cw = r.w / 7.0;
-        let name = TextStyle { size: 10.5, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+        let name = TextStyle { size: 11.0, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         for (i, d) in self.month.grid(self.week_starts)[..7].iter().enumerate() {
             p.text(&d.text("ddd"), RectF { x: r.x + i as f32 * cw, y: r.y, w: cw, h: NAMES_H }, &name);
         }
@@ -319,7 +319,7 @@ impl CalendarPanel {
                 let x = cell.x + cw / 2.0 + (k as f32 - (dots.len() as f32 - 1.0) / 2.0) * DOT_GAP;
                 p.block(RectF { x: x - 1.5, y: mark.y + MARK - 5.0, w: 3.0, h: 2.5 }, *c);
             }
-            p.text(&d.day.to_string(), cell, &TextStyle { size: 12.0, weight, color, align: Align::Center, ..TextStyle::default() });
+            p.text(&d.day.to_string(), cell, &TextStyle { size: 12.5, weight, color, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: cell, action: Action::Cal(CalAction::Pick(*d)), drag: false });
         }
     }
@@ -365,7 +365,7 @@ fn event_time(e: &Event, day: Day) -> String {
 }
 
 fn event_style(p: &Painter) -> TextStyle {
-    TextStyle { size: 12.0, weight: 600, color: p.theme.text, ..TextStyle::default() }
+    TextStyle { size: 12.5, weight: 600, color: p.theme.text, ..TextStyle::default() }
 }
 
 /// An event: its calendar's colour, when, and what; a long title goes below.
@@ -411,7 +411,7 @@ impl Row {
     }
 
     fn style(p: &Painter, one: &Reminder) -> TextStyle {
-        TextStyle { size: 12.0, weight: 600, color: if one.said { p.theme.subtext } else { p.theme.text }, ..TextStyle::default() }
+        TextStyle { size: 12.5, weight: 600, color: if one.said { p.theme.subtext } else { p.theme.text }, ..TextStyle::default() }
     }
 
     /// `spare` is what is kept free at the end of the first line.
@@ -486,7 +486,7 @@ impl Panel for CalendarPanel {
                 let h = 18.0;
                 self.draw_reminders(p, RectF { h: list.h - h, ..list }, hits);
                 let color = if good { p.theme.accent } else { p.theme.subtext };
-                p.text(&words, RectF { x: list.x + 4.0, y: write.y - h - 3.0, w: list.w - 4.0, h }, &TextStyle { size: 11.5, weight: 600, color, ..TextStyle::default() });
+                p.text(&words, RectF { x: list.x + 4.0, y: write.y - h - 3.0, w: list.w - 4.0, h }, &TextStyle { size: 11.0, weight: 600, color, ..TextStyle::default() });
             }
             None => self.draw_reminders(p, list, hits),
         }

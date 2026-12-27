@@ -344,7 +344,7 @@ impl ClipPanel {
         let mut x = r.x;
         for (label, kind) in TABS {
             let label = tr(label);
-            let st = TextStyle { size: 12.0, weight: 700, ..TextStyle::default() };
+            let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
             let w = 18.0 + p.text_width(label, &st).ceil();
             let tab = RectF { x, y: r.y + HEAD_H + 4.0, w, h: TABS_H - 2.0 };
             p.choice(tab, label, 12.0, self.tab == kind);
@@ -381,7 +381,7 @@ impl ClipPanel {
         hits.push(HitRegion { rect: search, action: Action::Clip(ClipAction::FocusSearch), drag: false });
         if self.paused {
             let note = RectF { x: x + 6.0, y: r.y + HEAD_H + 4.0, w: r.x + r.w - x - 6.0, h: TABS_H - 2.0 };
-            p.text(tr("Paused"), note, &TextStyle { size: 12.0, weight: 600, color: theme.accent, align: Align::Right, ..TextStyle::default() });
+            p.text(tr("Paused"), note, &TextStyle { size: 12.5, weight: 600, color: theme.accent, align: Align::Right, ..TextStyle::default() });
         }
     }
 
@@ -474,7 +474,7 @@ impl ClipPanel {
             ),
         };
         let words = RectF { x: face.x + face.w + 10.0, w: end - 8.0 - face.x - face.w - 10.0, ..r };
-        let top = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let top = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         p.text(&first, RectF { y: r.y + 5.0, h: 19.0, ..words }, &top);
         let low = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
         let age = relative_time(now, it.at_ms);
@@ -491,9 +491,9 @@ impl ClipPanel {
         } else {
             (tr("No matches"), tr("Try another word, or another tab"))
         };
-        let t = TextStyle { size: 14.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let t = TextStyle { size: 15.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
         p.text(title, RectF { y: mid - 10.0, h: 20.0, ..r }, &t);
-        let s = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+        let s = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         p.text(sub, RectF { y: mid + 12.0, h: 18.0, ..r }, &s);
     }
 }
@@ -563,7 +563,7 @@ impl Panel for ClipPanel {
                 // The way to all of them.
                 self.draw_tile(p, *r, it, now, &mut Vec::new());
                 p.round_rect(*r, TILE_R, Rgba(0, 0, 0, 0xA0));
-                let st = TextStyle { size: 16.0, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+                let st = TextStyle { size: 15.0, weight: 600, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
                 p.text(&format!("+{}", more + 1), *r, &st);
                 hits.push(HitRegion { rect: *r, action: Action::Clip(ClipAction::Tab(Some(ClipKind::Image))), drag: false });
             } else {

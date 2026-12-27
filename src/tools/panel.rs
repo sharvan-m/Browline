@@ -223,7 +223,7 @@ impl ToolsPanel {
             return;
         }
         if self.shots.is_empty() {
-            let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 11.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("The last ones show here"), row, &st);
             return;
         }
@@ -242,8 +242,8 @@ impl ToolsPanel {
         head(p, r, tr("Convert files"));
         let all = r.inset(PAD);
         let inner = RectF { y: all.y + HEAD + 8.0, h: all.h - HEAD - 8.0, ..all };
-        let name = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
-        let soft = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        let name = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+        let soft = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
         let line = |n: f32| RectF { y: inner.y + n, h: 18.0, ..inner };
         let foot = RectF { y: inner.y + inner.h - BUTTON_H, h: BUTTON_H, ..inner };
         let trouble = self.trouble.as_deref();
@@ -251,7 +251,7 @@ impl ToolsPanel {
             Work::Empty => {
                 // One group in the middle: the picture, the words, the button,
                 // each with room of its own.
-                let st = TextStyle { size: 13.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+                let st = TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
                 let kinds = tr("Pictures, sound, videos, documents");
                 let all = 34.0 + 12.0 + 20.0 + 18.0 + 16.0 + BUTTON_H;
                 let mut y = inner.y + ((inner.h - all) / 2.0).max(0.0);
@@ -259,7 +259,7 @@ impl ToolsPanel {
                 y += 34.0 + 12.0;
                 p.text(trouble.unwrap_or(tr("Drop files here")), RectF { y, h: 20.0, ..inner }, &st);
                 y += 20.0;
-                p.text(kinds, RectF { y, h: 18.0, ..inner }, &TextStyle { align: Align::Center, size: 11.5, ..soft });
+                p.text(kinds, RectF { y, h: 18.0, ..inner }, &TextStyle { align: Align::Center, size: 11.0, ..soft });
                 y += 18.0 + 16.0;
                 let label = tr("Choose files");
                 let w = fit(p, label, 136.0).min(foot.w);

@@ -12,4 +12,6 @@ pub mod textbox;
 pub mod timeface;
 pub mod brand;
 pub mod curves;
+pub mod lens;
+pub mod motion;
 pub mod touch;

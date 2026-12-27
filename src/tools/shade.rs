@@ -78,7 +78,7 @@ fn place(v: &SpriteVisual, r: RectF) -> Result<()> {
 }
 
 fn style(scale: f32) -> TextStyle {
-    TextStyle { size: 13.0 * scale, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() }
+    TextStyle { size: 12.5 * scale, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() }
 }
 
 impl Shade {
