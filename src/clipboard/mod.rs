@@ -3,4 +3,5 @@ pub mod imaging;
 pub mod panel;
 pub mod secret;
 pub mod store;
+pub mod thumbs;
 pub mod watch;

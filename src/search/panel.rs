@@ -117,6 +117,9 @@ pub struct SearchPanel {
     /// What was opened before; it stands in `found` while nothing is typed.
     recent: Recent,
     selected: usize,
+    /// The arrows were used among what was opened before: until then none of
+    /// it looks chosen.
+    gone_to: bool,
     /// The web row was gone to on purpose: Enter may send the words there.
     web_meant: bool,
     /// The selected result couldn't be opened.
@@ -302,7 +305,7 @@ impl SearchPanel {
         let text = self.field.text.clone();
         self.files.retain(|p| super::score(super::split_path(p).0, &text).is_some());
         self.selected = 0;
-        self.web_meant = false;
+        (self.web_meant, self.gone_to) = (false, false);
         self.refresh();
     }
 
@@ -403,7 +406,9 @@ impl SearchPanel {
     /// may be there alone because the files haven't come yet, and a file's
     /// name is nobody else's business.
     fn enter(&mut self, show: bool, ctx: &Ctx) {
-        if self.waits_for_word() {
+        if self.shows_recent() && !self.gone_to {
+            // Nothing is typed and nothing is chosen.
+        } else if self.waits_for_word() {
             self.web_meant = true;
         } else {
             self.run(self.selected, show, ctx);
@@ -492,6 +497,7 @@ impl SearchPanel {
         let icon = RectF { w: CARD_ICON, h: CARD_ICON, ..inner };
         match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
             Some(bmp) => p.scaled_image(bmp, icon),
+            None if matches!(f.target, Target::App(_)) => p.app_letter(icon, f.shown_name()),
             None => {
                 p.round_rect(icon, 10.0, faint(theme.accent, 0x2A));
                 p.icon(glyph_of(&f.target), icon, 20.0, theme.accent);
@@ -581,10 +587,9 @@ impl SearchPanel {
     fn draw_recent_tile(&self, p: &mut Painter, r: RectF, i: usize, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let f = &self.found[i];
-        let here = i == self.selected;
+        let here = i == self.selected && self.gone_to;
         if here {
-            p.round_rect(r, 9.0, faint(theme.accent, 0x2A));
-            p.top_mark(r, 8.0, 2.0, theme.accent);
+            p.round_rect(r, 9.0, faint(theme.text, 0x24));
         }
         p.light_as(r, 9.0);
         let k = 22.0;
@@ -592,10 +597,11 @@ impl SearchPanel {
         let icon = RectF { x: r.x + (r.w - k) / 2.0, y: top, w: k, h: k };
         match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
             Some(bmp) => p.scaled_image(bmp, icon),
+            None if matches!(f.target, Target::App(_)) => p.app_letter(icon, f.shown_name()),
             None => p.icon(glyph_of(&f.target), icon, 18.0, theme.subtext),
         }
         let st = TextStyle { size: 11.0, color: theme.text, align: Align::Center, ..TextStyle::default() };
-        let name = if here && self.failed { tr("Couldn't be opened") } else { f.shown_name() };
+        let name = if i == self.selected && self.failed { tr("Couldn't be opened") } else { f.shown_name() };
         p.text(name, RectF { x: r.x + 5.0, y: top + k + 3.0, w: r.w - 10.0, h: 15.0 }, &st);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
         let forget = RectF { x: r.x + r.w - FORGET, y: r.y + 1.0, w: FORGET, h: FORGET };
@@ -609,6 +615,7 @@ impl SearchPanel {
         let color = p.theme.subtext;
         match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
             Some(bmp) => p.scaled_image(bmp, icon),
+            None if matches!(f.target, Target::App(_)) => p.app_letter(icon, f.shown_name()),
             None => p.icon(glyph_of(&f.target), icon, 14.0, color),
         }
         icon.x + ICON + 10.0
@@ -648,6 +655,7 @@ impl Panel for SearchPanel {
         self.found.clear();
         self.forget_windows();
         self.selected = 0;
+        self.gone_to = false;
         self.scroll = 0.0;
         self.seen = 0;
         // Answers still on their way are for a search that is over.
@@ -773,6 +781,8 @@ impl Panel for SearchPanel {
     fn on_key(&mut self, key: VIRTUAL_KEY, _ctx: &mut Ctx) -> bool {
         let to = if self.shows_recent() { moved_across(self.selected, key, RECENT_COLUMNS, self.found.len()) } else { moved(self.selected, key, self.rows, self.found.len()) };
         let Some(to) = to else { return false };
+        // The first press shows where the arrows start.
+        let to = if self.shows_recent() && !std::mem::replace(&mut self.gone_to, true) { 0 } else { to };
         self.selected = to;
         (self.web_meant, self.failed) = (true, false);
         true
@@ -798,6 +808,9 @@ impl Panel for SearchPanel {
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
+        if self.shows_recent() {
+            return false;
+        }
         // Without animations the wheel moves the selection, a row a notch.
         let key = if delta > 0 { VK_UP } else { VK_DOWN };
         let to = moved(self.selected, key, self.rows, self.found.len());
@@ -934,6 +947,26 @@ mod tests {
         s.field.text.clear();
         s.look();
         assert_eq!(s.found.len(), 2);
+    }
+
+    #[test]
+    fn nothing_opened_before_looks_chosen_until_the_arrows_are_used() {
+        let mut s = opened(&["b.txt", "a.txt"]);
+        assert!(!s.gone_to);
+        s.gone_to = true;
+        s.look();
+        assert!(!s.gone_to, "typing takes it back");
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_search_recent() {
+        let mut s = opened(&["Holiday plan.docx", "Photos", "Song.mp3"]);
+        s.recent.add(&Found { name: "Spotify".into(), detail: String::new(), target: Target::App("Spotify".into()) });
+        s.refresh();
+        crate::ui::painter::shot::tab_as("tab-recent", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        (s.gone_to, s.selected) = (true, 1);
+        crate::ui::painter::shot::tab_as("tab-recent-chosen", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
     }
 
     /// Run with NP_SHOTS set to look at it.

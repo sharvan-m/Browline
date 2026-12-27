@@ -13,7 +13,7 @@ use crate::config::{Rgba, data_dir};
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
-use crate::render::image::exe_icon;
+use crate::taskbar::icons::app_icon;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::i18n::{tr, trf};
@@ -29,7 +29,6 @@ const MOST: usize = 30;
 const TICK_MS: u32 = 5000;
 const DANGER: Rgba = Rgba(0xFF, 0x6B, 0x62, 0xFF);
 
-const GLYPH_APP: char = '\u{E7AC}';
 const GLYPH_DELETE: char = '\u{E74D}';
 const GLYPH_TIME: char = '\u{E823}';
 
@@ -90,7 +89,7 @@ impl TimePanel {
         self.log = c.log();
         for Used { name, .. } in self.log.apps(week(Day::today().number())).iter().take(MOST) {
             if !self.icons.contains_key(name) {
-                let icon = self.log.exe(name).and_then(|exe| exe_icon(ctx.dev, exe).ok());
+                let icon = self.log.exe(name).and_then(|exe| app_icon(ctx.dev, exe, 32).ok());
                 self.icons.insert(name.clone(), icon);
             }
         }
@@ -182,7 +181,7 @@ impl TimePanel {
             let icon = RectF { x: row.x, y: row.y + (row.h - ICON) / 2.0, w: ICON, h: ICON };
             match self.icons.get(name).and_then(Option::as_ref) {
                 Some(b) => p.scaled_image(b, icon),
-                None => p.icon(GLYPH_APP, icon, 16.0, theme.subtext),
+                None => p.app_letter(icon, name),
             }
             let st = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
             let (x, words) = (row.x + ICON + 10.0, time_text(*front));

@@ -13,7 +13,7 @@ use crate::config::{Rgba, SortBy};
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
-use crate::render::image::exe_icon;
+use crate::taskbar::icons::app_icon;
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -128,7 +128,6 @@ const CPU_W: f32 = 52.0;
 const WINDOWS: &str = "\u{0}windows";
 const GLYPH_CLOSE: char = '\u{E711}';
 const GLYPH_OPEN: char = '\u{E8A7}';
-const GLYPH_APP: char = '\u{ECAA}';
 const GLYPH_FIND: char = '\u{E721}';
 const GLYPH_LOCK: char = '\u{E72E}';
 const GLYPH_MORE: char = '\u{E70D}';
@@ -312,7 +311,7 @@ impl TaskPanel {
         self.hist.record(s);
         for path in s.apps.iter().chain(&s.system).filter_map(|r| r.exe_path.as_ref()) {
             if !self.icons.contains_key(path) {
-                self.icons.insert(path.clone(), exe_icon(ctx.dev, path).ok());
+                self.icons.insert(path.clone(), app_icon(ctx.dev, path, 32).ok());
             }
         }
         self.sample = Some(s.clone());
@@ -611,7 +610,7 @@ impl TaskPanel {
         }
         match row.exe_path.as_ref().and_then(|p| self.icons.get(p)).and_then(Option::as_ref) {
             Some(bmp) => p.image(bmp, icon, 3.0),
-            None => p.icon(GLYPH_APP, icon, 13.0, theme.subtext),
+            None => p.app_letter(icon, &row.display),
         }
         p.text(&row.display, name(32.0), &st);
         if ending {

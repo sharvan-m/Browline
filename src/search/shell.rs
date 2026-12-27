@@ -14,7 +14,7 @@ use super::running::{app_keys, open_windows, windows_of};
 use super::{AppItem, News};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
-use crate::taskbar::icons::icon_pixels;
+use crate::taskbar::icons::{app_pixels, icon_pixels, is_gone};
 use crate::taskbar::pins::valid_app_id;
 use crate::taskbar::winwatch::enum_tasks;
 
@@ -72,9 +72,10 @@ fn run(asked: &Receiver<Ask>, tx: &EventSender) {
                     tx.send(AppEvent::Search(News::Windows(list)));
                 }
             }
-            // Without an icon the row keeps its plain glyph.
+            // Without an icon an app keeps its letter, a file its glyph.
             Ask::Icon { of, px } => {
-                if let Ok((w, h, pixels)) = icon_pixels(&of, px) {
+                let got = if of.starts_with("shell:") { app_pixels(&of, px) } else { icon_pixels(&of, px) };
+                if let Ok((w, h, pixels)) = got {
                     tx.send(AppEvent::Search(News::Icon { of, size: (w, h), pixels }));
                 }
             }
@@ -104,7 +105,8 @@ fn apps() -> Result<Vec<AppItem>> {
             let Some(item) = next[0].take().filter(|_| got == 1) else { break };
             let both = (name_of(&item, SIGDN_NORMALDISPLAY), name_of(&item, SIGDN_PARENTRELATIVEPARSING));
             if let (Some(name), Some(id)) = both {
-                if valid_app_id(&id) {
+                // One whose program was removed can't be started.
+                if valid_app_id(&id) && !is_gone(&id) {
                     out.push(AppItem { name, id });
                 }
             }

@@ -11,7 +11,7 @@ use crate::config::Rgba;
 use crate::layout::RectF;
 use crate::music::panel::app_name;
 use crate::render::device::RenderDevice;
-use crate::taskbar::icons::{opens, shell_icon};
+use crate::taskbar::icons::{app_icon, starts};
 use crate::taskbar::pins;
 use crate::ui::brand::{Brand, Brands};
 use crate::ui::hit::{Action, HitRegion};
@@ -27,7 +27,6 @@ const PILL_GAP: f32 = 6.0;
 const PILLS: usize = 3;
 const ICON_PX: i32 = 32;
 const GLYPH_GO: char = '\u{E76C}';
-const GLYPH_APP: char = '\u{E8D6}';
 
 /// Music apps, by the names Windows gives them.
 const APPS: [(&str, &str); 4] = [
@@ -43,7 +42,9 @@ const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
 /// Somewhere to start something.
 pub struct Place {
+    /// None: only its icon shows.
     name: Option<String>,
+    letter: String,
     pub target: String,
     icon: Option<ID2D1Bitmap1>,
 }
@@ -118,7 +119,7 @@ fn start_menu(player: &str) -> Option<String> {
 /// Starts a player that isn't running; false: it isn't known here.
 pub fn start(player: &str, pinned: &[String]) -> bool {
     let known: Vec<String> = pinned.iter().cloned().chain(start_menu(player)).collect();
-    player_target(player, &known, opens).is_some_and(|t| crate::taskbar::pins::launch(&t))
+    player_target(player, &known, starts).is_some_and(|t| crate::taskbar::pins::launch(&t))
 }
 
 pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
@@ -126,18 +127,19 @@ pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: b
     let mut player = player;
     // Neither the Applications folder nor the pins know every player: Spotify
     // from its website is only in the Start menu.
-    if player.is_empty() && !APPS.iter().any(|(n, t)| *n == "Spotify" && opens(t)) {
+    if player.is_empty() && !APPS.iter().any(|(n, t)| *n == "Spotify" && starts(t)) {
         if let Some(link) = start_menu(SPOTIFY) {
             known.push(link);
             player = SPOTIFY;
         }
-    } else if !player.is_empty() && player_target(player, &known, opens).is_none() {
+    } else if !player.is_empty() && player_target(player, &known, starts).is_none() {
         known.extend(start_menu(player));
     }
-    choose(opens, player, &known)
+    choose(starts, player, &known)
         .into_iter()
         .map(|(name, target)| Place {
-            icon: if logo(&target).is_some() { None } else { shell_icon(dev, &target, ICON_PX).ok() },
+            icon: if logo(&target).is_some() { None } else { app_icon(dev, &target, ICON_PX).ok() },
+            letter: name.clone(),
             name: (!icons_only).then_some(name),
             target,
         })
@@ -203,7 +205,7 @@ fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, 
         match (&place.icon, logo(&place.target)) {
             (Some(bmp), _) => p.scaled_image(bmp, icon),
             (None, Some(b)) => brands.draw(p, b, icon),
-            (None, None) => p.icon(GLYPH_APP, icon, 14.0, theme.subtext),
+            (None, None) => p.app_letter(icon, &place.letter),
         }
         if let Some(name) = place.name.as_deref() {
             let x = icon.x + PILL_ICON + 12.0;
@@ -288,7 +290,7 @@ mod tests {
 
     #[test]
     fn named_places_stand_below_each_other_and_icons_side_by_side() {
-        let place = |name: Option<&str>, target: &str| Place { name: name.map(String::from), target: target.into(), icon: None };
+        let place = |name: Option<&str>, target: &str| Place { letter: name.unwrap_or("Media Player").into(), name: name.map(String::from), target: target.into(), icon: None };
         let drawn = |places: &[Place]| {
             let mut hits = Vec::new();
             crate::ui::painter::shot::take("music-places", 300, 100, |p| {
@@ -304,7 +306,7 @@ mod tests {
 
     #[test]
     fn every_place_can_be_clicked() {
-        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { name: Some(name), target, icon: None }).collect();
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target, icon: None }).collect();
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, &places, &mut Brands::default(), &mut hits));
         assert_eq!(hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), [Action::Listen(0), Action::Listen(1), Action::Listen(2)]);

@@ -13,7 +13,7 @@ use crate::events::{AppEvent, EventSender};
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::render::image::upload_pbgra;
-use crate::taskbar::icons::icon_pixels;
+use crate::taskbar::icons::app_pixels;
 use crate::taskbar::pins::valid_app_id;
 
 /// Pictures are read at this size (px) and drawn smaller.
@@ -36,6 +36,13 @@ pub fn icon_source(aumid: &str) -> Option<String> {
     valid_app_id(aumid).then(|| format!("shell:AppsFolder\\{aumid}"))
 }
 
+/// The program of the open window `id` names by its file ("Spotify.exe").
+fn running(id: &str) -> Option<String> {
+    let name = |p: &str| p.rsplit('\\').next().unwrap_or(p).to_lowercase();
+    let id = name(id);
+    id.ends_with(".exe").then(crate::taskbar::winwatch::enum_everywhere)?.into_iter().map(|w| w.exe).find(|e| name(e) == id)
+}
+
 /// Starts the reading thread, once; its answers come as `AppEvent::AppIcon`.
 pub fn start(tx: EventSender) {
     if ASK.with_borrow(Option::is_some) {
@@ -48,7 +55,8 @@ pub fn start(tx: EventSender) {
         }
         while let Ok(aumid) = asked.recv() {
             let Some(source) = icon_source(&aumid) else { continue };
-            if let Ok((w, h, pixels)) = icon_pixels(&source, PX) {
+            let got = app_pixels(&source, PX).or_else(|e| app_pixels(&running(&aumid).ok_or(e)?, PX));
+            if let Ok((w, h, pixels)) = got {
                 tx.send(AppEvent::AppIcon { aumid, size: (w, h), pixels });
             }
         }

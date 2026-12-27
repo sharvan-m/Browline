@@ -364,15 +364,22 @@ fn draw_players(p: &mut Painter, r: RectF, all: &[Player], shown: usize, accent:
         if on {
             p.round_rect_stroke(at, radius, 1.0, soften(accent, 0xA0));
         }
-        let mark = RectF { x: at.x + 10.0, w: 18.0, ..at };
+        // Its logo first; what it is doing at the end.
+        const LOGO: f32 = 20.0;
+        let app = app_name(&pl.app_id);
+        let logo = RectF { x: at.x + 12.0, y: at.y + (at.h - LOGO) / 2.0, w: LOGO, h: LOGO };
+        match crate::ui::app_icons::get(&pl.app_id) {
+            Some(b) => p.scaled_image(&b, logo),
+            None => p.app_letter(logo, &app),
+        }
+        let mark = RectF { x: at.x + at.w - 30.0, w: 18.0, ..at };
         let ink = if on { accent } else { theme.subtext };
         if pl.playing {
             sound_bars(p, mark.x + 9.0, at.y + at.h / 2.0, ink);
         } else {
             pause_glyph(p, mark.x + 9.0, at.y + at.h / 2.0, 11.0, ink);
         }
-        let app = app_name(&pl.app_id);
-        let text = RectF { x: mark.x + 28.0, w: at.x + at.w - 14.0 - mark.x - 28.0, ..at };
+        let text = RectF { x: logo.x + LOGO + 10.0, w: mark.x - 8.0 - logo.x - LOGO - 10.0, ..at };
         let mid = at.y + at.h / 2.0;
         let name = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
@@ -787,6 +794,7 @@ impl Panel for MusicPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        crate::ui::app_icons::start(ctx.tx.clone());
         if self.snap.is_none() {
             self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
         }

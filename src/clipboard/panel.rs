@@ -1,12 +1,10 @@
 //! The clipboard panel: a scrolling strip of cards (text, links, pictures,
 //! files) with tabs, search, pin, delete, copy back and drag out.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use windows::Win32::Foundation::HWND;
-use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::Ole::DROPEFFECT_COPY;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
@@ -14,14 +12,13 @@ use super::dragout::{self, DragPayload};
 use super::imaging;
 use crate::i18n::{tr, trf};
 use super::store::{ClipItem, ClipKind, ClipStore, MAX_IMAGE_BYTES, MAX_IMAGE_DIR_BYTES, accept_text, classify_text, prune_images};
+use super::thumbs::{Source, Thumbs};
 use super::watch::{self, Captured, Payload};
 use crate::config::Rgba;
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
-use crate::render::device::RenderDevice;
-use crate::render::image::{decode_art, exe_icon};
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -31,8 +28,14 @@ const TABS_H: f32 = 26.0;
 /// A copy's line in the list.
 const CARD_H: f32 = 46.0;
 const CARD_GAP: f32 = 5.0;
-const THUMB_PX: u32 = 256;
-const MAX_THUMBS: usize = 24;
+/// Between pictures in the grid.
+const TILE_GAP: f32 = 8.0;
+const TILE_R: f32 = 10.0;
+/// From this width on there are four pictures in a row, not three.
+const FOUR_FROM: f32 = 460.0;
+/// A picture loses at most this part of a side to fill its tile; else it
+/// shows whole on the tile.
+const MOST_CUT: f32 = 0.2;
 const SAVE_EVERY_MS: u64 = 1000;
 /// How long the bin waits for the confirming second click.
 const CLEAR_CONFIRM_MS: u64 = 3000;
@@ -87,10 +90,50 @@ pub fn relative_time(now_ms: i64, at_ms: i64) -> String {
     }
 }
 
-/// Keeps the strip's scroll offset between the first and last card.
-pub fn clamp_scroll(offset: f32, count: usize, card: f32, gap: f32, view: f32) -> f32 {
-    let content = count as f32 * (card + gap) - gap;
-    offset.clamp(0.0, (content - view).max(0.0))
+/// How many pictures stand side by side in a list `w` wide.
+fn columns(w: f32) -> usize {
+    if w >= FOUR_FROM { 4 } else { 3 }
+}
+
+/// A picture's tile: as wide as the row allows, in a screen's shape.
+fn tile_size(w: f32, columns: usize) -> (f32, f32) {
+    let one = (w - TILE_GAP * (columns - 1) as f32) / columns as f32;
+    (one, (one * 0.625).round())
+}
+
+fn tile_at(list: RectF, scroll: f32, i: usize, columns: usize, (w, h): (f32, f32)) -> RectF {
+    RectF { x: list.x + (i % columns) as f32 * (w + TILE_GAP), y: list.y - scroll + (i / columns) as f32 * (h + TILE_GAP), w, h }
+}
+
+/// Where a picture goes on its tile: all over it when little is cut off by
+/// that, else whole in the middle.
+fn fitted((w, h): (f32, f32), r: RectF) -> RectF {
+    if w <= 0.0 || h <= 0.0 {
+        return r;
+    }
+    let (fill, whole) = ((r.w / w).max(r.h / h), (r.w / w).min(r.h / h));
+    if whole >= fill * (1.0 - MOST_CUT) {
+        return r;
+    }
+    let (w, h) = ((w * whole).max(2.0), (h * whole).max(2.0));
+    RectF { x: r.x + (r.w - w) / 2.0, y: r.y + (r.h - h) / 2.0, w, h }
+}
+
+fn under(tiles: &[(u64, RectF)], at: Option<(f32, f32)>) -> Option<u64> {
+    let (x, y) = at?;
+    tiles.iter().find(|(_, r)| r.contains(x, y)).map(|(id, _)| *id)
+}
+
+/// Where a copy's small picture comes from, if it has one.
+fn source(it: &ClipItem) -> Option<Source> {
+    if it.private {
+        return None;
+    }
+    match it.kind {
+        ClipKind::Image => it.image_file.as_ref().map(|f| Source::Picture(dir().join("images").join(f))),
+        ClipKind::Files => it.files.first().cloned().map(Source::File),
+        ClipKind::Text | ClipKind::Link => None,
+    }
 }
 
 /// The bin clears only on a second click made soon after the first.
@@ -134,7 +177,12 @@ pub struct ClipPanel {
     search: Field,
     paused: bool,
     scroll: f32,
-    thumbs: HashMap<u64, ID2D1Bitmap1>,
+    thumbs: Thumbs,
+    /// The pointer, for the buttons on a picture.
+    pointer: Option<(f32, f32)>,
+    /// The pictures on view, and the one under the pointer.
+    tiles: Vec<(u64, RectF)>,
+    over: Option<u64>,
     dirty: bool,
     last_save: u64,
     max_items: usize,
@@ -154,7 +202,10 @@ impl ClipPanel {
             search: Field::default(),
             paused: false,
             scroll: 0.0,
-            thumbs: HashMap::new(),
+            thumbs: Thumbs::default(),
+            pointer: None,
+            tiles: Vec::new(),
+            over: None,
             dirty: false,
             last_save: 0,
             max_items: max,
@@ -207,7 +258,7 @@ impl ClipPanel {
         ClipItem { id, kind, text: None, files: vec![], image_file: None, pinned: false, at_ms: now_unix_ms(), private: false, app: None }
     }
 
-    fn capture(&mut self, c: Captured, private: bool, app: Option<String>, dev: &RenderDevice) {
+    fn capture(&mut self, c: Captured, private: bool, app: Option<String>) {
         let id = self.next_id;
         let item = match c {
             Captured::Files(files) => ClipItem { files, ..self.item(id, ClipKind::Files) },
@@ -234,32 +285,9 @@ impl ClipPanel {
         let dropped = self.store.add(ClipItem { private, app, ..item });
         self.delete_files(dropped);
         self.prune_image_dir();
-        self.load_thumb(id, dev);
         self.scroll = 0.0;
         self.dirty = true;
         self.save(false);
-    }
-
-    fn load_thumb(&mut self, id: u64, dev: &RenderDevice) {
-        if self.thumbs.contains_key(&id) {
-            return;
-        }
-        let Some(item) = self.store.items.iter().find(|i| i.id == id) else { return };
-        let bmp = match (&item.kind, &item.image_file, item.files.first()) {
-            (ClipKind::Image, Some(f), _) => std::fs::read(dir().join("images").join(f))
-                .ok()
-                .and_then(|b| decode_art(dev, &b, THUMB_PX).ok())
-                .map(|a| a.bitmap),
-            (ClipKind::Files, _, Some(path)) => exe_icon(dev, path).ok(),
-            _ => None,
-        };
-        if let Some(b) = bmp {
-            if self.thumbs.len() >= MAX_THUMBS {
-                let keep: Vec<u64> = self.store.items.iter().take(MAX_THUMBS / 2).map(|i| i.id).collect();
-                self.thumbs.retain(|k, _| keep.contains(k));
-            }
-            self.thumbs.insert(id, b);
-        }
     }
 
     /// Puts an item back on the clipboard; true when it worked.
@@ -357,6 +385,45 @@ impl ClipPanel {
         }
     }
 
+    /// A copied picture: whole or nearly, and under the pointer its age and
+    /// buttons.
+    fn draw_tile(&self, p: &mut Painter, r: RectF, it: &ClipItem, now: i64, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        p.card(r);
+        hits.push(HitRegion { rect: r, action: Action::Clip(ClipAction::Copy(it.id)), drag: false });
+        match self.thumbs.get(it.id) {
+            _ if it.private => p.icon(GLYPH_LOCK, r, 18.0, theme.accent),
+            Some(b) => {
+                let size = unsafe { b.GetSize() };
+                p.image(b, fitted((size.width, size.height), r), TILE_R);
+            }
+            None => p.icon(GLYPH_IMAGE, r, 18.0, faint(theme.subtext, 0x70)),
+        }
+        let button = |i: usize| RectF { x: r.x + r.w - 5.0 - (i + 1) as f32 * 26.0, y: r.y + r.h - 29.0, w: 26.0, h: 26.0 };
+        if self.over == Some(it.id) {
+            // Dark under white, so that they show on any picture.
+            let strip = RectF { x: r.x + 3.0, y: r.y + r.h - 31.0, w: r.w - 6.0, h: 28.0 };
+            p.round_rect(strip, 8.0, Rgba(0, 0, 0, 0xB8));
+            let white = Rgba(0xFF, 0xFF, 0xFF, 0xF0);
+            let pin = (if it.pinned { GLYPH_PINNED } else { GLYPH_PIN }, ClipAction::Pin(it.id, !it.pinned));
+            let mut all = vec![(GLYPH_DELETE, ClipAction::Delete(it.id)), pin];
+            if it.app.is_some() {
+                all.push((GLYPH_SKIP_APP, ClipAction::SkipApp(it.id)));
+            }
+            let end = button(all.len() - 1).x;
+            for (i, (glyph, does)) in all.into_iter().enumerate() {
+                p.icon(glyph, button(i), 12.0, white);
+                hits.push(HitRegion { rect: button(i), action: Action::Clip(does), drag: false });
+            }
+            let st = TextStyle { size: 11.0, weight: 600, color: white, ..TextStyle::default() };
+            p.text(&relative_time(now, it.at_ms), RectF { x: strip.x + 8.0, w: (end - strip.x - 10.0).max(0.0), ..strip }, &st);
+        } else if it.pinned {
+            let mark = RectF { x: r.x + r.w - 25.0, y: r.y + 5.0, w: 20.0, h: 20.0 };
+            p.round_rect(mark, 10.0, Rgba(0, 0, 0, 0xB8));
+            p.icon(GLYPH_PINNED, mark, 10.0, Rgba(0xFF, 0xFF, 0xFF, 0xF0));
+        }
+    }
+
     /// One copy: what it is at the left, its words and age, and its buttons.
     fn draw_card(&self, p: &mut Painter, r: RectF, it: &ClipItem, now: i64, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
@@ -373,7 +440,7 @@ impl ClipPanel {
             ClipKind::Files => GLYPH_FILES,
         };
         let face = RectF { x: r.x + 8.0, y: r.y + 5.0, w: 48.0, h: r.h - 10.0 };
-        match (it.kind, self.thumbs.get(&it.id)) {
+        match (it.kind, self.thumbs.get(it.id)) {
             (ClipKind::Image, Some(b)) => p.image(b, face, 6.0),
             (ClipKind::Files, Some(b)) => p.image(b, RectF { x: face.x + 11.0, y: face.y + (face.h - 26.0) / 2.0, w: 26.0, h: 26.0 }, 0.0),
             _ => p.icon(glyph, face, 16.0, theme.accent),
@@ -436,11 +503,20 @@ impl Panel for ClipPanel {
         PanelId::Clipboard
     }
 
+    fn on_near(&mut self, ctx: &mut Ctx) {
+        self.thumbs.start(ctx.tx);
+    }
+
     fn on_open(&mut self, ctx: &mut Ctx) {
-        let ids: Vec<u64> = self.store.items.iter().take(MAX_THUMBS).map(|i| i.id).collect();
-        for id in ids {
-            self.load_thumb(id, ctx.dev);
-        }
+        self.thumbs.start(ctx.tx);
+        self.pointer = None;
+        self.over = None;
+    }
+
+    fn on_point(&mut self, at: Option<(f32, f32)>) -> bool {
+        self.pointer = at;
+        let over = under(&self.tiles, at);
+        std::mem::replace(&mut self.over, over) != over
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
@@ -459,17 +535,43 @@ impl Panel for ClipPanel {
             self.draw_empty(p, list);
             return;
         }
-        self.scroll = clamp_scroll(self.scroll, shown.len(), CARD_H, CARD_GAP, list.h);
-        crate::ui::scroll::report(list, self.scroll, shown.len() as f32 * (CARD_H + CARD_GAP) - CARD_GAP, false, WHEEL_STEP);
+        // Pictures side by side, the rest under them. Among everything there
+        // is one row of pictures; the last one tells of the others.
+        let (pictures, others): (Vec<_>, Vec<_>) = shown.into_iter().partition(|i| i.kind == ClipKind::Image);
+        let columns = columns(list.w);
+        let more = if self.tab.is_none() { pictures.len().saturating_sub(columns) } else { 0 };
+        let pictures = &pictures[..pictures.len() - more];
+        let size = tile_size(list.w, columns);
+        let grid = pictures.len().div_ceil(columns) as f32 * (size.1 + TILE_GAP);
+        let content = grid + others.len() as f32 * (CARD_H + CARD_GAP) - if others.is_empty() { TILE_GAP } else { CARD_GAP };
+        self.scroll = self.scroll.clamp(0.0, (content - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.scroll, content, false, WHEEL_STEP);
         let now = now_unix_ms();
+        let on_view = |y: f32, h: f32| y + h >= list.y && y <= list.y + list.h;
+        let places = pictures.iter().enumerate().map(|(i, it)| (it, tile_at(list, self.scroll, i, columns, size))).filter(|(_, r)| on_view(r.y, r.h));
+        let places: Vec<(&ClipItem, RectF)> = places.collect();
+        let top = list.y + grid - self.scroll;
+        let rows = others.iter().enumerate().map(|(i, it)| (it, RectF { y: top + i as f32 * (CARD_H + CARD_GAP), h: CARD_H, ..list }));
+        let rows: Vec<(&ClipItem, RectF)> = rows.filter(|(_, r)| on_view(r.y, r.h)).collect();
+        self.thumbs.want(places.iter().chain(&rows).filter_map(|(it, _)| Some((it.id, source(it)?))).collect());
+        self.tiles = places.iter().filter_map(|(it, r)| Some((it.id, shown_part(*r, list)?))).collect();
+        self.over = under(&self.tiles, self.pointer);
         let first = hits.len();
         p.push_clip(list);
-        for (i, it) in shown.iter().enumerate() {
-            let y = list.y + i as f32 * (CARD_H + CARD_GAP) - self.scroll;
-            if y + CARD_H < list.y || y > list.y + list.h {
-                continue;
+        for (i, (it, r)) in places.iter().enumerate() {
+            if more > 0 && i + 1 == places.len() {
+                // The way to all of them.
+                self.draw_tile(p, *r, it, now, &mut Vec::new());
+                p.round_rect(*r, TILE_R, Rgba(0, 0, 0, 0xA0));
+                let st = TextStyle { size: 16.0, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+                p.text(&format!("+{}", more + 1), *r, &st);
+                hits.push(HitRegion { rect: *r, action: Action::Clip(ClipAction::Tab(Some(ClipKind::Image))), drag: false });
+            } else {
+                self.draw_tile(p, *r, it, now, hits);
             }
-            self.draw_card(p, RectF { y, h: CARD_H, ..list }, it, now, hits);
+        }
+        for (it, r) in &rows {
+            self.draw_card(p, *r, it, now, hits);
         }
         p.pop_clip();
         // Lines cut off at the ends take clicks only where they show.
@@ -508,7 +610,7 @@ impl Panel for ClipPanel {
                 for id in gone {
                     let f = self.store.remove(id);
                     self.delete_files(f.into_iter().collect());
-                    self.thumbs.remove(&id);
+                    self.thumbs.forget(id);
                 }
                 self.dirty = true;
                 self.save(false);
@@ -521,7 +623,7 @@ impl Panel for ClipPanel {
             ClipAction::Delete(id) => {
                 let f = self.store.remove(*id);
                 self.delete_files(f.into_iter().collect());
-                self.thumbs.remove(id);
+                self.thumbs.forget(*id);
                 self.dirty = true;
                 self.save(false);
             }
@@ -533,7 +635,7 @@ impl Panel for ClipPanel {
                 self.clear_armed = None;
                 let files = self.store.clear_unpinned();
                 self.delete_files(files);
-                self.thumbs.retain(|_, _| false);
+                self.thumbs.clear();
                 self.dirty = true;
                 self.save(true);
             }
@@ -544,6 +646,10 @@ impl Panel for ClipPanel {
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
+        if let AppEvent::ClipThumb { id, picture } = e {
+            self.thumbs.add(ctx.dev, *id, picture.as_ref());
+            return true;
+        }
         if !matches!(e, AppEvent::ClipboardChanged) || !ctx.cfg.clipboard.enabled {
             return false;
         }
@@ -553,7 +659,7 @@ impl Panel for ClipPanel {
         }
         match watch::read(ctx.hwnd, self.paused, ctx.cfg.clipboard.capture_private, &ctx.cfg.clipboard.skip_apps) {
             Some((c, private, app)) => {
-                self.capture(c, private, app, ctx.dev);
+                self.capture(c, private, app);
                 true
             }
             None => {
@@ -617,12 +723,74 @@ mod tests {
     }
 
     #[test]
-    fn scroll_stays_within_the_strip() {
-        // 5 cards of 100 + 10 gap = 540 wide content; 300 view.
-        assert_eq!(clamp_scroll(-50.0, 5, 100.0, 10.0, 300.0), 0.0);
-        assert_eq!(clamp_scroll(1000.0, 5, 100.0, 10.0, 300.0), 240.0);
-        assert_eq!(clamp_scroll(100.0, 5, 100.0, 10.0, 300.0), 100.0);
-        assert_eq!(clamp_scroll(100.0, 2, 100.0, 10.0, 300.0), 0.0, "fits: no scroll");
+    fn pictures_stand_three_or_four_in_a_row_with_even_gaps() {
+        for (w, n) in [(420.0, 3), (500.0, 4), (740.0, 4)] {
+            assert_eq!(columns(w), n);
+            let list = RectF { x: 14.0, y: 80.0, w, h: 150.0 };
+            let at = |i| tile_at(list, 0.0, i, n, tile_size(w, n));
+            let (last, below) = (at(n - 1), at(n));
+            assert!((last.x + last.w - list.x - w).abs() < 0.01, "the row is filled");
+            assert!((at(1).x - at(0).x - at(0).w - TILE_GAP).abs() < 0.01 && (below.y - at(0).y - at(0).h - TILE_GAP).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn a_picture_fills_its_tile_or_shows_whole() {
+        let r = RectF { x: 0.0, y: 0.0, w: 120.0, h: 75.0 };
+        assert_eq!(fitted((1920.0, 1080.0), r), r, "a screenshot");
+        let tall = fitted((400.0, 1600.0), r);
+        assert!((tall.h - 75.0).abs() < 0.01 && tall.w < 20.0 && (tall.x + tall.w / 2.0 - 60.0).abs() < 0.01);
+        assert_eq!(fitted((0.0, 0.0), r), r);
+    }
+
+    fn many(pictures: u64, texts: u64) -> ClipPanel {
+        let mut c = ClipPanel::new();
+        c.store = ClipStore::new(500);
+        let now = now_unix_ms();
+        let of = |id: u64, kind| ClipItem { id, kind, text: None, files: Vec::new(), image_file: None, pinned: id == 2, at_ms: now - id as i64 * 60_000, private: false, app: None };
+        c.store.items = (1..=pictures).map(|i| ClipItem { image_file: Some(format!("no-such-{i}.png")), ..of(i, ClipKind::Image) }).collect();
+        c.store.items.extend((1..=texts).map(|i| ClipItem { text: Some(format!("Line {i}")), ..of(1000 + i, ClipKind::Text) }));
+        c
+    }
+
+    #[test]
+    fn among_everything_there_is_one_row_of_pictures_and_the_way_to_the_rest() {
+        let mut c = many(200, 5);
+        let mut hits = Vec::new();
+        let area = RectF { x: 0.0, y: 0.0, w: 500.0, h: 218.0 };
+        let mut draw = |c: &mut ClipPanel| {
+            hits.clear();
+            crate::ui::painter::shot::take("clip-many", 500, 218, |p| c.draw(p, area, &mut hits));
+            hits.iter().filter_map(|h| if let Action::Clip(a) = &h.action { Some(a.clone()) } else { None }).collect::<Vec<_>>()
+        };
+        let got = draw(&mut c);
+        assert!(got.contains(&ClipAction::Copy(3)) && !got.contains(&ClipAction::Copy(4)) && got.contains(&ClipAction::Copy(1001)));
+        assert_eq!(got.iter().filter(|a| **a == ClipAction::Tab(Some(ClipKind::Image))).count(), 2, "the tab, and the last picture");
+        // Buttons only on the picture under the pointer.
+        assert!(!got.contains(&ClipAction::Delete(1)));
+        assert!(c.on_point(Some((30.0, 90.0))) && !c.on_point(Some((31.0, 90.0))));
+        let got = draw(&mut c);
+        assert!(got.contains(&ClipAction::Delete(1)) && got.contains(&ClipAction::Pin(1, true)) && !got.contains(&ClipAction::Delete(3)));
+        // On their own tab all of them are there, but only those on view are drawn.
+        c.tab = Some(ClipKind::Image);
+        let got = draw(&mut c);
+        let drawn = got.iter().filter(|a| matches!(a, ClipAction::Copy(_))).count();
+        assert!((8..=12).contains(&drawn), "{drawn}");
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_clipboard_pictures() {
+        use crate::ui::painter::shot;
+        let mut c = many(7, 0);
+        c.tab = Some(ClipKind::Image);
+        shot::tab_as("tab-clipboard-pictures", PanelId::Clipboard, |p, area, hits| {
+            for (id, (w, h)) in [(320, 180), (320, 200), (90, 320), (320, 180), (320, 60), (300, 300), (320, 180)].into_iter().enumerate() {
+                c.thumbs.put(id as u64 + 1, shot::landscape(p, w, h, id % 6));
+            }
+            c.pointer = Some((area.x + 40.0, area.y + 100.0));
+            c.draw(p, area, hits);
+        });
     }
 
     #[test]
@@ -650,12 +818,16 @@ mod tests {
         c.store.items = vec![
             item(1, ClipKind::Text, "Bread, olive oil, tomatoes and two lemons for Friday", 1, false),
             ClipItem { text: None, image_file: Some("x".into()), ..item(2, ClipKind::Image, "", 6, false) },
+            ClipItem { text: None, image_file: Some("x".into()), ..item(6, ClipKind::Image, "", 8, false) },
+            ClipItem { text: None, image_file: Some("x".into()), ..item(7, ClipKind::Image, "", 9, true) },
             item(3, ClipKind::Link, "https://github.com/sharvan-m/Browline", 14, true),
             ClipItem { text: None, files: vec!["D:\\Trip\\Plan.pdf".into()], ..item(4, ClipKind::Files, "", 50, false) },
             item(5, ClipKind::Text, "The train leaves at 9:42 from platform 3", 200, false),
         ];
         shot::tab(PanelId::Clipboard, |p, area, hits| {
-            c.thumbs.insert(2, shot::landscape(p, 320, 200, 1));
+            for (id, kind) in [(2, 1), (6, 3), (7, 4)] {
+                c.thumbs.put(id, shot::landscape(p, 320, 190, kind));
+            }
             c.draw(p, area, hits);
         });
     }

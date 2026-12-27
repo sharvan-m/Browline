@@ -212,6 +212,44 @@ pub fn shell_icon(dev: &RenderDevice, source: &str, px: i32) -> Result<ID2D1Bitm
     upload_pbgra(dev, w, h, &buf)
 }
 
+thread_local! {
+    /// Windows' plain program icons, by size.
+    static PLAIN: RefCell<HashMap<i32, Vec<Vec<u8>>>> = RefCell::new(HashMap::new());
+}
+
+/// Whether these pixels are the picture Windows shows for a program that
+/// has none, or that is gone.
+fn is_plain(pixels: &[u8], px: i32) -> bool {
+    PLAIN.with_borrow_mut(|m| {
+        let all = m.entry(px).or_insert_with(|| {
+            let from = |file: &str, index: i32| {
+                let mut icon = HICON::default();
+                unsafe { SHDefExtractIconW(&HSTRING::from(file), index, 0, Some(&mut icon), None, px.max(1) as u32) }.ok().ok()?;
+                let got = hicon_pixels(icon, px).ok();
+                unsafe {
+                    let _ = DestroyIcon(icon);
+                }
+                got
+            };
+            let usual = unsafe { LoadIconW(None, IDI_APPLICATION) }.ok().and_then(|i| hicon_pixels(i, px).ok());
+            [from("imageres.dll", -15), from("shell32.dll", -3), usual].into_iter().flatten().collect()
+        });
+        all.iter().any(|p| looks_alike(pixels, p))
+    })
+}
+
+/// The app's own icon; none when it has only Windows' plain one, so that
+/// something better than a blank window can be drawn for it.
+pub fn app_pixels(source: &str, px: i32) -> Result<(u32, u32, Vec<u8>)> {
+    let got = icon_pixels(source, px)?;
+    if is_plain(&got.2, px) { Err(windows::core::Error::from_hresult(E_FAIL)) } else { Ok(got) }
+}
+
+pub fn app_icon(dev: &RenderDevice, source: &str, px: i32) -> Result<ID2D1Bitmap1> {
+    let (w, h, buf) = app_pixels(source, px)?;
+    upload_pbgra(dev, w, h, &buf)
+}
+
 /// Icon sizes Windows apps ship (the sizes Windows itself asks for at its
 /// usual scales).
 const STOCK_PX: [i32; 7] = [16, 20, 24, 32, 40, 48, 64];
@@ -505,6 +543,39 @@ mod tests {
     }
 
     #[test]
+    fn a_program_without_a_picture_or_gone_is_told_apart() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let explorer = format!(r"{sys}\explorer.exe");
+        for px in [32, 40, 48, 64] {
+            assert!(app_pixels(&explorer, px).is_ok(), "{px}");
+            // Has no icon inside.
+            assert!(app_pixels(&format!(r"{sys}\System32\svchost.exe"), px).is_err(), "{px}");
+        }
+        assert!(starts(&explorer) && !is_gone(&explorer));
+        assert!(is_gone(r"C:\no such folder\x.exe") && !starts(r"C:\no such folder\x.exe"));
+        assert!(!is_gone("Brave"), "an id, not a path");
+    }
+
+    /// Live check: which Start entries have no picture or lead nowhere.
+    #[test]
+    #[ignore]
+    fn live_start_entries_without_a_picture() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        for (name, id) in crate::search::shell::app_list() {
+            let e = format!("shell:AppsFolder\\{id}");
+            let (pic, there) = (app_pixels(&e, 48).is_ok(), starts(&e));
+            if !pic || !there {
+                println!("{name}: picture {pic}, starts {there}");
+            }
+        }
+    }
+
+    #[test]
     fn a_missing_window_icon_is_asked_again_for_a_while() {
         assert!(retry_due(0, Duration::from_millis(WINDOW_RETRY_MS)));
         assert!(!retry_due(0, Duration::from_millis(WINDOW_RETRY_MS - 1)));
@@ -600,6 +671,23 @@ mod tests {
 pub fn opens(entry: &str) -> bool {
     let item: Result<IShellItem> = unsafe { SHCreateItemFromParsingName(&HSTRING::from(entry), None) };
     item.is_ok()
+}
+
+/// Whether `path` names a program that isn't there any more.
+pub fn is_gone(path: &str) -> bool {
+    let b = path.as_bytes();
+    b.len() > 3 && b[0].is_ascii_alphabetic() && &b[1..3] == b":\\" && !std::path::Path::new(path).exists()
+}
+
+/// Whether an entry can really be started: the shell still finds a Start
+/// entry whose program was removed.
+pub fn starts(entry: &str) -> bool {
+    use super::pins::{keys_for, program_of_app};
+    let program = || {
+        let k = keys_for(entry);
+        k.exe.or_else(|| k.aumid.and_then(|a| program_of_app(&a)))
+    };
+    opens(entry) && !program().is_some_and(|p| is_gone(&p))
 }
 
 /// An app's name as Start shows it.

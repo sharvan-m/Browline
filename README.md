@@ -73,7 +73,7 @@ These six tabs are on at first:
 |---|---|
 | **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Click the song to go to its tab or player. Several at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
 | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) | **Watch**: how busy your PC is, in plain words, and which apps use the most. Click a number for its graph, or ✕ to close an app.<br>![Watch tab](docs/pictures/taskmgr.png) |
-| **Paste**: what you copied, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) |
+| **Paste**: what you copied, with pictures side by side, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) |
 | **Glance**: weather, free space on your drives and a timer. Off at first.<br>![Glance tab](docs/pictures/widgets.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
 | **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) |  |
 

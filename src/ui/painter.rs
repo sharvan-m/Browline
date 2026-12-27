@@ -765,6 +765,15 @@ impl Painter<'_> {
         }
     }
 
+    /// For an app without a picture: its first letter on a small tile.
+    pub fn app_letter(&mut self, r: RectF, name: &str) {
+        let c = self.theme.accent;
+        self.round_rect(r, r.w * 0.28, Rgba(c.0, c.1, c.2, 0x38));
+        let first: String = name.chars().find(|c| c.is_alphanumeric()).into_iter().flat_map(char::to_uppercase).collect();
+        let st = TextStyle { size: (r.h * 0.6).round(), weight: 700, color: c, align: Align::Center, ..TextStyle::default() };
+        self.text(&first, RectF { x: r.x - 6.0, w: r.w + 12.0, ..r }, &st);
+    }
+
     /// A small heading at the top left of `r`.
     pub fn heading(&mut self, r: RectF, words: &str) {
         let (text, accent) = (self.theme.text, self.theme.accent);
