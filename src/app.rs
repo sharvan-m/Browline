@@ -801,6 +801,7 @@ impl App {
         }
         self.update_volume_keys();
         self.update_daily();
+        crate::usage::ask::sync(self.cfg.current.island.claude_usage, &self.tx);
         self.rest_later();
         update::sync(self.cfg.current.general.updates, &self.tx);
         self.keep_watch();
@@ -1385,7 +1386,7 @@ impl App {
                         draw_idle(p, clock, &theme, date, face, dot, countdown, clock_scale);
                     }
                     if usage_w > 0.0 {
-                        crate::usage::draw(p, RectF { x: clock.x + clock.w, w: usage_w - 4.0, ..full }, &theme, crate::usage::now(), clock_scale);
+                        crate::usage::draw(p, RectF { x: clock.x + clock.w, w: usage_w - 4.0, ..full }, &theme, clock_scale);
                     }
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
@@ -1690,6 +1691,7 @@ impl App {
             return;
         }
         self.with_active(|p, ctx| p.on_open(ctx));
+        crate::usage::ask::opened();
         self.redraw();
         self.tell_near();
         self.look_at_wallpaper(false);
@@ -1954,6 +1956,12 @@ impl App {
                 }
             }
             AppEvent::Update(s) => self.on_update(s),
+            AppEvent::ClaudeUsage => {
+                crate::settings::window::refresh();
+                if self.size == SizeClass::Idle {
+                    self.redraw();
+                }
+            }
             AppEvent::MemoryHigh { percent, app } => {
                 let detail = app.map_or(String::new(), |(name, bytes)| trf("{} uses the most: {}", &[&name, &crate::taskmgr::panel::fmt_mem(bytes)]));
                 self.note(GLYPH_MEMORY, &trf("Memory is {}% full", &[&percent]), &detail);

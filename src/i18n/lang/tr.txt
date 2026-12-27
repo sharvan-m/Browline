@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. H
 Startup and where the island shows	Başlangıç ve adanın nerede göründüğü
 About Browline	Browline hakkında
 Claude usage on the closed island	Kapalı adada Claude kullanımı
-The 5-hour and weekly limits, from Claude Code's status line	5 saatlik ve haftalık sınırlar, Claude Code durum satırından
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Yalnızca bu hesap için. Ayarlar'da seçmediğiniz sürece Windows ile başlamaz.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde tutun. Windows ile başlatma gibi diğer her şey Ayarlar'dadır.
 Browline's glasses, or the Windows logo	Browline gözlüğü veya Windows logosu
@@ -835,3 +834,20 @@ Neon	Neon
 Thin	İnce
 Clock in colour	Renkli saat
 Off: white, as the other words	Kapalı: diğer yazılar gibi beyaz
+The 5-hour and weekly limits, asked from Claude Code on this PC	5 saatlik ve haftalık sınırlar, bu bilgisayardaki Claude Code'a sorulur
+Claude limits	Claude sınırları
+Checking…	Denetleniyor…
+Sign in to Claude	Claude'da oturum açın
+Claude Code not found	Claude Code bulunamadı
+Claude gave no limits	Claude sınır bildirmedi
+Claude didn't answer	Claude yanıt vermedi
+5-hour limit: {}% used	5 saatlik sınır: %{} kullanıldı
+5-hour limit: {}% used, resets {}	5 saatlik sınır: %{} kullanıldı, sıfırlanma {}
+Weekly limit: {}% used	Haftalık sınır: %{} kullanıldı
+Weekly limit: {}% used, resets {}	Haftalık sınır: %{} kullanıldı, sıfırlanma {}
+Updated just now	Az önce güncellendi
+Updated {} min ago	{} dk önce güncellendi
+Updated {} h ago	{} sa önce güncellendi
+{}% used	%{} dolu
+Sign in	Oturum aç
+Check now	Şimdi denetle

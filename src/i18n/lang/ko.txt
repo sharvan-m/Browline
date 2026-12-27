@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못
 Startup and where the island shows	시작 및 아일랜드 표시 위치
 About Browline	Browline 정보
 Claude usage on the closed island	닫힌 아일랜드에 Claude 사용량
-The 5-hour and weekly limits, from Claude Code's status line	Claude Code 상태 줄에서 가져온 5시간 및 주간 한도
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	이 계정에서만 사용됩니다. 설정에서 선택하지 않으면 Windows와 함께 시작되지 않습니다.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작 등 나머지는 모두 설정에 있습니다.
 Browline's glasses, or the Windows logo	Browline 안경 또는 Windows 로고
@@ -835,3 +834,20 @@ Neon	네온
 Thin	얇게
 Clock in colour	색이 있는 시계
 Off: white, as the other words	끔: 다른 글자처럼 흰색
+The 5-hour and weekly limits, asked from Claude Code on this PC	5시간 및 주간 한도, 이 PC의 Claude Code에 물어봅니다
+Claude limits	Claude 한도
+Checking…	확인 중…
+Sign in to Claude	Claude에 로그인하세요
+Claude Code not found	Claude Code를 찾을 수 없음
+Claude gave no limits	Claude가 한도를 알려 주지 않음
+Claude didn't answer	Claude가 응답하지 않음
+5-hour limit: {}% used	5시간 한도: {}% 사용
+5-hour limit: {}% used, resets {}	5시간 한도: {}% 사용, 초기화 {}
+Weekly limit: {}% used	주간 한도: {}% 사용
+Weekly limit: {}% used, resets {}	주간 한도: {}% 사용, 초기화 {}
+Updated just now	방금 업데이트됨
+Updated {} min ago	{}분 전 업데이트됨
+Updated {} h ago	{}시간 전 업데이트됨
+{}% used	{}% 사용
+Sign in	로그인
+Check now	지금 확인

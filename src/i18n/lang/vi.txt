@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	Không thể khôi phục 
 Startup and where the island shows	Khởi động và nơi hiện đảo
 About Browline	Giới thiệu Browline
 Claude usage on the closed island	Mức dùng Claude trên đảo đóng
-The 5-hour and weekly limits, from Claude Code's status line	Giới hạn 5 giờ và hằng tuần, từ dòng trạng thái của Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Chỉ cho tài khoản này. Không chạy cùng Windows trừ khi bạn chọn trong Cài đặt.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Đặt con trỏ lên đảo ở đầu màn hình để mở. Mọi thứ khác nằm trong Cài đặt, như chạy cùng Windows.
 Browline's glasses, or the Windows logo	Cặp kính của Browline hoặc logo Windows
@@ -835,3 +834,20 @@ Neon	Neon
 Thin	Mảnh
 Clock in colour	Đồng hồ có màu
 Off: white, as the other words	Tắt: màu trắng như các chữ khác
+The 5-hour and weekly limits, asked from Claude Code on this PC	Giới hạn 5 giờ và hằng tuần, hỏi từ Claude Code trên PC này
+Claude limits	Giới hạn Claude
+Checking…	Đang kiểm tra…
+Sign in to Claude	Đăng nhập Claude
+Claude Code not found	Không tìm thấy Claude Code
+Claude gave no limits	Claude không cho biết giới hạn
+Claude didn't answer	Claude không trả lời
+5-hour limit: {}% used	Giới hạn 5 giờ: đã dùng {}%
+5-hour limit: {}% used, resets {}	Giới hạn 5 giờ: đã dùng {}%, đặt lại {}
+Weekly limit: {}% used	Giới hạn tuần: đã dùng {}%
+Weekly limit: {}% used, resets {}	Giới hạn tuần: đã dùng {}%, đặt lại {}
+Updated just now	Vừa cập nhật
+Updated {} min ago	Cập nhật {} phút trước
+Updated {} h ago	Cập nhật {} giờ trước
+{}% used	dùng {}%
+Sign in	Đăng nhập
+Check now	Kiểm tra ngay

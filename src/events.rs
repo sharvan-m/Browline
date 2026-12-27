@@ -116,6 +116,8 @@ pub enum AppEvent {
     Screenshot(crate::tools::Take),
     /// What looking for an update has found.
     Update(crate::update::Status),
+    /// Claude's limits were asked for again.
+    ClaudeUsage,
     /// Memory is nearly full, and the app that has the most of it.
     MemoryHigh { percent: u32, app: Option<(String, u64)> },
     /// The open tab is done (something was opened from it).

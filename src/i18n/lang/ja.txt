@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	バックアップを復�
 Startup and where the island shows	起動とアイランドの表示場所
 About Browline	Browline について
 Claude usage on the closed island	閉じたアイランドに Claude の使用量
-The 5-hour and weekly limits, from Claude Code's status line	5 時間と週間の上限（Claude Code のステータスラインから）
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	このアカウント専用です。設定で選ばない限り、Windows と一緒には起動しません。
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	画面上部のアイランドにポインターを合わせると開きます。Windows と一緒に起動するなど、その他はすべて設定にあります。
 Browline's glasses, or the Windows logo	Browline のメガネ、または Windows のロゴ
@@ -835,3 +834,20 @@ Neon	ネオン
 Thin	細字
 Clock in colour	時計に色を付ける
 Off: white, as the other words	オフ：ほかの文字と同じ白
+The 5-hour and weekly limits, asked from Claude Code on this PC	5時間と週間の上限。このPCのClaude Codeに問い合わせます
+Claude limits	Claudeの上限
+Checking…	確認中…
+Sign in to Claude	Claudeにサインイン
+Claude Code not found	Claude Codeが見つかりません
+Claude gave no limits	Claudeから上限の情報がありません
+Claude didn't answer	Claudeが応答しません
+5-hour limit: {}% used	5時間の上限: {}% 使用
+5-hour limit: {}% used, resets {}	5時間の上限: {}% 使用、リセット {}
+Weekly limit: {}% used	週間の上限: {}% 使用
+Weekly limit: {}% used, resets {}	週間の上限: {}% 使用、リセット {}
+Updated just now	たった今更新
+Updated {} min ago	{} 分前に更新
+Updated {} h ago	{} 時間前に更新
+{}% used	{}% 使用
+Sign in	サインイン
+Check now	今すぐ確認

@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 24 December 2026.
+Last changed: 27 December 2026.
 
 **In short:** Browline has no account, no advertising and no
 tracking. Its maker receives nothing about you. What the app keeps stays on your
@@ -21,7 +21,7 @@ PC.
 | How full the memory is, and which app uses the most | to warn you | not saved |
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
-| Claude's 5-hour and weekly usage, if you set it up | to show it on the closed island | two percentages and their reset times; never your sign-in |
+| Claude's 5-hour and weekly usage, with "Claude usage on the closed island" on (off at first) | to show it there. Browline runs Claude Code's own program and reads its answer | two percentages and their reset times; Browline never reads your sign-in |
 | The last things you opened from Find | to offer them again | the last 10 |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
@@ -46,6 +46,7 @@ last five restores.
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
 | [GitHub](https://github.com) | a few times a day, to look for a new version, with "Update by itself" on; and when you click "Check for updates" | a request for the newest release; nothing about you |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
+| Claude (Anthropic) | about every five minutes, with "Claude usage on the closed island" on | Claude Code's own program asks for your limits, with its own sign-in. Browline itself sends nothing |
 | ChatGPT, Claude, Perplexity or Grok | only when you pick "Ask …" in Find, in your browser | the question you typed |
 
 As with any website, these services see your internet address, and their own

@@ -144,29 +144,50 @@ You can change or switch off the Find and screenshot keys in Settings.
 
 ![The closed notch with Claude usage](docs/pictures/usage.png)
 
-Browline can show how much of your Claude 5-hour and weekly limits is used. It
-is off at first. The numbers come from
-[Claude Code's status line](https://code.claude.com/docs/en/statusline); Browline
-never reads your sign-in. You need Claude Code and [Node.js](https://nodejs.org).
+Browline can show how much of your Claude 5-hour and weekly limits is used, and
+when they start over. It is off at first, and needs
+[Claude Code](https://code.claude.com/docs) on this PC.
 
 1. Turn on **Settings, General, Claude usage on the closed island**.
-2. Take [`claude-usage.js`](scripts/claude-usage.js) (it is in the portable zip
-   too) and add it to `~/.claude/settings.json`, with your own paths:
+2. Does it say "Sign in to Claude"? Click **Sign in** under it: Claude's own
+   sign-in opens. The Claude app's sign-in doesn't count for Claude Code.
 
-   ```json
-   {
-     "statusLine": {
-       "type": "command",
-       "command": "node \"C:/path/to/claude-usage.js\" \"C:/path/to/Browline/data\""
-     }
-   }
-   ```
+Every five minutes or so, and when you open the island, Browline runs this in
+the background and reads the answer:
 
-   Do you have a Node status line already? Add its path as a third argument, and
-   its line still shows.
+```
+claude -p "/usage" --no-session-persistence --strict-mcp-config --setting-sources project
+```
 
-The numbers update while you use Claude Code in a terminal, and hide an hour
-after the last update or while music plays.
+It starts no conversation and uses none of your limits. Claude's program goes
+online for it with its own sign-in; Browline never reads that sign-in. With
+Energy saver on it asks less often, and not at all while you are away.
+
+**Settings, General, Claude limits** shows when the numbers last came, or why
+they don't. While music plays, the closed island shows the song instead.
+
+<details>
+<summary>Also take the numbers from Claude Code's status line</summary>
+
+In a terminal, Claude Code hands its
+[status line](https://code.claude.com/docs/en/statusline) the same numbers as
+you work. With [`claude-usage.js`](scripts/claude-usage.js) (it is in the
+portable zip too, and needs [Node.js](https://nodejs.org)) Browline gets them at
+once. Add it to `~/.claude/settings.json`, with your own paths:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node \"C:/path/to/claude-usage.js\" \"C:/path/to/Browline/data\""
+  }
+}
+```
+
+Do you have a Node status line already? Add its path as a third argument, and
+its line still shows. The newer numbers count.
+
+</details>
 
 ## Privacy
 

@@ -83,10 +83,10 @@ fn arguments(kind: Kind, file: &Path, to: To, out: &Path, settings: &Path) -> Ve
 }
 
 /// Ends everything in it when it goes.
-struct Job(HANDLE);
+pub struct Job(HANDLE);
 
 impl Job {
-    fn new() -> windows::core::Result<Job> {
+    pub fn new() -> windows::core::Result<Job> {
         unsafe {
             let job = Job(CreateJobObjectW(None, None)?);
             let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -94,6 +94,10 @@ impl Job {
             SetInformationJobObject(job.0, JobObjectExtendedLimitInformation, (&raw const limits).cast(), size_of_val(&limits) as u32)?;
             Ok(job)
         }
+    }
+
+    pub fn add(&self, process: std::os::windows::io::RawHandle) -> windows::core::Result<()> {
+        unsafe { AssignProcessToJobObject(self.0, HANDLE(process)) }
     }
 }
 
@@ -132,7 +136,7 @@ fn run(program: &Path, kind: Kind, file: &Path, to: To, out: &Path, settings: &P
     let mut run = Command::new(program);
     run.args(arguments(kind, file, to, out, settings)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0);
     let mut child = run.spawn().map_err(|e| says(&e))?;
-    if let Err(e) = unsafe { AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())) } {
+    if let Err(e) = job.add(child.as_raw_handle()) {
         let _ = child.kill();
         return Err(says(&e));
     }

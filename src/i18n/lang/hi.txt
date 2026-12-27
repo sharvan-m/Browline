@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	बैकअप पुन�
 Startup and where the island shows	स्टार्टअप और आइलैंड कहाँ दिखे
 About Browline	Browline के बारे में
 Claude usage on the closed island	बंद आइलैंड पर Claude का उपयोग
-The 5-hour and weekly limits, from Claude Code's status line	5 घंटे और साप्ताहिक सीमाएँ, Claude Code की स्टेटस लाइन से
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	केवल इस खाते के लिए। जब तक आप सेटिंग्स में न चुनें, यह Windows के साथ शुरू नहीं होता।
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	खोलने के लिए पॉइंटर को स्क्रीन के ऊपर आइलैंड पर रखें। बाकी सब इसकी सेटिंग्स में है, जैसे Windows के साथ शुरू होना।
 Browline's glasses, or the Windows logo	Browline का चश्मा या Windows का लोगो
@@ -835,3 +834,20 @@ Neon	नियॉन
 Thin	पतला
 Clock in colour	रंगीन घड़ी
 Off: white, as the other words	बंद: सफ़ेद, बाकी शब्दों की तरह
+The 5-hour and weekly limits, asked from Claude Code on this PC	5 घंटे और सप्ताह की सीमाएँ, इस PC के Claude Code से पूछी गईं
+Claude limits	Claude की सीमाएँ
+Checking…	जाँच हो रही है…
+Sign in to Claude	Claude में साइन इन करें
+Claude Code not found	Claude Code नहीं मिला
+Claude gave no limits	Claude ने सीमाएँ नहीं बताईं
+Claude didn't answer	Claude ने जवाब नहीं दिया
+5-hour limit: {}% used	5 घंटे की सीमा: {}% इस्तेमाल
+5-hour limit: {}% used, resets {}	5 घंटे की सीमा: {}% इस्तेमाल, रीसेट {}
+Weekly limit: {}% used	साप्ताहिक सीमा: {}% इस्तेमाल
+Weekly limit: {}% used, resets {}	साप्ताहिक सीमा: {}% इस्तेमाल, रीसेट {}
+Updated just now	अभी अपडेट हुआ
+Updated {} min ago	{} मिनट पहले अपडेट हुआ
+Updated {} h ago	{} घंटे पहले अपडेट हुआ
+{}% used	{}% इस्तेमाल
+Sign in	साइन इन करें
+Check now	अभी जाँचें

@@ -34,6 +34,8 @@ pub enum Control {
     DataFolder,
     /// Settings, notes, tasks and reminders into a file and back.
     Backup,
+    /// Claude's limits, how asking for them went, and buttons.
+    ClaudeUsage,
     /// The version, whether there is a newer one, and a button.
     Updates,
     /// Calendars followed by their link, and how to add one.
@@ -90,6 +92,7 @@ impl Control {
                 | Control::DataFolder
                 | Control::Backup
                 | Control::Updates
+                | Control::ClaudeUsage
                 | Control::Calendars
                 | Control::Language
                 | Control::AiAssistants
@@ -249,9 +252,10 @@ pub fn pages() -> Vec<Page> {
                 ).needs(stays),
                 row(
                     k!("Claude usage on the closed island"),
-                    k!("The 5-hour and weekly limits, from Claude Code's status line"),
+                    k!("The 5-hour and weekly limits, asked from Claude Code on this PC"),
                     toggle("island", "claude_usage", |c| c.island.claude_usage),
                 ).needs(stays),
+                row(k!("Claude limits"), "", Control::ClaudeUsage).needs(|c| c.island.claude_usage),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
             ],
         },
@@ -826,7 +830,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16]);
+        assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16, 16..17]);
         // The Dynamic Island and the theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..7, 7..12, 12..15]);
         let behaviour = cards_of("Behaviour");

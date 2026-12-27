@@ -40,6 +40,14 @@ pub fn time_of(minute: u16) -> String {
     wide_to_string(&buf, n)
 }
 
+/// A day's short name in the user's language ("Mon").
+pub fn weekday_of(year: u16, month: u16, day: u16) -> String {
+    let t = SYSTEMTIME { wYear: year, wMonth: month, wDay: day, ..Default::default() };
+    let mut buf = [0u16; 32];
+    let n = unsafe { GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), Some(&t), w!("ddd"), Some(&mut buf), PCWSTR::null()) };
+    wide_to_string(&buf, n)
+}
+
 // A null locale name is LOCALE_NAME_USER_DEFAULT.
 fn time_text(flags: TIME_FORMAT_FLAGS) -> String {
     let mut buf = [0u16; 64];

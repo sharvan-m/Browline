@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	无法恢复备份。没�
 Startup and where the island shows	启动与岛的显示位置
 About Browline	关于 Browline
 Claude usage on the closed island	在收起的岛上显示 Claude 用量
-The 5-hour and weekly limits, from Claude Code's status line	5 小时和每周限额，来自 Claude Code 的状态行
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	仅用于此帐户。除非在设置中选择，否则不会随 Windows 启动。
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	将指针停在屏幕顶部的岛上即可打开。其他选项都在它的设置中，例如随 Windows 启动。
 Browline's glasses, or the Windows logo	Browline 的眼镜或 Windows 徽标
@@ -835,3 +834,20 @@ Neon	霓虹
 Thin	纤细
 Clock in colour	彩色时钟
 Off: white, as the other words	关闭：与其他文字一样为白色
+The 5-hour and weekly limits, asked from Claude Code on this PC	5 小时和每周限额，向这台电脑上的 Claude Code 查询
+Claude limits	Claude 限额
+Checking…	正在检查…
+Sign in to Claude	请登录 Claude
+Claude Code not found	未找到 Claude Code
+Claude gave no limits	Claude 未提供限额
+Claude didn't answer	Claude 没有响应
+5-hour limit: {}% used	5 小时限额：已用 {}%
+5-hour limit: {}% used, resets {}	5 小时限额：已用 {}%，重置时间 {}
+Weekly limit: {}% used	每周限额：已用 {}%
+Weekly limit: {}% used, resets {}	每周限额：已用 {}%，重置时间 {}
+Updated just now	刚刚更新
+Updated {} min ago	{} 分钟前更新
+Updated {} h ago	{} 小时前更新
+{}% used	已用 {}%
+Sign in	登录
+Check now	立即检查

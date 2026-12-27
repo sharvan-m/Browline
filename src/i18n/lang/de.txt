@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht
 Startup and where the island shows	Start und wo die Insel erscheint
 About Browline	Über Browline
 Claude usage on the closed island	Claude-Nutzung auf der geschlossenen Insel
-The 5-hour and weekly limits, from Claude Code's status line	Das 5-Stunden- und das Wochenlimit, aus der Statuszeile von Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Nur für dieses Konto. Startet nicht mit Windows, außer du wählst es in den Einstellungen.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Zeige mit der Maus auf die Insel oben am Bildschirm, um sie zu öffnen. Alles Weitere ist in den Einstellungen, auch der Start mit Windows.
 Browline's glasses, or the Windows logo	Browlines Brille oder das Windows-Logo
@@ -835,3 +834,20 @@ Neon	Neon
 Thin	Dünn
 Clock in colour	Uhr in Farbe
 Off: white, as the other words	Aus: weiß wie der übrige Text
+The 5-hour and weekly limits, asked from Claude Code on this PC	Das 5-Stunden- und das Wochenlimit, erfragt bei Claude Code auf diesem PC
+Claude limits	Claude-Limits
+Checking…	Wird geprüft…
+Sign in to Claude	Bei Claude anmelden
+Claude Code not found	Claude Code nicht gefunden
+Claude gave no limits	Claude nannte keine Limits
+Claude didn't answer	Claude antwortet nicht
+5-hour limit: {}% used	5-Stunden-Limit: {}% genutzt
+5-hour limit: {}% used, resets {}	5-Stunden-Limit: {}% genutzt, neu ab {}
+Weekly limit: {}% used	Wochenlimit: {}% genutzt
+Weekly limit: {}% used, resets {}	Wochenlimit: {}% genutzt, neu ab {}
+Updated just now	Gerade aktualisiert
+Updated {} min ago	Vor {} Min. aktualisiert
+Updated {} h ago	Vor {} Std. aktualisiert
+{}% used	{}% genutzt
+Sign in	Anmelden
+Check now	Jetzt prüfen

@@ -125,6 +125,9 @@ enum Hit {
     Project,
     CheckUpdate,
     InstallUpdate,
+    /// Ask Claude Code for the limits again, or open its sign-in.
+    CheckClaude,
+    SignInClaude,
     Licence,
     Cal(CalHit),
     Apps(AppsHit),
@@ -681,6 +684,8 @@ impl Win {
                 self.redraw();
             }
             Hit::InstallUpdate => crate::update::ask_install(),
+            Hit::CheckClaude => crate::usage::ask::check_now(),
+            Hit::SignInClaude => crate::usage::ask::sign_in(),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Licence => show_licence(),
             Hit::Slider(i, track) => {
@@ -995,6 +1000,9 @@ impl View {
             Control::DataFolder => draw_data(p, ptr, r, hits),
             Control::Backup => draw_backup(p, ptr, r, &backup::state(), hits),
             Control::Updates => draw_updates(p, ptr, r, &crate::update::status(), hits),
+            // Switched off, there is only its name.
+            Control::ClaudeUsage if !self.cfg.island.claude_usage => {}
+            Control::ClaudeUsage => draw_claude(p, ptr, r, &crate::usage::lines(), crate::usage::ask::say() == crate::usage::ask::Say::SignedOut, hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
                 let mut cal = Vec::new();
@@ -1211,6 +1219,8 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
         Control::DataFolder => 150.0,
+        // As high with one line as with three: nothing jumps when they come.
+        Control::ClaudeUsage => if cfg.island.claude_usage { 152.0 } else { ROW_H },
         Control::Backup => if backup_words(&backup::state()).is_some() { 134.0 } else { 108.0 },
         Control::Updates => {
             let rows = button_rows(&update_buttons(&crate::update::status()).map(|(label, _)| label), w - 2.0 * INSET).last().map_or(0, |last| *last);
@@ -1297,6 +1307,21 @@ fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits:
         let b = widgets::button(p, ptr, x, r.y + 68.0 + rows[i] as f32 * BUTTON_ROW, label);
         hits.push((b, hit));
         x += b.w + BUTTON_GAP;
+    }
+}
+
+/// The limits line by line, and what can be done about them.
+fn draw_claude(p: &mut Painter, ptr: &Pointer, r: RectF, lines: &[String], signed_out: bool, hits: &mut Vec<(RectF, Hit)>) {
+    for (i, line) in lines.iter().enumerate() {
+        let last = i + 1 == lines.len();
+        let st = TextStyle { size: 12.0, color: faint(if last { 0x98 } else { 0xD8 }), ellipsis: true, ..TextStyle::default() };
+        p.text(line, RectF { x: r.x + INSET, y: r.y + 38.0 + i as f32 * 20.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
+    }
+    let (x, y) = (r.x + INSET, r.y + 104.0);
+    if signed_out {
+        draw_buttons(p, ptr, x, y, [(tr("Sign in"), Hit::SignInClaude), (tr("Check now"), Hit::CheckClaude)], hits);
+    } else {
+        draw_buttons(p, ptr, x, y, [(tr("Check now"), Hit::CheckClaude)], hits);
     }
 }
 
@@ -1547,6 +1572,23 @@ mod tests {
             drawn(&format!("settings-taskbar-{name}"), &view("Taskbar", Pointer::default()));
         }
         set(Lang::En);
+    }
+
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_settings_claude() {
+        let mut v = view("General", Pointer::default());
+        v.cfg.island.claude_usage = true;
+        v.scroll = f32::MAX;
+        v.clamp_scroll();
+        drawn("settings-claude", &v);
+        let some = ["5-hour limit: 67% used, resets 21:40", "Weekly limit: 40% used, resets Mon 11:30", "Updated 2 min ago"].map(String::from);
+        crate::ui::painter::shot::take("settings-claude-cards", 700, 340, |p| {
+            p.block(RectF { x: 0.0, y: 0.0, w: 700.0, h: 340.0 }, ground());
+            for (i, lines) in [&some[..], &["Sign in to Claude".to_string()][..]].into_iter().enumerate() {
+                draw_claude(p, &Pointer::default(), RectF { x: 10.0, y: 10.0 + i as f32 * 165.0, w: 680.0, h: 152.0 }, lines, i == 1, &mut Vec::new());
+            }
+        });
     }
 
     #[test]

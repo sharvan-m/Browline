@@ -2,6 +2,8 @@
 +{} more
 0 min
 1 event
+5-hour limit: {}% used
+5-hour limit: {}% used, resets {}
 7 days
 A note before events
 A round pill that floats below the top edge, instead of the notch
@@ -87,9 +89,15 @@ Centred
 Change
 Changing…
 Check for updates
+Check now
 Checking the link…
+Checking…
 Choose files
 City
+Claude Code not found
+Claude didn't answer
+Claude gave no limits
+Claude limits
 Claude usage on the closed island
 Clear
 Clear all
@@ -564,6 +572,8 @@ Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Side
+Sign in
+Sign in to Claude
 Sign-in options
 Simple
 Size
@@ -626,7 +636,7 @@ That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
-The 5-hour and weekly limits, from Claude Code's status line
+The 5-hour and weekly limits, asked from Claude Code on this PC
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The clipboard has no link or program path.
@@ -704,6 +714,9 @@ Update
 Update by itself
 Update ready
 Updated
+Updated just now
+Updated {} h ago
+Updated {} min ago
 Use Browline's taskbar
 VPN
 Version {}
@@ -723,6 +736,8 @@ Weather
 Weather, drives and a timer
 Website
 Weekday
+Weekly limit: {}% used
+Weekly limit: {}% used, resets {}
 What drops down from the island
 What is playing
 What the closed island shows
@@ -823,6 +838,7 @@ under 1 min
 {} uses the most: {}
 {} videos
 {} — {} windows
+{}% used
 {}, feels like {}
 {}: open the island and click Update
 {}d

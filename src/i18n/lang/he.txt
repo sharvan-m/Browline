@@ -719,7 +719,6 @@ The backup couldn't be restored. Nothing was changed.	לא ניתן היה לש�
 Startup and where the island shows	הפעלה והיכן האי מוצג
 About Browline	אודות Browline
 Claude usage on the closed island	שימוש ב-Claude על האי הסגור
-The 5-hour and weekly limits, from Claude Code's status line	המגבלות ל-5 שעות ולשבוע, משורת המצב של Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	לחשבון זה בלבד. לא מופעל עם Windows אלא אם בוחרים בכך בהגדרות.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	יש להניח את המצביע על האי בראש המסך כדי לפתוח אותו. כל השאר נמצא בהגדרות שלו, כמו הפעלה עם Windows.
 Browline's glasses, or the Windows logo	המשקפיים של Browline או הלוגו של Windows
@@ -836,3 +835,20 @@ Neon	ניאון
 Thin	דק
 Clock in colour	שעון בצבע
 Off: white, as the other words	כבוי: לבן, כמו שאר הטקסט
+The 5-hour and weekly limits, asked from Claude Code on this PC	המגבלות ל-5 שעות ולשבוע, נשאלות מ-Claude Code במחשב הזה
+Claude limits	מגבלות Claude
+Checking…	בבדיקה…
+Sign in to Claude	יש להתחבר ל-Claude
+Claude Code not found	Claude Code לא נמצא
+Claude gave no limits	Claude לא מסר מגבלות
+Claude didn't answer	Claude לא ענה
+5-hour limit: {}% used	מגבלת 5 שעות: {}% נוצלו
+5-hour limit: {}% used, resets {}	מגבלת 5 שעות: {}% נוצלו, מתאפסת {}
+Weekly limit: {}% used	מגבלה שבועית: {}% נוצלו
+Weekly limit: {}% used, resets {}	מגבלה שבועית: {}% נוצלו, מתאפסת {}
+Updated just now	עודכן ממש עכשיו
+Updated {} min ago	עודכן לפני {} דק׳
+Updated {} h ago	עודכן לפני {} שע׳
+{}% used	{}% נוצלו
+Sign in	התחברות
+Check now	בדיקה עכשיו

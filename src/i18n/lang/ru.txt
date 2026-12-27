@@ -718,7 +718,6 @@ The backup couldn't be restored. Nothing was changed.	Не удалось вос
 Startup and where the island shows	Запуск и где показывается остров
 About Browline	О Browline
 Claude usage on the closed island	Использование Claude на закрытом острове
-The 5-hour and weekly limits, from Claude Code's status line	Лимиты на 5 часов и на неделю, из строки состояния Claude Code
 It is only for this account and doesn't start with Windows unless you choose so in Settings.	Только для этой учетной записи. Не запускается вместе с Windows, если не выбрать это в параметрах.
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.	Наведите указатель на остров вверху экрана, чтобы открыть его. Все остальное — в его параметрах, например запуск вместе с Windows.
 Browline's glasses, or the Windows logo	Очки Browline или логотип Windows
@@ -835,3 +834,20 @@ Neon	Неон
 Thin	Тонкий
 Clock in colour	Цветные часы
 Off: white, as the other words	Выкл.: белый, как остальной текст
+The 5-hour and weekly limits, asked from Claude Code on this PC	Лимиты на 5 часов и на неделю, по запросу к Claude Code на этом ПК
+Claude limits	Лимиты Claude
+Checking…	Проверка…
+Sign in to Claude	Войдите в Claude
+Claude Code not found	Claude Code не найден
+Claude gave no limits	Claude не сообщил лимиты
+Claude didn't answer	Claude не ответил
+5-hour limit: {}% used	Лимит на 5 часов: использовано {}%
+5-hour limit: {}% used, resets {}	Лимит на 5 часов: использовано {}%, сброс {}
+Weekly limit: {}% used	Недельный лимит: использовано {}%
+Weekly limit: {}% used, resets {}	Недельный лимит: использовано {}%, сброс {}
+Updated just now	Обновлено только что
+Updated {} min ago	Обновлено {} мин назад
+Updated {} h ago	Обновлено {} ч назад
+{}% used	исп. {}%
+Sign in	Войти
+Check now	Проверить

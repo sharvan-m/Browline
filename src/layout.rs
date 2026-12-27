@@ -104,7 +104,7 @@ pub const SLIM_H_MAX: f32 = 12.0;
 
 /// What Claude's usage adds to the idle island, beside the clock.
 pub fn usage_width(cfg: &IslandCfg) -> f32 {
-    if cfg.claude_usage { 118.0 * cfg.clock_scale() } else { 0.0 }
+    if cfg.claude_usage { 178.0 * cfg.clock_scale() } else { 0.0 }
 }
 
 /// Island size in DIPs for a state.
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn claude_usage_widens_only_the_idle_island() {
         let (off, on) = (IslandCfg::default(), IslandCfg { claude_usage: true, ..IslandCfg::default() });
-        assert_eq!(island_size_dip(&on, SizeClass::Idle).0, island_size_dip(&off, SizeClass::Idle).0 + 118.0);
+        assert_eq!(island_size_dip(&on, SizeClass::Idle).0, island_size_dip(&off, SizeClass::Idle).0 + 178.0);
         for size in SizeClass::ALL.into_iter().filter(|s| *s != SizeClass::Idle) {
             assert_eq!(island_size_dip(&on, size), island_size_dip(&off, size));
         }
