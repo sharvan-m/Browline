@@ -940,7 +940,7 @@ impl App {
             News::Shot(Ok(s)) => {
                 use crate::clipboard::watch::{Payload, write};
                 let copied = self.cfg.current.screenshots.copy
-                    && write(self.hwnd(), Payload::Image { png: &s.png, dib: &s.dib }).inspect_err(|e| log::debug(&format!("screenshot copy failed: {e}"))).is_ok();
+                    && write(self.hwnd(), Payload::Image { png: &s.png, dib: &s.dib }, false).inspect_err(|e| log::debug(&format!("screenshot copy failed: {e}"))).is_ok();
                 let detail = if copied { tr("Copied, and kept under Make") } else { tr("Kept under Make") };
                 self.note(tools::panel::GLYPH_SHOT, tr("Screenshot taken"), detail);
             }
@@ -951,7 +951,7 @@ impl App {
             News::Text(Ok(t)) if t.trim().is_empty() => self.note(tools::panel::GLYPH_TROUBLE, tr("No text found"), tr("Try a larger area, or zoom in first")),
             News::Text(Ok(t)) => {
                 use crate::clipboard::watch::{Payload, write};
-                match write(self.hwnd(), Payload::Text(t)) {
+                match write(self.hwnd(), Payload::Text(t), false) {
                     Ok(()) => self.note(tools::panel::GLYPH_TEXT, tr("Text copied"), t.lines().next().unwrap_or_default()),
                     Err(e) => self.push_popup(PopupKind::Error(e.to_string())),
                 }

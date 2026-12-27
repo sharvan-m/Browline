@@ -266,13 +266,13 @@ impl ClipPanel {
     fn copy_back(&mut self, id: u64, hwnd: HWND) -> bool {
         let Some(item) = self.store.items.iter().find(|i| i.id == id).cloned() else { return false };
         let res = match item.kind {
-            ClipKind::Text | ClipKind::Link => watch::write(hwnd, Payload::Text(item.text.as_deref().unwrap_or(""))),
-            ClipKind::Files => watch::write(hwnd, Payload::Files(&item.files)),
+            ClipKind::Text | ClipKind::Link => watch::write(hwnd, Payload::Text(item.text.as_deref().unwrap_or("")), item.private),
+            ClipKind::Files => watch::write(hwnd, Payload::Files(&item.files), item.private),
             ClipKind::Image => {
                 let Some(f) = &item.image_file else { return false };
                 match std::fs::read(dir().join("images").join(f)) {
                     Ok(png) => match imaging::png_to_dib(&png) {
-                        Ok(dib) => watch::write(hwnd, Payload::Image { png: &png, dib: &dib }),
+                        Ok(dib) => watch::write(hwnd, Payload::Image { png: &png, dib: &dib }, item.private),
                         Err(e) => Err(e),
                     },
                     Err(e) => {

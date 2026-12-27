@@ -132,24 +132,17 @@ impl ClipStore {
             .filter(|i| tab.is_none_or(|t| i.kind == t))
             .filter(|i| {
                 q.is_empty()
-                    || !i.private && i.text.as_ref().is_some_and(|t| t.to_lowercase().contains(&q))
-                    || i.files.iter().any(|f| f.to_lowercase().contains(&q))
+                    || !i.private
+                        && (i.text.as_ref().is_some_and(|t| t.to_lowercase().contains(&q)) || i.files.iter().any(|f| f.to_lowercase().contains(&q)))
             })
             .collect()
     }
 
     /// Writes `<path>.tmp`, then renames it over `path`.
-    /// Private text is sealed (DPAPI) first; if sealing fails the text is
-    /// left out rather than written in the clear.
+    /// A private item's text and file names are sealed (DPAPI) first; what
+    /// fails to seal is left out rather than written in the clear.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        let items: Vec<ClipItem> = self
-            .items
-            .iter()
-            .map(|i| match (&i.text, i.private) {
-                (Some(t), true) => ClipItem { text: super::secret::seal(t), ..i.clone() },
-                _ => i.clone(),
-            })
-            .collect();
+        let items: Vec<ClipItem> = self.items.iter().filter_map(|i| if i.private { sealed(i) } else { Some(i.clone()) }).collect();
         let json = serde_json::to_vec(&items).map_err(io::Error::other)?;
         kept::write(path, json)
     }
@@ -161,16 +154,39 @@ impl ClipStore {
             .and_then(|b| serde_json::from_slice::<Vec<ClipItem>>(&b).ok())
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|i| match (&i.text, i.private) {
-                // Unreadable sealed text (another account) is dropped.
-                (Some(t), true) => super::secret::unseal(t).map(|t| ClipItem { text: Some(t), ..i }),
-                _ => Some(i),
-            })
+            .filter_map(|i| if i.private { unsealed(i) } else { Some(i) })
+            // A picture is only ever a file in the pictures folder: a name
+            // that leads anywhere else was not written by us.
+            .filter(|i| i.image_file.as_deref().is_none_or(plain_name))
             .collect();
         let mut s = ClipStore { items, max_unpinned: max };
         s.prune();
         s
     }
+}
+
+/// A file name alone: no folder, drive or way up.
+pub fn plain_name(f: &str) -> bool {
+    !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\', ':']) && !f.chars().any(char::is_control)
+}
+
+/// `None` when file names fail to seal: the item is then not saved at all.
+fn sealed(i: &ClipItem) -> Option<ClipItem> {
+    use super::secret::seal;
+    let files = i.files.iter().map(|f| seal(f)).collect::<Option<Vec<_>>>()?;
+    Some(ClipItem { text: i.text.as_deref().and_then(seal), files, ..i.clone() })
+}
+
+/// `None` when sealed parts can't be read (another account's file). File names
+/// kept before they were sealed (0.6 and older) are read as they are.
+fn unsealed(i: ClipItem) -> Option<ClipItem> {
+    use super::secret::{is_sealed, unseal};
+    let text = match &i.text {
+        Some(t) => Some(unseal(t)?),
+        None => None,
+    };
+    let files = i.files.iter().map(|f| if is_sealed(f) { unseal(f) } else { Some(f.clone()) }).collect::<Option<Vec<_>>>()?;
+    Some(ClipItem { text, files, ..i })
 }
 
 fn same_content(a: &ClipItem, b: &ClipItem) -> bool {
@@ -234,6 +250,49 @@ mod tests {
         assert_eq!(back.items[0].text.as_deref(), Some("hunter2-secret"));
         assert!(back.items[0].private);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn secret_files(id: u64, files: &[&str]) -> ClipItem {
+        ClipItem { id, kind: ClipKind::Files, text: None, files: files.iter().map(|f| f.to_string()).collect(), image_file: None, pinned: false, at_ms: id as i64, private: true, app: None }
+    }
+
+    #[test]
+    fn private_file_names_are_sealed_too_and_older_plain_ones_still_load() {
+        let d = temp_dir("private-files");
+        let path = d.join("clipboard.json");
+        let mut s = ClipStore::new(10);
+        s.add(secret_files(1, &[r"C:\Users\me\tax-2026.pdf"]));
+        s.save(&path).unwrap();
+        let raw = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+        assert!(!raw.contains("tax-2026"), "{raw}");
+        let back = ClipStore::load(&path, 10);
+        assert_eq!(back.items[0].files, vec![r"C:\Users\me\tax-2026.pdf".to_string()]);
+        // As 0.6 wrote them: plain names in a private item.
+        std::fs::write(&path, serde_json::to_vec(&vec![secret_files(2, &["plain.txt"])]).unwrap()).unwrap();
+        assert_eq!(ClipStore::load(&path, 10).items[0].files, vec!["plain.txt".to_string()]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_picture_named_outside_its_folder_is_not_loaded() {
+        assert!(plain_name("1734.png"));
+        for bad in ["", ".", "..", r"..\..\x.png", "../x.png", r"C:\x.png", "C:x.png", "a\nb.png"] {
+            assert!(!plain_name(bad), "{bad:?}");
+        }
+        let d = temp_dir("names");
+        let path = d.join("clipboard.json");
+        std::fs::write(&path, serde_json::to_vec(&vec![image(1, "ok.png"), image(2, r"..\..\evil.png")]).unwrap()).unwrap();
+        let back = ClipStore::load(&path, 10);
+        assert_eq!(back.items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![1]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn search_never_matches_private_file_names() {
+        let mut s = ClipStore::new(10);
+        s.add(secret_files(1, &["passwords.kdbx"]));
+        assert!(s.search("passwords", None).is_empty());
+        assert_eq!(s.search("", None).len(), 1, "still listed");
     }
 
     #[test]

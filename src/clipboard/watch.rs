@@ -149,12 +149,18 @@ fn open(hwnd: HWND) -> bool {
     false
 }
 
+/// Another program says how large its copy is; anything larger is left alone.
+const MAX_BYTES: usize = 256 * 1024 * 1024;
+
 /// Bytes of a clipboard format (the clipboard must be open).
 fn bytes_of(fmt: u32) -> Option<Vec<u8>> {
     unsafe {
         let h = GetClipboardData(fmt).ok()?;
         let g = HGLOBAL(h.0);
         let size = GlobalSize(g);
+        if size > MAX_BYTES {
+            return None;
+        }
         let p = GlobalLock(g) as *const u8;
         if p.is_null() {
             return None;
@@ -317,8 +323,16 @@ pub enum Payload<'a> {
     Image { png: &'a [u8], dib: &'a [u8] },
 }
 
-/// Replaces the clipboard with `p`, marked as ours so it isn't recorded again.
-pub fn write(hwnd: HWND, p: Payload) -> Result<()> {
+/// What marks a private copy, as password managers do, so that Windows'
+/// clipboard history, the cloud clipboard and other clipboard apps leave it
+/// out (GHSA-rfh6-5x47-2vq6).
+fn private_marks() -> [(&'static str, [u8; 4]); 3] {
+    [("ExcludeClipboardContentFromMonitorProcessing", [0; 4]), ("CanIncludeInClipboardHistory", [0; 4]), ("CanUploadToCloudClipboard", [0; 4])]
+}
+
+/// Replaces the clipboard with `p`, marked as ours so it isn't recorded again,
+/// and marked private again when it was copied as private.
+pub fn write(hwnd: HWND, p: Payload, private: bool) -> Result<()> {
     if !open(hwnd) {
         return Err(windows::core::Error::from_thread());
     }
@@ -333,6 +347,11 @@ pub fn write(hwnd: HWND, p: Payload) -> Result<()> {
             Payload::Image { png, dib } => {
                 set(format("PNG"), png)?;
                 set(CF_DIB.0 as u32, dib)?;
+            }
+        }
+        if private {
+            for (name, data) in private_marks() {
+                set(format(name), &data)?;
             }
         }
         set(format(INTERNAL_FORMAT), &[0])
@@ -374,6 +393,16 @@ mod tests {
         for shell in ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"] {
             assert!(!should_paste(true, Some(shell), false), "{shell}");
         }
+    }
+
+    #[test]
+    fn a_private_copy_put_back_is_still_private_to_every_reader() {
+        let names: Vec<String> = private_marks().iter().map(|(n, _)| n.to_string()).collect();
+        // Our own reading of it: private.
+        assert_eq!(capture_decision(false, &names, Some(0), true), Some(true));
+        // Windows' history wants the DWORD 0; others look for the excluding format.
+        assert!(private_marks().iter().all(|(_, d)| *d == [0; 4]));
+        assert!(names.iter().any(|n| PRIVATE_FORMATS.contains(&n.as_str())));
     }
 
     #[test]

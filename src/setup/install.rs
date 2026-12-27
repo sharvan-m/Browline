@@ -2,7 +2,9 @@
 //! removing it. Only for this account: nothing here needs an administrator.
 
 use crate::i18n::{tr, trf};
-use std::io;
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -269,9 +271,43 @@ fn shortcut(dir: &Path) -> windows::core::Result<()> {
 pub fn leave_and_uninstall() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("no folder")?;
-    let copy = std::env::temp_dir().join("Browline-Uninstall.exe");
-    std::fs::write(&copy, this_as(false)?).map_err(|e| e.to_string())?;
+    let (copy, _held) = stage_temp("Browline-Uninstall.exe", &this_as(false)?).map_err(|e| e.to_string())?;
     start_setup(&copy, super::UNINSTALL_FROM, dir)
+}
+
+/// What staged folders are called, so a later start can clear them away.
+pub const STAGED: &str = "Browline-stage-";
+/// Lets other programs read a held file, and no more.
+const SHARE_READ: u32 = 0x1;
+
+/// Writes `bytes` as `name` in a new folder of its own in %TEMP%, and holds it
+/// open so that nothing can change it while it is started (GHSA-rfh6-5x47-2vq6):
+/// a fixed name there could be put in place first, or swapped once written.
+/// Keep the `File` until the program has started.
+pub fn stage_temp(name: &str, bytes: &[u8]) -> io::Result<(PathBuf, File)> {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let dir = std::env::temp_dir().join(format!("{STAGED}{}-{nanos}", std::process::id()));
+    // Not create_dir_all: a folder already there is someone else's.
+    std::fs::create_dir(&dir)?;
+    let path = dir.join(name);
+    OpenOptions::new().write(true).create_new(true).open(&path)?.write_all(bytes)?;
+    let mut held = OpenOptions::new().read(true).share_mode(SHARE_READ).open(&path)?;
+    let mut now = Vec::with_capacity(bytes.len());
+    held.read_to_end(&mut now)?;
+    if now != bytes {
+        return Err(io::Error::other("the staged file changed"));
+    }
+    Ok((path, held))
+}
+
+/// Staged folders that are no longer in use.
+pub fn clear_staged() {
+    let Ok(all) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    for e in all.flatten() {
+        if e.file_name().to_string_lossy().starts_with(STAGED) && e.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
 }
 
 /// Starts the setup `exe` from its own folder, to do `what` with `dir`.
@@ -325,6 +361,27 @@ fn remove_files(dir: &Path, data: bool) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_staged_file_is_new_held_unchanged_and_still_starts() {
+        // A real program, so starting it while held is tried too.
+        let cmd = std::fs::read(r"C:\Windows\System32\cmd.exe").unwrap();
+        let (path, held) = stage_temp("np-stage-test.exe", &cmd).unwrap();
+        let dir = path.parent().unwrap().to_path_buf();
+        assert!(dir.file_name().unwrap().to_string_lossy().starts_with(STAGED));
+        assert_eq!(std::fs::read(&path).unwrap(), cmd);
+        assert!(OpenOptions::new().write(true).open(&path).is_err(), "nobody may change it while held");
+        assert!(std::fs::remove_file(&path).is_err(), "nor take it away");
+        let ran = Command::new(&path).args(["/c", "exit", "0"]).status().unwrap();
+        assert!(ran.success());
+        drop(held);
+        // Each stage is a folder of its own.
+        let (again, held2) = stage_temp("np-stage-test.exe", b"x").unwrap();
+        assert_ne!(again.parent(), Some(dir.as_path()));
+        drop(held2);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(again.parent().unwrap());
+    }
 
     fn folder(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("np-setup-{name}-{}", std::process::id()));

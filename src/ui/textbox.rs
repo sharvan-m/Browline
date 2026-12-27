@@ -192,7 +192,7 @@ impl TextBox {
         if self.text.selection().is_empty() {
             return;
         }
-        if let Err(e) = watch::write(hwnd, Payload::Text(&self.text.selected().replace('\n', "\r\n"))) {
+        if let Err(e) = watch::write(hwnd, Payload::Text(&self.text.selected().replace('\n', "\r\n")), false) {
             log::debug(&format!("copying from a note failed: {e}"));
         }
     }

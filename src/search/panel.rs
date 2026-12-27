@@ -279,7 +279,7 @@ fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
 
 /// False when the clipboard couldn't be had.
 fn copy_answer(answer: &str, hwnd: windows::Win32::Foundation::HWND) -> bool {
-    match write(hwnd, Payload::Text(answer)) {
+    match write(hwnd, Payload::Text(answer), false) {
         Ok(()) => true,
         Err(e) => {
             log::debug(&format!("copying the answer failed: {e}"));

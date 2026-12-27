@@ -4,7 +4,8 @@
 //! written straight into config.toml, which the island already watches, so
 //! it applies live.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
@@ -19,14 +20,14 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, KillTimer, SetTimer, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_APP, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
@@ -85,7 +86,22 @@ const MK_LBUTTON: usize = 0x0001;
 thread_local! {
     /// The open window, so the tray brings it forward instead of opening a second.
     static OPEN: Cell<isize> = const { Cell::new(0) };
+    /// True while `Win::handle` runs. Windows calls the window again from
+    /// inside it (SetWindowPos, ReleaseCapture), and a second `&mut Win` then
+    /// would alias the first (GHSA-rfh6-5x47-2vq6).
+    static BUSY: Cell<bool> = const { Cell::new(false) };
+    /// Messages that came while busy, handled as soon as it is done.
+    static LATER: RefCell<VecDeque<(u32, WPARAM, LPARAM)>> = const { RefCell::new(VecDeque::new()) };
+    /// The window's state when it was destroyed while busy: freed once
+    /// `handle` has returned.
+    static DOOMED: Cell<*mut Win> = const { Cell::new(std::ptr::null_mut()) };
 }
+
+/// What `refresh` and `reread` ask for, as messages so they wait their turn.
+const WM_REDRAW_NOW: u32 = WM_APP + 1;
+const WM_REREAD_NOW: u32 = WM_APP + 2;
+/// Enough for a resize's nested messages; anything past it is dropped.
+const MAX_LATER: usize = 64;
 
 #[derive(Clone, Debug)]
 enum Hit {
@@ -188,17 +204,18 @@ pub fn is_open() -> bool {
 
 /// Something it shows has changed elsewhere.
 pub fn refresh() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
-        w.redraw();
-    }
+    tell(WM_REDRAW_NOW);
 }
 
 /// The settings themselves mean something else now.
 pub fn reread() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
-        w.view.cfg = read_config();
-        w.retitle();
-        w.redraw();
+    tell(WM_REREAD_NOW);
+}
+
+fn tell(msg: u32) {
+    let open = OPEN.get();
+    if open != 0 {
+        let _ = run(HWND(open as *mut _), msg, WPARAM(0), LPARAM(0));
     }
 }
 
@@ -242,9 +259,7 @@ fn create(dev: &RenderDevice) -> Result<()> {
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         raise(hwnd);
-        if let Some(w) = state(hwnd) {
-            w.layout();
-        }
+        let _ = run(hwnd, WM_SIZE, WPARAM(0), LPARAM(0));
     }
     Ok(())
 }
@@ -281,7 +296,8 @@ pub fn glass(hwnd: HWND) {
 fn state(hwnd: HWND) -> Option<&'static mut Win> {
     let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
     // SAFETY: set from Box::into_raw in `create`, cleared in WM_NCDESTROY; only
-    // this window's procedure (one UI thread) touches it.
+    // `run` calls this, on the one UI thread, and `BUSY` keeps it to one
+    // `&mut Win` at a time.
     unsafe { p.as_mut() }
 }
 
@@ -289,7 +305,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut Win;
         if !p.is_null() {
-            drop(unsafe { Box::from_raw(p) });
+            if BUSY.get() {
+                DOOMED.set(p);
+            } else {
+                drop(unsafe { Box::from_raw(p) });
+            }
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
@@ -301,10 +321,48 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.y = (MIN_H * scale) as i32;
         return LRESULT(0);
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        // Outside `handle`: destroying frees the `Win` it would be using.
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
+    run(hwnd, msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) })
+}
+
+/// Hands one message to the window, or keeps it for later when the window is
+/// in the middle of another; `None` leaves it to Windows.
+fn run(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+    if BUSY.get() {
+        // Only what `handle` does something with; Windows does the rest now.
+        // (WM_DPICHANGED's lparam points at a RECT that is gone by then.)
+        if matches!(msg, WM_SIZE | WM_CAPTURECHANGED | WM_ACTIVATE | WM_TIMER | WM_REDRAW_NOW | WM_REREAD_NOW) {
+            LATER.with_borrow_mut(|q| q.push_back((msg, wparam, lparam)));
+        }
+        return None;
+    }
+    BUSY.set(true);
+    let answer = state(hwnd).and_then(|w| w.handle(msg, wparam, lparam));
+    for _ in 0..MAX_LATER {
+        let Some((m, w, l)) = LATER.with_borrow_mut(|q| q.pop_front()) else { break };
+        // Losing the mouse is old news once a new drag has taken it again.
+        if m == WM_CAPTURECHANGED && unsafe { GetCapture() } == hwnd {
+            continue;
+        }
+        if let Some(win) = state(hwnd) {
+            let _ = win.handle(m, w, l);
+        }
+    }
+    LATER.with_borrow_mut(|q| q.clear());
+    BUSY.set(false);
+    let doomed = DOOMED.replace(std::ptr::null_mut());
+    if !doomed.is_null() {
+        // SAFETY: from Box::into_raw in `create`, taken out of the window in
+        // WM_NCDESTROY, and no `&mut Win` is left now.
+        drop(unsafe { Box::from_raw(doomed) });
+    }
+    answer
 }
 
 impl Win {
@@ -455,9 +513,12 @@ impl Win {
                 }
                 self.redraw();
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
+            WM_REDRAW_NOW => self.redraw(),
+            WM_REREAD_NOW => {
+                self.view.cfg = read_config();
+                self.retitle();
+                self.redraw();
+            }
             _ => return None,
         }
         Some(LRESULT(0))

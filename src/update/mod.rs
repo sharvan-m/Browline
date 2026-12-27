@@ -180,9 +180,8 @@ pub fn install() -> Result<(), String> {
         check_now();
         return Err(tr("The update is being fetched again").into());
     };
-    // Outside our folder, which it works on.
-    let setup = std::env::temp_dir().join(SETUP);
-    std::fs::write(&setup, file).map_err(|e| e.to_string())?;
+    // Outside our folder, which it works on; held unchanged until it runs.
+    let (setup, _held) = install::stage_temp(SETUP, &file).map_err(|e| e.to_string())?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("no folder")?;
     let from = folder().join("from.txt");
@@ -215,6 +214,8 @@ pub fn finish() -> Option<Finished> {
     net::spawn("update-tidy", move || {
         // The setup that started us is about to end.
         for _ in 0..20 {
+            install::clear_staged();
+            // Where 0.6 and older put it.
             let setup = std::env::temp_dir().join(SETUP);
             if (!setup.exists() || std::fs::remove_file(&setup).is_ok()) && std::fs::remove_dir_all(&dir).is_ok() {
                 return;

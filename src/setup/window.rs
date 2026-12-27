@@ -193,6 +193,11 @@ fn centre(hwnd: HWND, dpi: u32) {
     }
 }
 
+thread_local! {
+    /// While `Win::handle` runs.
+    static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn state(hwnd: HWND) -> Option<&'static mut Win> {
     let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
     // SAFETY: set from Box::into_raw in `create`, cleared in WM_NCDESTROY; only
@@ -226,7 +231,16 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             }
             LRESULT(0)
         }
-        _ => state(hwnd).and_then(|w| w.handle(msg, wparam, lparam)).unwrap_or_else(usual),
+        // Windows calls again from inside `handle` (moving to a screen of
+        // another scale sizes the window): a second `&mut Win` would alias the
+        // first. What it would do, `handle` does itself when it goes on.
+        _ if BUSY.get() => usual(),
+        _ => {
+            BUSY.set(true);
+            let done = state(hwnd).and_then(|w| w.handle(msg, wparam, lparam));
+            BUSY.set(false);
+            done.unwrap_or_else(usual)
+        }
     }
 }
 

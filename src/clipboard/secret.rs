@@ -42,10 +42,16 @@ pub fn seal(text: &str) -> Option<String> {
     Some(format!("{PREFIX}{}", bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()))
 }
 
+/// True for what `seal` made.
+pub fn is_sealed(s: &str) -> bool {
+    s.starts_with(PREFIX)
+}
+
 /// Decrypts what `seal` made; `None` for anything else or another user's data.
 pub fn unseal(sealed: &str) -> Option<String> {
     let hex = sealed.strip_prefix(PREFIX)?;
-    if hex.len() % 2 != 0 {
+    // Not ASCII: slicing two bytes at a time could split a character.
+    if hex.len() % 2 != 0 || !hex.is_ascii() {
         return None;
     }
     let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok()).collect::<Option<_>>()?;
@@ -68,6 +74,8 @@ mod tests {
     fn unseal_rejects_tampered_or_plain_text() {
         assert_eq!(unseal("hunter2"), None);
         assert_eq!(unseal("dpapi:zz"), None);
+        // Two bytes that are half of two characters: no panic, just None.
+        assert_eq!(unseal("dpapi:a\u{e9}a"), None);
         let mut s = seal("x").unwrap();
         // Always a different last byte (it can already be 00).
         let tail = if s.ends_with("00") { "ff" } else { "00" };
