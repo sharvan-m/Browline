@@ -1025,3 +1025,5 @@ A ring for the battery of Bluetooth headphones, mice and keyboards that say how 
 What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	네트워크, 소리, 배터리 클릭으로 여는 것: Browline 패널, 아일랜드 또는 Windows의 것
 Win+A opens Adjust	Win+A로 ‘조절’ 열기
 Off: Win+A opens Windows' quick settings again	끔: Win+A가 다시 Windows의 빠른 설정을 엽니다
+Three-finger swipe	세 손가락 살짝 밀기
+Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	밀어서 고르고 떼면 전환됩니다. 먼저 Windows 터치 패드 설정에서 세 손가락 살짝 밀기를 ‘없음’으로 바꾸세요

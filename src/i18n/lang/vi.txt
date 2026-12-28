@@ -1025,3 +1025,5 @@ A ring for the battery of Bluetooth headphones, mice and keyboards that say how 
 What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	Nhấp vào mạng, âm thanh hoặc pin sẽ mở: bảng của Browline, đảo, hoặc của Windows
 Win+A opens Adjust	Win+A mở “Điều chỉnh”
 Off: Win+A opens Windows' quick settings again	Tắt: Win+A lại mở cài đặt nhanh của Windows
+Three-finger swipe	Vuốt ba ngón
+Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Trượt để chọn, nhấc lên để chuyển. Trước tiên hãy đặt thao tác vuốt ba ngón thành “Không có gì” trong cài đặt bàn di chuột của Windows

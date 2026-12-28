@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::WindowsAndMessaging::{
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, 
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WM_APP, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
@@ -67,6 +67,7 @@ struct LineUp {
     shown: Option<Shown>,
     // The hook first, then the thread it talks to.
     _hook: KeyHook,
+    _touch: Option<super::touch::Touch>,
     _worker: Worker,
 }
 
@@ -85,6 +86,9 @@ pub fn sync(cfg: &Config, dev: &RenderDevice) {
         if let Some(l) = l.as_mut() {
             l.theme = cfg.active_theme().clone();
             l.pace = cfg.taskbar.speed.pace();
+            if cfg.recent.swipe != l._touch.is_some() {
+                l._touch = if cfg.recent.swipe { super::touch::Touch::start() } else { None };
+            }
             return None;
         }
         match LineUp::start(cfg, dev) {
@@ -151,6 +155,7 @@ impl LineUp {
         let (hook, worker) = keys.inspect_err(|_| unsafe {
             let _ = DestroyWindow(hwnd);
         })?;
+        let touch = if cfg.recent.swipe { super::touch::Touch::start() } else { None };
         Ok(LineUp {
             hwnd,
             dev: dev.clone(),
@@ -160,6 +165,7 @@ impl LineUp {
             icons: IconCache::default(),
             shown: None,
             _hook: hook,
+            _touch: touch,
             _worker: worker,
         })
     }
@@ -473,7 +479,24 @@ fn dense(theme: &Theme) -> Theme {
 const LARGE_ICON: f32 = 48.0;
 
 fn picture_of(on: HWND, w: &Item) -> Option<Thumb> {
-    if w.minimised { None } else { Thumb::new(on, HWND(w.hwnd as *mut _)).filter(|t| t.source_size().is_some()) }
+    let hwnd = HWND(w.hwnd as *mut _);
+    let t = Thumb::new(on, hwnd)?;
+    let size = t.source_size()?;
+    // Of a minimised one Windows has the last picture, or only a small stub.
+    (!w.minimised || is_whole(size, usual_size(hwnd)?)).then_some(t)
+}
+
+/// How large a window is when it isn't minimised.
+fn usual_size(h: HWND) -> Option<(f32, f32)> {
+    let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { GetWindowPlacement(h, &mut p) }.ok()?;
+    let r = p.rcNormalPosition;
+    Some(((r.right - r.left) as f32, (r.bottom - r.top) as f32))
+}
+
+/// The numbers can be of screens with another scale: not to the pixel.
+fn is_whole(picture: (f32, f32), usual: (f32, f32)) -> bool {
+    picture.0 >= usual.0 * 0.5 && picture.1 >= usual.1 * 0.5
 }
 
 fn shapes(view: &View, pictures: &HashMap<isize, Option<Thumb>>) -> Vec<f32> {
@@ -594,6 +617,13 @@ mod tests {
                 paint(p, s.size, &tiles, brow, &view, &theme);
             });
         });
+    }
+
+    #[test]
+    fn a_minimised_windows_stub_is_no_picture() {
+        assert!(is_whole((1920.0, 1080.0), (1067.0, 800.0)), "it was maximised");
+        assert!(is_whole((900.0, 640.0), (1125.0, 800.0)), "another scale");
+        assert!(!is_whole((199.0, 34.0), (1125.0, 800.0)));
     }
 
     #[test]

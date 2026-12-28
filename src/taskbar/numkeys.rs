@@ -2,7 +2,8 @@
 //! new window), and Win+A for Adjust. Windows' own taskbar keeps these keys
 //! even while hidden and counts by its own order, so one low-level keyboard
 //! hook on a thread of its own takes them first. Every other key passes
-//! straight through, and so do keys that programs send, ours too.
+//! straight through, and so do those Browline sends itself. Keys sent by
+//! others count: a touchpad tap can be set to press Win+A.
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -12,7 +13,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN,
     VK_MENU, VK_RWIN, VK_SHIFT,
 };
-use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLKHF_UP, PostMessageW};
+use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_UP, PostMessageW};
 
 use crate::events::{AppEvent, EventSender, WM_APP_NUMBER};
 use crate::window::keyhook::KeyHook;
@@ -198,7 +199,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
         // SAFETY: for HC_ACTION, lParam points to the key's KBDLLHOOKSTRUCT.
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
         let ours = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode) || k.vkCode == u32::from(b'A');
-        if ours && k.flags.0 & LLKHF_INJECTED.0 == 0 {
+        if ours && k.dwExtraInfo != crate::controls::system::OURS {
             let to = WIN_A.lock().ok().and_then(|t| t.clone());
             let target = TARGET.load(Ordering::Relaxed);
             let takes = Takes { digits: target != 0, win_a: to.is_some() };

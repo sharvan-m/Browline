@@ -943,11 +943,14 @@ pub struct RecentCfg {
     pub enabled: bool,
     /// Alt and the key above Tab: the windows of the app in front.
     pub same_app: bool,
+    /// Three-finger swipes on the touchpad open it too, if Windows is set to
+    /// leave them alone.
+    pub swipe: bool,
 }
 
 impl Default for RecentCfg {
     fn default() -> Self {
-        Self { enabled: false, same_app: true }
+        Self { enabled: false, same_app: true, swipe: true }
     }
 }
 

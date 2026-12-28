@@ -680,6 +680,7 @@ Sign-in options
 Simple
 Size
 Slide away
+Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings
 Slowed down
 Small jobs that Browline does by itself, each time something happens
 Snow
@@ -796,6 +797,7 @@ This is no Browline backup, or it is damaged.
 This is the newest
 This needs Microsoft Office or LibreOffice
 This replaces your settings, notes, tasks and reminders.
+Three-finger swipe
 Thunderstorm
 Time's up
 Timer

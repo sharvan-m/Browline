@@ -40,13 +40,16 @@ pub fn key_sequence(keys: &[u16]) -> Vec<(u16, bool)> {
     keys.iter().map(|k| (*k, false)).chain(keys.iter().rev().map(|k| (*k, true))).collect()
 }
 
+/// Marks the keys we send: our own hooks leave those to Windows.
+pub const OURS: usize = 0x42_52_4F_57;
+
 pub fn send_keys(keys: &[u16]) {
     let inputs: Vec<INPUT> = key_sequence(keys)
         .into_iter()
         .map(|(vk, up)| INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
-                ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() },
+                ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, dwExtraInfo: OURS, ..Default::default() },
             },
         })
         .collect();

@@ -1025,3 +1025,5 @@ A ring for the battery of Bluetooth headphones, mice and keyboards that say how 
 What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	Что открывает щелчок по сети, звуку или батарее: панель Browline, остров или панель Windows
 Win+A opens Adjust	Win+A открывает «Настроить»
 Off: Win+A opens Windows' quick settings again	Выкл.: Win+A снова открывает быстрые настройки Windows
+Three-finger swipe	Жест тремя пальцами
+Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Ведите, чтобы выбрать, отпустите, чтобы перейти. Сначала выберите «Ничего» для жестов тремя пальцами в параметрах сенсорной панели Windows

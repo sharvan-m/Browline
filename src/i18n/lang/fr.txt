@@ -1025,3 +1025,5 @@ A ring for the battery of Bluetooth headphones, mice and keyboards that say how 
 What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	Ce qu'ouvre un clic sur le réseau, le son ou la batterie : le panneau de Browline, l'île ou celui de Windows
 Win+A opens Adjust	Win+A ouvre « Régler »
 Off: Win+A opens Windows' quick settings again	Désactivé : Win+A ouvre de nouveau les paramètres rapides de Windows
+Three-finger swipe	Balayage à trois doigts
+Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Glissez pour choisir, levez pour changer. Réglez d'abord les balayages à trois doigts sur « Rien » dans les paramètres du pavé tactile de Windows

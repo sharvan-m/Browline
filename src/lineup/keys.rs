@@ -33,6 +33,9 @@ pub enum Say {
     /// Alt went down: is the worker there, and may it open? It answers with
     /// this number.
     Ready(u32),
+    /// Three fingers on the touchpad (see `touch`): as Alt+Tab, but nobody
+    /// holds Alt.
+    Swipe,
 }
 
 pub const SAY: u32 = WM_APP + 1;
@@ -45,6 +48,7 @@ impl Say {
             Say::Key { vk, scan, shift } => (3, isize::from(shift) | (vk as isize) << 1 | (scan as isize) << 17),
             Say::Commit => (4, 0),
             Say::Ready(n) => (5, n as isize),
+            Say::Swipe => (6, 0),
         }
     }
 
@@ -56,6 +60,7 @@ impl Say {
             3 => Say::Key { shift: a, vk: (v >> 1) as u16, scan: (v >> 17) as u16 },
             4 => Say::Commit,
             5 => Say::Ready(v as u32),
+            6 => Say::Swipe,
             _ => return None,
         })
     }
@@ -170,8 +175,8 @@ const STUCK_MS: u64 = 250;
 pub struct Line {
     /// The worker's thread; 0 while there is none.
     pub worker: AtomicU32,
-    /// The choice that is going on, by number; 0: none. Only the hook begins
-    /// one. It ends it as Alt comes up, without waiting for the worker, so
+    /// The choice that is going on, by number; 0: none. The hook or the
+    /// touchpad begins one. The hook ends it as Alt comes up, without waiting for the worker, so
     /// the keyboard is free again whatever that one does.
     open: AtomicU32,
     /// The newest choice, going on or not.
@@ -247,6 +252,34 @@ impl Line {
         told
     }
 
+    /// The number of a new choice.
+    fn next(&self) -> u32 {
+        let after = |n: u32| (n.wrapping_add(1) & 0xFF_FFFF).max(1);
+        after(self.newest.try_update(Ordering::AcqRel, Ordering::Acquire, |n| Some(after(n))).unwrap_or_default())
+    }
+
+    /// Opens it without the keyboard; its number. None: it is open already,
+    /// a game holds the screen, or nobody is there.
+    pub fn begin(&self, say: Say, now: u64) -> Option<u32> {
+        if self.worker.load(Ordering::Relaxed) == 0 || self.game.load(Ordering::Acquire) || self.stuck(now) {
+            return None;
+        }
+        let n = self.next();
+        self.open.compare_exchange(0, n, Ordering::AcqRel, Ordering::Relaxed).ok()?;
+        if !self.send(say, n, now) {
+            self.close(n);
+            return None;
+        }
+        Some(n)
+    }
+
+    /// Something for choice `n`, while it goes on.
+    pub fn tell(&self, say: Say, n: u32, now: u64) {
+        if self.is_open(n) {
+            self.send(say, n, now);
+        }
+    }
+
     /// One key: whether it goes no further. Never waits. `nothing` presses
     /// the key that means nothing.
     pub fn hear(&self, keys: &mut Keys, k: Press, now: u64, mods: impl Fn() -> Mods, may: impl Fn(bool) -> bool, nothing: impl FnOnce()) -> bool {
@@ -265,9 +298,7 @@ impl Line {
         let (taken, say) = keys.press(k, n != 0, mods, |same| !stuck && self.ready() && may(same));
         let Some(say) = say else { return taken };
         if let Say::Start { .. } = say {
-            n = self.newest.load(Ordering::Relaxed).wrapping_add(1) & 0xFF_FFFF;
-            n = n.max(1);
-            self.newest.store(n, Ordering::Relaxed);
+            n = self.next();
             self.open.store(n, Ordering::Release);
         }
         let told = self.send(say, n, now);
@@ -486,7 +517,7 @@ mod tests {
     fn what_is_said_survives_the_way() {
         for s in [
             Say::Start { back: true, same: false }, Say::Start { back: false, same: true }, Say::Step { back: true, held: true },
-            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit, Say::Ready(7),
+            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit, Say::Ready(7), Say::Swipe,
         ] {
             let (a, b) = s.pack();
             assert_eq!(Say::unpack(a, b), Some(s));

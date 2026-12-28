@@ -172,6 +172,10 @@ too. Choose one in **Settings, Look**.
 | Space on a file in Explorer | Preview |
 | Alt+Tab, and Alt with the key above Tab | Your windows, and those of one app (when switched on) |
 
+With Browline's Alt+Tab switched on, three fingers on the touchpad open it too: slide
+to choose, lift to switch. Windows has its own answer to that swipe, so first set **Three-finger
+gestures, Swipes** to **Nothing** in Windows' touchpad settings.
+
 You can change or switch off the Find and screenshot keys in Settings, and give Win+A
 back to Windows.
 

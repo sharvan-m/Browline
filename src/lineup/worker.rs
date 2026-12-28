@@ -30,7 +30,7 @@ const SHOW_AFTER: Duration = Duration::from_millis(120);
 const LOOK: Duration = Duration::from_millis(100);
 /// Nothing drawn this long after it was asked for: Windows' own switcher is
 /// better for a while.
-const NOT_SHOWN: Duration = Duration::from_millis(900);
+const NOT_SHOWN: Duration = Duration::from_millis(2500);
 
 /// From the window: a click on a window, a middle click, the wheel.
 pub const PICK: u32 = WM_APP + 2;
@@ -261,6 +261,14 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
                     line.close(number);
                 }
             }
+            (Some(Say::Swipe), _) => {
+                let number = (a >> 8) as u32;
+                leave(line, world, choice);
+                *choice = Choice::begin(world, number, false, false).map(|c| Choice { swipe: true, ..c });
+                if choice.is_none() {
+                    line.close(number);
+                }
+            }
             // Of a choice that is over.
             (_, Some(c)) if c.number != (a >> 8) as u32 => {}
             (Some(Say::Commit), Some(_)) if late > TOO_LATE => leave(line, world, choice),
@@ -338,6 +346,8 @@ fn written(vk: u16, scan: u16, shift: bool, keyboard: isize) -> Option<char> {
 struct Choice {
     /// The hook's number for it.
     number: u32,
+    /// Fingers on the touchpad hold it open, not Alt.
+    swipe: bool,
     /// Every window, by last use.
     all: Vec<Item>,
     /// How many of them have their name.
@@ -371,6 +381,7 @@ impl Choice {
         let thread = unsafe { GetWindowThreadProcessId(HWND(front as *mut _), None) };
         Some(Choice {
             number,
+            swipe: false,
             left: (0..all.len()).collect(),
             chosen: order::first(all.len(), one_in_front, back),
             all,
@@ -400,7 +411,7 @@ impl Choice {
     fn look(&mut self, line: &Line, world: &impl World) -> Option<Duration> {
         // Let go where the hook can't hear it (the lock screen), or another
         // window came forward meanwhile.
-        if !world.alt() || !line.is_open(self.number) || world.front() != self.front {
+        if !(world.alt() || self.swipe) || !line.is_open(self.number) || world.front() != self.front {
             return None;
         }
         let Some(asked) = self.asked else {
@@ -413,7 +424,7 @@ impl Choice {
             return Some(LOOK);
         };
         if !world.is_shown() && asked.elapsed() > NOT_SHOWN {
-            log::debug("line-up: nothing was drawn");
+            log::keep("line-up: nothing was drawn");
             world.failed();
             return None;
         }
@@ -804,6 +815,28 @@ mod tests {
             assert!(!press(&mut d, ALT, true));
             drop(hold);
             d.until("it switches", |s| s.went_to == [2]);
+            d.free();
+        });
+    }
+
+    #[test]
+    fn a_swipe_chooses_and_switches_without_alt() {
+        within(LIMIT, || {
+            let mut d = Desk::new(4);
+            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
+            assert!(d.line.begin(Say::Swipe, now_ms()).is_none(), "one at a time");
+            d.until("it is shown", |s| s.shown);
+            d.line.tell(Say::Step { back: false, held: true }, n, now_ms());
+            d.line.tell(Say::Commit, n, now_ms());
+            d.line.close(n);
+            d.until("it switches", |s| s.went_to == [3] && !s.shown);
+            d.free();
+            // Never mind: nothing changes.
+            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
+            d.until("it is shown", |s| s.shown);
+            d.line.close(n);
+            d.until("it goes away", |s| !s.shown);
+            assert_eq!(d.pc.see(|s| s.went_to.len()), 1);
             d.free();
         });
     }

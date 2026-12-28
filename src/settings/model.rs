@@ -647,6 +647,11 @@ pub fn pages() -> Vec<Page> {
                     toggle("recent", "enabled", |c| c.recent.enabled),
                 ),
                 row(k!("One app's windows"), k!("Alt and the key above Tab"), toggle("recent", "same_app", |c| c.recent.same_app)),
+                row(
+                    k!("Three-finger swipe"),
+                    k!("Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings"),
+                    toggle("recent", "swipe", |c| c.recent.swipe),
+                ),
             ],
         },
         Page {

@@ -1,0 +1,481 @@
+//! Three fingers on the touchpad open the switcher: sliding on chooses,
+//! lifting them switches. Windows keeps its own three-finger swipes unless
+//! they are set to "Nothing" in its touchpad settings; only then are they
+//! taken here, so there are never two switchers. Those settings are read,
+//! never changed.
+//!
+//! A thread of its own hears the touchpad (raw input), and only while a
+//! swipe is ours: otherwise it sleeps until the settings change.
+
+use std::collections::HashMap;
+use std::sync::mpsc::Sender;
+use std::thread::JoinHandle;
+
+use windows::Win32::Devices::HumanInterfaceDevice::{
+    HIDP_CAPS, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS, HidP_GetCaps, HidP_GetUsageValue, HidP_GetUsages, HidP_GetValueCaps, HidP_Input, PHIDP_PREPARSED_DATA,
+};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WPARAM};
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, KEY_QUERY_VALUE, REG_NOTIFY_CHANGE_LAST_SET, RRF_RT_REG_DWORD, RegCloseKey, RegGetValueW, RegNotifyChangeKeyValue,
+    RegOpenKeyExW,
+};
+use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, INFINITE};
+use windows::Win32::UI::Input::{
+    GetRawInputData, GetRawInputDeviceInfoW, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
+    RIDI_PREPARSEDDATA, RIM_TYPEHID, RegisterRawInputDevices,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DestroyWindow, DispatchMessageW, HWND_MESSAGE, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_NOREMOVE, PM_REMOVE,
+    PeekMessageW, PostThreadMessageW, QS_ALLINPUT, WINDOW_EX_STYLE, WINDOW_STYLE, WM_INPUT, WM_QUIT,
+};
+use windows::core::{PCWSTR, w};
+
+use super::keys::{LINE, Say};
+use crate::log;
+use crate::ui::glide::now_ms;
+
+const KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad");
+
+/// Which three-finger swipes Windows leaves alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Ways {
+    sideways: bool,
+    up: bool,
+}
+
+/// `get` reads one of the touchpad's settings; 0 is "Nothing".
+fn ways(get: impl Fn(PCWSTR) -> Option<u32>) -> Ways {
+    let nothing = |v| get(v) == Some(0);
+    let none = nothing(w!("ThreeFingerSlideEnabled"));
+    Ways { sideways: none || nothing(w!("ThreeFingerLeft")) && nothing(w!("ThreeFingerRight")), up: none || nothing(w!("ThreeFingerUp")) }
+}
+
+/// This far (of the pad's width) and it is a swipe.
+const OPENS: f32 = 0.06;
+/// From one window to the next.
+const STEP: f32 = 0.09;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Out {
+    Open,
+    Step { back: bool },
+    /// The fingers were lifted.
+    Commit,
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Track {
+    #[default]
+    Idle,
+    /// Three fingers lie there, since this place.
+    Three(f32, f32),
+    /// It is open; the last step was made here.
+    Open(f32),
+    /// Something else, until every finger is lifted.
+    Over,
+}
+
+impl Track {
+    /// `n` fingers are down, their middle at `x`, `y` (of the pad's width,
+    /// from the top left).
+    fn feed(&mut self, n: usize, x: f32, y: f32, ways: Ways) -> Option<Out> {
+        match (*self, n) {
+            (Track::Open(_), n) if n < 3 => {
+                *self = if n == 0 { Track::Idle } else { Track::Over };
+                return Some(Out::Commit);
+            }
+            (_, 0) => *self = Track::Idle,
+            (Track::Idle, 3) => *self = Track::Three(x, y),
+            (Track::Idle, 1 | 2) | (Track::Over, _) => {}
+            (Track::Three(sx, sy), 3) => {
+                let (dx, dy) = (x - sx, y - sy);
+                let sideways = dx.abs() > dy.abs();
+                if dx.abs().max(dy.abs()) < OPENS {
+                    return None;
+                }
+                if sideways && ways.sideways || !sideways && dy < 0.0 && ways.up {
+                    *self = Track::Open(x);
+                    return Some(Out::Open);
+                }
+                *self = Track::Over;
+            }
+            (Track::Open(at), 3) => {
+                let d = x - at;
+                if d.abs() >= STEP {
+                    *self = Track::Open(at + STEP.copysign(d));
+                    return Some(Out::Step { back: d < 0.0 });
+                }
+            }
+            (was, _) => {
+                *self = Track::Over;
+                return matches!(was, Track::Open(_)).then_some(Out::Cancel);
+            }
+        }
+        None
+    }
+}
+
+/// Every finger of one moment: some pads send them in several reports, of
+/// which only the first says how many there are.
+#[derive(Default)]
+struct Frame {
+    want: usize,
+    /// Touching, and where.
+    got: Vec<(bool, f32, f32)>,
+}
+
+impl Frame {
+    /// One report: how many fingers it says there are, and those it has.
+    /// The number of touching ones and their middle, once all are there.
+    fn add(&mut self, count: usize, fingers: impl Iterator<Item = (bool, f32, f32)>) -> Option<(usize, f32, f32)> {
+        if count > 0 {
+            self.want = count;
+            self.got.clear();
+        }
+        if self.want == 0 {
+            return None;
+        }
+        self.got.extend(fingers.take(self.want - self.got.len()));
+        if self.got.len() < self.want {
+            return None;
+        }
+        self.want = 0;
+        let on: Vec<_> = self.got.iter().filter(|f| f.0).collect();
+        let n = on.len().max(1) as f32;
+        Some((on.len(), on.iter().map(|f| f.1).sum::<f32>() / n, on.iter().map(|f| f.2).sum::<f32>() / n))
+    }
+}
+
+const GENERIC: u16 = 0x01;
+const X: u16 = 0x30;
+const Y: u16 = 0x31;
+const DIGITIZER: u16 = 0x0D;
+const TOUCHPAD: u16 = 0x05;
+const TIP: u16 = 0x42;
+const CONTACTS: u16 = 0x54;
+
+/// How one touchpad writes its reports.
+struct Pad {
+    /// Windows' description of them (u64: aligned).
+    about: Vec<u64>,
+    /// Where each finger is in a report.
+    fingers: Vec<u16>,
+    /// The largest x: both ways are measured by it.
+    wide: f32,
+    /// How y is scaled to x.
+    tall: f32,
+}
+
+impl Pad {
+    fn of(device: HANDLE) -> Option<Pad> {
+        let mut size = 0u32;
+        unsafe { GetRawInputDeviceInfoW(Some(device), RIDI_PREPARSEDDATA, None, &mut size) };
+        if size == 0 {
+            return None;
+        }
+        let mut about = vec![0u64; (size as usize).div_ceil(8)];
+        if unsafe { GetRawInputDeviceInfoW(Some(device), RIDI_PREPARSEDDATA, Some(about.as_mut_ptr().cast()), &mut size) } == u32::MAX {
+            return None;
+        }
+        let data = PHIDP_PREPARSED_DATA(about.as_ptr() as isize);
+        let mut caps = HIDP_CAPS::default();
+        if unsafe { HidP_GetCaps(data, &mut caps) } != HIDP_STATUS_SUCCESS {
+            return None;
+        }
+        let mut n = caps.NumberInputValueCaps;
+        let mut values = vec![HIDP_VALUE_CAPS::default(); usize::from(n)];
+        if n == 0 || unsafe { HidP_GetValueCaps(HidP_Input, values.as_mut_ptr(), &mut n, data) } != HIDP_STATUS_SUCCESS {
+            return None;
+        }
+        values.truncate(usize::from(n));
+        // SAFETY: a range's first usage lies where the only one does.
+        let is = |v: &HIDP_VALUE_CAPS, usage| v.UsagePage == GENERIC && unsafe { v.Anonymous.NotRange.Usage } == usage;
+        let x = values.iter().find(|v| is(v, X))?;
+        let y = values.iter().find(|v| is(v, Y))?;
+        let mut fingers: Vec<u16> = values.iter().filter(|v| is(v, X)).map(|v| v.LinkCollection).collect();
+        fingers.sort_unstable();
+        let (wide, high) = (x.LogicalMax as f32, y.LogicalMax as f32);
+        if wide <= 0.0 || high <= 0.0 {
+            return None;
+        }
+        // As long as it is wide, if the pad says how large it is.
+        let real = |v: &HIDP_VALUE_CAPS| v.PhysicalMax as f32;
+        let tall = if real(x) > 0.0 && real(y) > 0.0 { real(y) / real(x) / high } else { 1.0 / wide };
+        Some(Pad { about, fingers, wide, tall })
+    }
+
+    fn data(&self) -> PHIDP_PREPARSED_DATA {
+        PHIDP_PREPARSED_DATA(self.about.as_ptr() as isize)
+    }
+
+    fn value(&self, page: u16, link: u16, usage: u16, report: &[u8]) -> Option<u32> {
+        let mut v = 0;
+        (unsafe { HidP_GetUsageValue(HidP_Input, page, Some(link), usage, &mut v, self.data(), report) } == HIDP_STATUS_SUCCESS).then_some(v)
+    }
+
+    fn finger(&self, link: u16, report: &mut [u8]) -> Option<(bool, f32, f32)> {
+        let x = self.value(GENERIC, link, X, report)? as f32 / self.wide;
+        let y = self.value(GENERIC, link, Y, report)? as f32 * self.tall;
+        let mut on = [0u16; 8];
+        let mut n = on.len() as u32;
+        let ok = unsafe { HidP_GetUsages(HidP_Input, DIGITIZER, Some(link), on.as_mut_ptr(), &mut n, self.data(), report) } == HIDP_STATUS_SUCCESS;
+        Some((ok && on[..n as usize].contains(&TIP), x, y))
+    }
+}
+
+/// What has been heard so far, and the choice it opened.
+#[derive(Default)]
+struct Ear {
+    pads: HashMap<isize, Option<Pad>>,
+    frame: Frame,
+    track: Track,
+    choice: Option<u32>,
+    ways: Ways,
+}
+
+impl Ear {
+    fn hear(&mut self, input: HRAWINPUT) {
+        let head = size_of::<RAWINPUTHEADER>() as u32;
+        let mut size = 0u32;
+        unsafe { GetRawInputData(input, RID_INPUT, None, &mut size, head) };
+        if size as usize <= size_of::<RAWINPUTHEADER>() + 8 {
+            return;
+        }
+        let mut raw = vec![0u64; (size as usize).max(size_of::<RAWINPUT>()).div_ceil(8)];
+        if unsafe { GetRawInputData(input, RID_INPUT, Some(raw.as_mut_ptr().cast()), &mut size, head) } == u32::MAX {
+            return;
+        }
+        // SAFETY: Windows wrote a RAWINPUT there, and the buffer is as large.
+        let r = unsafe { &*raw.as_ptr().cast::<RAWINPUT>() };
+        if r.header.dwType != RIM_TYPEHID.0 {
+            return;
+        }
+        let device = r.header.hDevice;
+        let Some(pad) = self.pads.entry(device.0 as isize).or_insert_with(|| Pad::of(device)) else { return };
+        // SAFETY: it is a HID's report; `count` of `one` bytes follow, as
+        // far as the buffer goes.
+        let (one, count) = unsafe { (r.data.hid.dwSizeHid as usize, r.data.hid.dwCount as usize) };
+        let from = size_of::<RAWINPUTHEADER>() + 8;
+        if one == 0 || from + one * count > size as usize {
+            return;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts_mut(raw.as_mut_ptr().cast::<u8>().add(from), one * count) };
+        let mut said = Vec::new();
+        for report in bytes.chunks_exact_mut(one) {
+            let n = pad.value(DIGITIZER, 0, CONTACTS, report).unwrap_or(0) as usize;
+            let all: Vec<_> = pad.fingers.iter().filter_map(|l| pad.finger(*l, report)).collect();
+            if let Some((n, x, y)) = self.frame.add(n, all.into_iter()) {
+                said.extend(self.track.feed(n, x, y, self.ways));
+            }
+        }
+        said.into_iter().for_each(|o| self.act(o));
+    }
+
+    fn act(&mut self, o: Out) {
+        if o == Out::Open {
+            self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe, now_ms()) };
+            return;
+        }
+        let Some(n) = self.choice else { return };
+        match o {
+            Out::Open => {}
+            Out::Step { back } => LINE.tell(Say::Step { back, held: true }, n, now_ms()),
+            Out::Commit => {
+                self.choice = None;
+                LINE.tell(Say::Commit, n, now_ms());
+                LINE.close(n);
+            }
+            Out::Cancel => self.cancel(),
+        }
+    }
+
+    fn cancel(&mut self) {
+        (self.track, self.frame) = Default::default();
+        if let Some(n) = self.choice.take() {
+            LINE.close(n);
+        }
+    }
+}
+
+/// The thread; dropping it ends it.
+pub struct Touch {
+    id: u32,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl Touch {
+    pub fn start() -> Option<Touch> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let handle = std::thread::Builder::new().name("line-up-touch".into()).spawn(move || run(&tx)).ok()?;
+        Some(Touch { id: rx.recv().ok()?, handle: Some(handle) })
+    }
+}
+
+impl Drop for Touch {
+    fn drop(&mut self) {
+        let _ = unsafe { PostThreadMessageW(self.id, WM_QUIT, WPARAM(0), LPARAM(0)) };
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn listen(on: HWND, yes: bool) {
+    let (how, to) = if yes { (RIDEV_INPUTSINK, on) } else { (RIDEV_REMOVE, HWND::default()) };
+    let dev = RAWINPUTDEVICE { usUsagePage: DIGITIZER, usUsage: TOUCHPAD, dwFlags: how, hwndTarget: to };
+    if let Err(e) = unsafe { RegisterRawInputDevices(&[dev], size_of::<RAWINPUTDEVICE>() as u32) } {
+        log::debug(&format!("line-up touch: {e}"));
+    }
+}
+
+fn setting(name: PCWSTR) -> Option<u32> {
+    let (mut v, mut len) = (0u32, 4u32);
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) }.is_ok().then_some(v)
+}
+
+/// No word from the pad for this long (ms) while it is open: the fingers
+/// were lifted unheard.
+const SILENT_MS: u32 = 3000;
+
+fn run(ready: &Sender<u32>) {
+    let mut msg = MSG::default();
+    let _ = ready.send(unsafe {
+        // Its message queue, before anyone posts to it.
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+        GetCurrentThreadId()
+    });
+    let mut key = HKEY::default();
+    // Without a precision touchpad there is no such key, and nothing to do.
+    if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, KEY, None, KEY_NOTIFY | KEY_QUERY_VALUE, &mut key) }.is_err() {
+        return;
+    }
+    let made = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) };
+    if let (Ok(hwnd), Ok(changed)) = (made, unsafe { CreateEventW(None, false, false, None) }) {
+        let mut ear = Ear::default();
+        let mut hears = false;
+        let mut look = true;
+        'all: loop {
+            if look {
+                look = false;
+                let _ = unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, Some(changed), true) };
+                ear.ways = ways(setting);
+                let want = ear.ways != Ways::default();
+                if want != hears {
+                    hears = want;
+                    ear.cancel();
+                    listen(hwnd, want);
+                }
+            }
+            let wait = if ear.choice.is_some() { SILENT_MS } else { INFINITE };
+            let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(&[changed]), wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) }.0;
+            match woke {
+                0 => look = true,
+                0x102 => ear.cancel(),
+                u32::MAX => break,
+                _ => {}
+            }
+            while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+                match msg.message {
+                    WM_QUIT => break 'all,
+                    WM_INPUT => ear.hear(HRAWINPUT(msg.lParam.0 as *mut _)),
+                    _ => {}
+                }
+                // Windows frees the input there.
+                unsafe { DispatchMessageW(&msg) };
+            }
+        }
+        ear.cancel();
+        if hears {
+            listen(hwnd, false);
+        }
+        unsafe {
+            let _ = CloseHandle(changed);
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: Ways = Ways { sideways: true, up: true };
+
+    /// The middle of three fingers goes along `path`; then they are lifted.
+    fn swipe(path: &[(f32, f32)], ways: Ways) -> Vec<Out> {
+        let mut t = Track::default();
+        let mut said: Vec<Out> = [1, 2].iter().filter_map(|n| t.feed(*n, 0.5, 0.3, ways)).collect();
+        said.extend(path.iter().filter_map(|(x, y)| t.feed(3, *x, *y, ways)));
+        // One after the other; the middle jumps as they go.
+        said.extend([2, 1, 0].iter().filter_map(|n| t.feed(*n, 0.9, 0.3, ways)));
+        assert_eq!(t, Track::Idle);
+        said
+    }
+
+    #[test]
+    fn three_fingers_open_slide_to_choose_and_switch_as_they_are_lifted() {
+        assert_eq!(swipe(&[(0.3, 0.3), (0.33, 0.3), (0.37, 0.3)], ALL), [Out::Open, Out::Commit], "a short swipe is a quick Alt+Tab");
+        let far = [(0.3, 0.3), (0.37, 0.3), (0.47, 0.3), (0.57, 0.3), (0.45, 0.3)];
+        assert_eq!(swipe(&far, ALL), [Out::Open, Out::Step { back: false }, Out::Step { back: false }, Out::Step { back: true }, Out::Commit]);
+        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.3)], ALL), [Out::Open, Out::Commit], "up as well");
+    }
+
+    #[test]
+    fn what_windows_answers_and_every_other_touch_is_left_alone() {
+        assert_eq!(swipe(&[(0.3, 0.3), (0.5, 0.3)], Ways { up: true, sideways: false }), []);
+        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.2)], Ways { up: false, sideways: true }), []);
+        assert_eq!(swipe(&[(0.5, 0.2), (0.5, 0.4), (0.8, 0.4)], ALL), [], "down, whatever comes after");
+        assert_eq!(swipe(&[(0.5, 0.3), (0.52, 0.31)], ALL), [], "a tap");
+        let mut t = Track::default();
+        assert!([(1, 0.1), (2, 0.2), (2, 0.8), (4, 0.2), (4, 0.7), (3, 0.1), (0, 0.0)].iter().all(|(n, x)| t.feed(*n, *x, 0.3, ALL).is_none()), "scrolling, four fingers");
+        // A fourth finger while it is open: never mind.
+        let mut t = Track::Open(0.5);
+        assert_eq!(t.feed(4, 0.5, 0.3, ALL), Some(Out::Cancel));
+        assert_eq!(t.feed(0, 0.0, 0.0, ALL), None);
+    }
+
+    #[test]
+    fn fingers_that_come_one_by_one_are_one_moment() {
+        let mut f = Frame::default();
+        assert_eq!(f.add(3, [(true, 0.1, 0.5)].into_iter()), None);
+        assert_eq!(f.add(0, [(true, 0.2, 0.5)].into_iter()), None);
+        let (n, x, _) = f.add(0, [(true, 0.3, 0.5)].into_iter()).unwrap();
+        assert!(n == 3 && (x - 0.2).abs() < 1e-5);
+        // All in one, with room for more, and one just lifted.
+        let (n, x, _) = f.add(2, [(true, 0.4, 0.5), (false, 0.9, 0.5), (true, 0.0, 0.0)].into_iter()).unwrap();
+        assert!(n == 1 && (x - 0.4).abs() < 1e-5);
+        assert_eq!(f.add(0, [(true, 0.3, 0.5)].into_iter()), None, "of no moment");
+    }
+
+    #[test]
+    fn only_a_swipe_set_to_nothing_is_ours() {
+        let with = |set: &'static [(&'static str, u32)]| ways(move |n| set.iter().find(|s| s.0 == unsafe { n.to_string() }.unwrap()).map(|s| s.1));
+        assert_eq!(with(&[]), Ways::default(), "Windows' usual ones");
+        assert_eq!(with(&[("ThreeFingerSlideEnabled", 1), ("ThreeFingerLeft", 1), ("ThreeFingerRight", 1), ("ThreeFingerUp", 2)]), Ways::default());
+        assert_eq!(with(&[("ThreeFingerSlideEnabled", 0), ("ThreeFingerLeft", 1)]), ALL);
+        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 0), ("ThreeFingerUp", 2)]), Ways { sideways: true, up: false });
+        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 1), ("ThreeFingerUp", 0)]), Ways { sideways: false, up: true });
+    }
+
+    /// Only looks: whether this PC's touchpad can be read.
+    #[test]
+    #[ignore = "reads this PC's touchpad"]
+    fn live_touchpad_is_understood() {
+        use windows::Win32::UI::Input::{GetRawInputDeviceList, RAWINPUTDEVICELIST};
+        let one = size_of::<RAWINPUTDEVICELIST>() as u32;
+        let mut n = 0;
+        unsafe { GetRawInputDeviceList(None, &mut n, one) };
+        let mut all = vec![RAWINPUTDEVICELIST::default(); n as usize];
+        unsafe { GetRawInputDeviceList(Some(all.as_mut_ptr()), &mut n, one) };
+        let pads: Vec<_> = all.iter().filter(|d| d.dwType == RIM_TYPEHID).filter_map(|d| Pad::of(d.hDevice)).collect();
+        for p in &pads {
+            println!("{} fingers a report, {} wide, {:.3} high", p.fingers.len(), p.wide, p.tall * p.wide);
+        }
+        println!("{:?}", ways(setting));
+        assert!(!pads.is_empty());
+    }
+}

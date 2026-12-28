@@ -11,6 +11,7 @@
 mod keys;
 mod layout;
 mod order;
+mod touch;
 mod window;
 mod worker;
 
@@ -57,7 +58,7 @@ static SHOWN: AtomicBool = AtomicBool::new(false);
 static PLACES: Mutex<(Vec<RectF>, Vec<usize>)> = Mutex::new((Vec::new(), Vec::new()));
 /// Until when Windows' own switcher is used, after ours couldn't be shown.
 static NOT_BEFORE: AtomicU64 = AtomicU64::new(0);
-const AFTER_FAILURE_MS: u64 = 10_000;
+const AFTER_FAILURE_MS: u64 = 3_000;
 
 fn publish(v: Option<View>) {
     if let Ok(mut view) = VIEW.lock() {
@@ -65,7 +66,7 @@ fn publish(v: Option<View>) {
     }
     let to = HWND(WINDOW.load(Ordering::Acquire) as *mut _);
     if let Err(e) = unsafe { PostMessageW(Some(to), window::NEWS, WPARAM(0), LPARAM(0)) } {
-        crate::log::debug(&format!("line-up: {e}"));
+        crate::log::keep(&format!("line-up: {e}"));
         failed();
     }
 }
