@@ -171,6 +171,7 @@ fn mods() -> Mods {
 }
 
 pub(crate) fn press_nothing() {
+    crate::support::changes_this_pc("numkeys press nothing");
     let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_NOTHING, dwFlags: flags, ..Default::default() } },
@@ -183,6 +184,7 @@ pub(crate) fn press_nothing() {
 /// Escape, also while Win is held: that one is let go for the moment, or it
 /// would be Win+Escape, which nobody hears.
 pub fn escape_past_win() {
+    crate::support::changes_this_pc("numkeys escape past win");
     let held: Vec<VIRTUAL_KEY> = [VK_LWIN, VK_RWIN].into_iter().filter(|k| down(*k)).collect();
     let keys: Vec<INPUT> = escape_keys(&held)
         .into_iter()

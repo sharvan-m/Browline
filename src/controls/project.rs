@@ -60,6 +60,7 @@ pub fn current() -> Option<ProjectMode> {
 }
 
 pub fn set(m: ProjectMode) -> Result<(), String> {
+    crate::support::changes_this_pc("project set");
     let flags = SET_DISPLAY_CONFIG_FLAGS(topology_bits(m)) | SDC_APPLY;
     let r = unsafe { SetDisplayConfig(None, None, flags) };
     if r == 0 { Ok(()) } else { Err(k!("Windows couldn't switch the display mode").into()) }

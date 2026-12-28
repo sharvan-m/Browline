@@ -44,6 +44,7 @@ pub fn key_sequence(keys: &[u16]) -> Vec<(u16, bool)> {
 pub const OURS: usize = 0x42_52_4F_57;
 
 pub fn send_keys(keys: &[u16]) {
+    crate::support::changes_this_pc("system send keys");
     let inputs: Vec<INPUT> = key_sequence(keys)
         .into_iter()
         .map(|(vk, up)| INPUT {
@@ -60,6 +61,7 @@ pub fn send_keys(keys: &[u16]) {
 
 /// Opens a Windows page or flyout (`ms-settings:…`, `ms-availablenetworks:`).
 pub fn open(target: &str) {
+    crate::support::changes_this_pc("system open");
     unsafe {
         // Another program shows the page: it may come to the front for this
         // click, or it would open behind the window in use.
@@ -169,6 +171,7 @@ pub fn publish_wnf(name: u64, data: &[u8]) -> Result<(), String> {
 
 /// Turns Energy saver on or off the way Windows' Settings switch does.
 pub fn set_energy_saver(on: bool) -> Result<(), String> {
+    crate::support::changes_this_pc("system set energy saver");
     publish_wnf(WNF_ENERGY_SAVER_OVERRIDE, &saver_override(on).to_le_bytes())
 }
 
@@ -189,12 +192,14 @@ pub fn system32(name: &str) -> Option<String> {
 }
 
 pub fn set_live_captions(on: bool, procs: &mut ProcReader) {
+    crate::support::changes_this_pc("system set live captions");
     set_app_running(LIVE_CAPTIONS_EXE, on, procs);
 }
 
 /// Starts a Windows app from System32, or closes its windows (as its own
 /// close button would).
 pub fn set_app_running(exe: &str, on: bool, procs: &mut ProcReader) {
+    crate::support::changes_this_pc("system set app running");
     if on {
         if let Some(path) = system32(exe) {
             open(&path);
@@ -229,6 +234,7 @@ pub fn nearby() -> Option<bool> {
 }
 
 pub fn set_nearby(on: bool) -> Result<(), String> {
+    crate::support::changes_this_pc("system set nearby");
     super::registry::write_number(CDP_KEY, NEAR_SHARE, if on { NEAR_SHARE_MY_DEVICES } else { 0 })
 }
 

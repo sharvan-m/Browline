@@ -128,6 +128,9 @@ impl Display {
 
     /// Changes the chosen screen only.
     pub fn set_brightness(&self, v: f32) -> bool {
+        if self.chosen.is_some() {
+            crate::support::changes_this_pc("brightness");
+        }
         let pct = (v.clamp(0.0, 1.0) * 100.0).round() as u8;
         match self.chosen {
             Some(Screen::BuiltIn) => self.wmi.as_ref().is_some_and(|s| wmi_set(s, pct).is_ok()),

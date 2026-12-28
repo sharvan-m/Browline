@@ -85,6 +85,7 @@ pub fn read(procs: &mut ProcReader) -> AccessState {
 }
 
 pub fn set(item: AccessItem, on: bool, procs: &mut ProcReader) -> Result<(), String> {
+    crate::support::changes_this_pc("access set");
     match item {
         AccessItem::Magnifier => system::set_app_running(MAGNIFY_EXE, on, procs),
         AccessItem::VoiceAccess => system::set_app_running(VOICE_ACCESS_EXE, on, procs),

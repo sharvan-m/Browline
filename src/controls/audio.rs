@@ -82,6 +82,7 @@ impl Audio {
     }
 
     pub fn set_volume(&self, v: f32) -> Result<()> {
+        crate::support::changes_this_pc("audio set volume");
         let e = self.endpoint(eRender)?;
         unsafe {
             e.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null())?;
@@ -93,6 +94,7 @@ impl Audio {
     }
 
     pub fn set_speaker_mute(&self, on: bool) -> Result<()> {
+        crate::support::changes_this_pc("audio set speaker mute");
         unsafe { self.endpoint(eRender)?.SetMute(on, std::ptr::null()) }
     }
 
@@ -105,6 +107,7 @@ impl Audio {
     /// Windows gives calls: with a headset the two can differ, and muting
     /// only the first lets the call still hear.
     pub fn set_mic_mute(&self, on: bool) -> Result<()> {
+        crate::support::changes_this_pc("audio set mic mute");
         let mute = |d: &IMMDevice| unsafe { d.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None)?.SetMute(on, std::ptr::null()) };
         let main = unsafe { self.enumerator.GetDefaultAudioEndpoint(eCapture, eConsole)? };
         mute(&main)?;
@@ -125,6 +128,7 @@ impl Audio {
 
     /// Sets every session of the program `key` to `v` (0..=1).
     pub fn set_app_volume(&self, key: &str, v: f32) -> Result<()> {
+        crate::support::changes_this_pc("audio set app volume");
         for (s, vol) in self.sessions() {
             if s.key.eq_ignore_ascii_case(key) {
                 unsafe {
@@ -140,6 +144,7 @@ impl Audio {
 
     /// Mutes or unmutes every session of the program `key`.
     pub fn set_app_mute(&self, key: &str, on: bool) -> Result<()> {
+        crate::support::changes_this_pc("audio set app mute");
         for (s, vol) in self.sessions() {
             if s.key.eq_ignore_ascii_case(key) {
                 unsafe { vol.SetMute(on, std::ptr::null())? };
@@ -222,6 +227,7 @@ fn friendly_name(d: &IMMDevice) -> Option<String> {
 /// for this; the policy-config COM object Windows' own sound settings use
 /// does it, and may be missing on some builds.
 pub fn set_default_output(id: &str) -> Support<()> {
+    crate::support::changes_this_pc("audio set default output");
     let wide: Vec<u16> = id.encode_utf16().chain([0]).collect();
     guard(|| policy::set_default(PCWSTR(wide.as_ptr())))
 }
@@ -289,6 +295,13 @@ mod tests {
     }
 
     /// Live check on this PC (run with --ignored): a count only, never names.
+    /// Only looks: the speakers' level and mute, before and after a run.
+    #[test]
+    #[ignore = "reads this PC's sound"]
+    fn live_level_is_read() {
+        println!("speakers {:?} microphone {:?}", Audio::new().ok().and_then(|a| a.volume()), Audio::new().ok().and_then(|a| a.mic_muted()));
+    }
+
     #[test]
     #[ignore]
     fn live_apps_playing_sound_are_read() {

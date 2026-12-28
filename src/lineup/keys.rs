@@ -35,7 +35,7 @@ pub enum Say {
     Ready(u32),
     /// Three fingers on the touchpad (see `touch`): as Alt+Tab, but nobody
     /// holds Alt.
-    Swipe,
+    Swipe { back: bool },
 }
 
 pub const SAY: u32 = WM_APP + 1;
@@ -48,7 +48,7 @@ impl Say {
             Say::Key { vk, scan, shift } => (3, isize::from(shift) | (vk as isize) << 1 | (scan as isize) << 17),
             Say::Commit => (4, 0),
             Say::Ready(n) => (5, n as isize),
-            Say::Swipe => (6, 0),
+            Say::Swipe { back } => (6, isize::from(back)),
         }
     }
 
@@ -60,7 +60,7 @@ impl Say {
             3 => Say::Key { shift: a, vk: (v >> 1) as u16, scan: (v >> 17) as u16 },
             4 => Say::Commit,
             5 => Say::Ready(v as u32),
-            6 => Say::Swipe,
+            6 => Say::Swipe { back: a },
             _ => return None,
         })
     }
@@ -517,7 +517,7 @@ mod tests {
     fn what_is_said_survives_the_way() {
         for s in [
             Say::Start { back: true, same: false }, Say::Start { back: false, same: true }, Say::Step { back: true, held: true },
-            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit, Say::Ready(7), Say::Swipe,
+            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit, Say::Ready(7), Say::Swipe { back: false }, Say::Swipe { back: true },
         ] {
             let (a, b) = s.pack();
             assert_eq!(Say::unpack(a, b), Some(s));

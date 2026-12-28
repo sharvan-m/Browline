@@ -50,15 +50,19 @@ fn ways(get: impl Fn(PCWSTR) -> Option<u32>) -> Ways {
 }
 
 /// This far (of the pad's width) and it is a swipe.
-const OPENS: f32 = 0.06;
+const OPENS: f32 = 0.03;
 /// From one window to the next.
-const STEP: f32 = 0.09;
+const STEP: f32 = 0.05;
+/// So long after it opened (ms) sliding on doesn't count: a quick swipe goes
+/// one window on, however far it is.
+const FLICK_MS: u64 = 150;
 /// A pad can lose a finger for a moment or two.
 const LOST: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Out {
-    Open,
+    /// `back`: to the left.
+    Open { back: bool },
     Step { back: bool },
     /// The fingers were lifted.
     Commit,
@@ -106,7 +110,7 @@ impl Track {
                 }
                 if sideways && ways.sideways || !sideways && dy < 0.0 && ways.up {
                     *self = Track::Open(x);
-                    return Some(Out::Open);
+                    return Some(Out::Open { back: sideways && dx < 0.0 });
                 }
                 *self = Track::Over;
             }
@@ -245,6 +249,8 @@ struct Ear {
     frame: Frame,
     track: Track,
     choice: Option<u32>,
+    /// When it opened.
+    opened: u64,
     ways: Ways,
     /// (count said, touching in this report) -> how often; and frames.
     #[cfg(test)]
@@ -301,20 +307,22 @@ impl Ear {
         #[cfg(test)]
         {
             let what = match o {
-                Out::Open => "open",
+                Out::Open { .. } => "open",
                 Out::Step { .. } => "step",
                 Out::Commit => "commit",
                 Out::Cancel => "cancel",
             };
             *self.heard.entry((what, 0, 0)).or_default() += 1;
         }
-        if o == Out::Open {
-            self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe, now_ms()) };
+        if let Out::Open { back } = o {
+            self.opened = now_ms();
+            self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe { back }, now_ms()) };
             return;
         }
         let Some(n) = self.choice else { return };
         match o {
-            Out::Open => {}
+            Out::Open { .. } => {}
+            Out::Step { .. } if now_ms().saturating_sub(self.opened) < FLICK_MS => {}
             Out::Step { back } => LINE.tell(Say::Step { back, held: true }, n, now_ms()),
             Out::Commit => {
                 self.choice = None;
@@ -520,10 +528,12 @@ mod tests {
 
     #[test]
     fn three_fingers_open_slide_to_choose_and_switch_as_they_are_lifted() {
-        assert_eq!(swipe(&[(0.3, 0.3), (0.33, 0.3), (0.37, 0.3)], ALL), [Out::Open, Out::Commit], "a short swipe is a quick Alt+Tab");
-        let far = [(0.3, 0.3), (0.37, 0.3), (0.47, 0.3), (0.57, 0.3), (0.45, 0.3)];
-        assert_eq!(swipe(&far, ALL), [Out::Open, Out::Step { back: false }, Out::Step { back: false }, Out::Step { back: true }, Out::Commit]);
-        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.3)], ALL), [Out::Open, Out::Commit], "up as well");
+        assert_eq!(swipe(&[(0.3, 0.3), (0.33, 0.3), (0.37, 0.3)], ALL), [Out::Open { back: false }, Out::Commit], "a short swipe is a quick Alt+Tab");
+        let far = [(0.3, 0.3), (0.37, 0.3), (0.47, 0.3), (0.57, 0.3), (0.4, 0.3)];
+        assert_eq!(swipe(&far, ALL), [Out::Open { back: false }, Out::Step { back: false }, Out::Step { back: false }, Out::Step { back: true }, Out::Commit]);
+        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.3)], ALL), [Out::Open { back: false }, Out::Commit], "up as well");
+        let left = [(0.6, 0.3), (0.56, 0.3), (0.5, 0.3)];
+        assert_eq!(swipe(&left, ALL), [Out::Open { back: true }, Out::Step { back: true }, Out::Commit], "to the left it goes the other way");
     }
 
     #[test]

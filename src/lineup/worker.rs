@@ -269,14 +269,14 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
                     line.close(number);
                 }
             }
-            (Some(Say::Swipe), _) => {
+            (Some(Say::Swipe { back }), _) => {
                 let number = (a >> 8) as u32;
                 // Swiped again already: the one before goes first.
                 if choice.as_ref().is_some_and(|c| c.due.is_some()) {
                     switch(line, world, choice);
                 }
                 leave(line, world, choice);
-                *choice = Choice::begin(world, number, false, false).map(|c| Choice { swipe: true, ..c });
+                *choice = Choice::begin(world, number, back, false).map(|c| Choice { swipe: true, ..c });
                 if choice.is_none() {
                     line.close(number);
                 }
@@ -856,16 +856,24 @@ mod tests {
     fn a_swipe_chooses_and_switches_without_alt() {
         within(LIMIT, || {
             let mut d = Desk::new(4);
-            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
-            assert!(d.line.begin(Say::Swipe, now_ms()).is_none(), "one at a time");
+            let n = d.line.begin(Say::Swipe { back: false }, now_ms()).unwrap();
+            assert!(d.line.begin(Say::Swipe { back: false }, now_ms()).is_none(), "one at a time");
             d.until("it is shown", |s| s.shown);
             d.line.tell(Say::Step { back: false, held: true }, n, now_ms());
             d.line.tell(Say::Commit, n, now_ms());
             d.line.close(n);
             d.until("it switches", |s| s.went_to == [3] && !s.shown);
             d.free();
+            // To the left: from the front one round to the last.
+            let n = d.line.begin(Say::Swipe { back: true }, now_ms()).unwrap();
+            d.until("it is shown", |s| s.shown);
+            let v = d.pc.see(|s| s.views.iter().flatten().last().cloned()).unwrap();
+            assert_eq!((v.from, v.chosen), (Some(0), 3));
+            d.line.close(n);
+            d.until("it goes away", |s| !s.shown);
+            d.free();
             // Never mind: nothing changes.
-            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
+            let n = d.line.begin(Say::Swipe { back: false }, now_ms()).unwrap();
             d.until("it is shown", |s| s.shown);
             d.line.close(n);
             d.until("it goes away", |s| !s.shown);
@@ -884,7 +892,7 @@ mod tests {
                 d.line.close(n);
             };
             let at = Instant::now();
-            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
+            let n = d.line.begin(Say::Swipe { back: false }, now_ms()).unwrap();
             d.until("it is shown at once", |s| s.shown);
             lift(n);
             d.until("it switches", |s| s.went_to.len() == 1 && !s.shown);
@@ -894,7 +902,7 @@ mod tests {
             assert_eq!(v.items[v.chosen].hwnd, d.pc.see(|s| s.went_to[0]));
             // Twice in a row: both count.
             for _ in 0..2 {
-                lift(d.line.begin(Say::Swipe, now_ms()).unwrap());
+                lift(d.line.begin(Say::Swipe { back: false }, now_ms()).unwrap());
             }
             d.until("both switched", |s| s.went_to.len() == 3 && !s.shown);
             // Another window comes forward meanwhile: that one stays.

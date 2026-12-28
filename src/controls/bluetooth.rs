@@ -228,6 +228,7 @@ pub fn devices() -> Vec<BtDevice> {
 
 /// Connects or disconnects a paired headphone or speaker.
 pub fn set_connected(address: &str, on: bool) -> Result<(), String> {
+    crate::support::changes_this_pc("bluetooth set connected");
     let prop = KsProperty { set: KSPROPSETID_BT_AUDIO, id: if on { ONESHOT_RECONNECT } else { ONESHOT_DISCONNECT }, flags: KSPROPERTY_TYPE_GET };
     let mut any = false;
     for path in audio_filters().iter().filter(|p| address_in_path(address, p)) {

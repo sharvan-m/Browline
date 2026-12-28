@@ -109,6 +109,7 @@ fn stored() -> Option<Vec<u8>> {
 /// Turns night light on or off. Refuses when the stored value isn't one
 /// this code understands, so an unknown format is never overwritten.
 pub fn set(on: bool) -> Result<(), String> {
+    crate::support::changes_this_pc("nightlight set");
     let Some(old) = stored().filter(|b| is_on(b).is_some()) else {
         return Err(k!("Night light can't be changed on this Windows build").into());
     };

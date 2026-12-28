@@ -690,7 +690,8 @@ impl MusicPanel {
 
     /// To set a level with.
     fn audio(&mut self) -> Option<&Audio> {
-        if self.audio.is_none() {
+        // The tests turn made-up music, not this PC's speakers.
+        if self.audio.is_none() && !cfg!(test) {
             self.audio = Audio::new().ok();
         }
         self.audio.as_ref()

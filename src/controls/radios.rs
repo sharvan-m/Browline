@@ -42,6 +42,7 @@ impl Radios {
     }
 
     pub fn set(&self, k: Kind, on: bool) -> Result<()> {
+        crate::support::changes_this_pc("radios set");
         if !self.allowed {
             return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_ACCESSDENIED));
         }
@@ -61,6 +62,7 @@ pub fn airplane() -> Option<bool> {
 }
 
 pub fn set_airplane(on: bool) -> Result<()> {
+    crate::support::changes_this_pc("radios set airplane");
     rm::set_airplane(on)
 }
 
