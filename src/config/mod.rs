@@ -943,8 +943,8 @@ pub struct RecentCfg {
     pub enabled: bool,
     /// Alt and the key above Tab: the windows of the app in front.
     pub same_app: bool,
-    /// Three-finger swipes on the touchpad open it too, if Windows is set to
-    /// leave them alone.
+    /// Three-finger swipes on the touchpad open it too; Windows' own rest
+    /// meanwhile (`lineup::swipes`).
     pub swipe: bool,
 }
 

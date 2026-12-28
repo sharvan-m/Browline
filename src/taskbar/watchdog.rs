@@ -40,7 +40,7 @@ pub fn spawn() -> Result<Watchdog, String> {
 }
 
 /// Watchdog mode: wait for `pid` to end, then restore Windows' taskbar if
-/// it was left hidden.
+/// it was left hidden, and its three-finger swipes.
 pub fn run(pid: u32) {
     unsafe {
         match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
@@ -51,6 +51,7 @@ pub fn run(pid: u32) {
             Err(e) => log::debug(&format!("watchdog: can't watch {pid}: {e}")),
         }
     }
+    crate::lineup::give_back_swipes();
     let marker = explorer::read_marker();
     let shutting_down = unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0;
     if let Some(m) = marker.filter(|_| should_restore(true, shutting_down)) {

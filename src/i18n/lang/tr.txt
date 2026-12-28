@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A “Ayarla” bölümünü açar
 Off: Win+A opens Windows' quick settings again	Kapalı: Win+A yine Windows'un hızlı ayarlarını açar
 Three-finger swipe	Üç parmakla kaydırma
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Seçmek için kaydır, geçmek için kaldır. Önce Windows dokunmatik yüzey ayarlarında üç parmakla kaydırmayı “Hiçbir şey” yap
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Seçmek için kaydır, geçmek için kaldır. Bu sırada Windows'un üç parmakla kaydırmaları kapalıdır, yukarı ve aşağı da

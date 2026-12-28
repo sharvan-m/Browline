@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A abre «Ajustar»
 Off: Win+A opens Windows' quick settings again	Desactivado: Win+A vuelve a abrir los ajustes rápidos de Windows
 Three-finger swipe	Deslizar con tres dedos
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Desliza para elegir, levanta para cambiar. Primero pon los deslizamientos con tres dedos en «Nada» en los ajustes del panel táctil de Windows
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Desliza para elegir, levanta para cambiar. Mientras tanto, los gestos de tres dedos de Windows están desactivados, también arriba y abajo

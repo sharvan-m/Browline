@@ -11,6 +11,7 @@
 mod keys;
 mod layout;
 mod order;
+mod swipes;
 mod touch;
 mod window;
 mod worker;
@@ -25,6 +26,7 @@ use crate::layout::RectF;
 use crate::taskbar::tasks::TaskWindow;
 use crate::ui::glide::now_ms;
 
+pub use swipes::give_back as give_back_swipes;
 pub use window::{shutdown, sync};
 
 /// An open window.

@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A открывает «Настроить»
 Off: Win+A opens Windows' quick settings again	Выкл.: Win+A снова открывает быстрые настройки Windows
 Three-finger swipe	Жест тремя пальцами
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	Ведите, чтобы выбрать, отпустите, чтобы перейти. Сначала выберите «Ничего» для жестов тремя пальцами в параметрах сенсорной панели Windows
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Ведите, чтобы выбрать, отпустите, чтобы перейти. Жесты тремя пальцами Windows на это время выключены, в том числе вверх и вниз

@@ -1,6 +1,6 @@
 [package]
 name = "browline"
-version = "2.0.3"
+version = "2.0.4"
 authors = ["sharvan-m"]
 description = "Browline: a light island for Windows 11"
 license = "MIT"

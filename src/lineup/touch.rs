@@ -1,8 +1,7 @@
 //! Three fingers on the touchpad open the switcher: sliding on chooses,
-//! lifting them switches. Windows keeps its own three-finger swipes unless
-//! they are set to "Nothing" in its touchpad settings; only then are they
-//! taken here, so there are never two switchers. Those settings are read,
-//! never changed.
+//! lifting them switches. Windows' own three-finger swipes rest meanwhile
+//! (see `swipes`). Where they are on all the same, nothing is taken here, so
+//! there are never two switchers.
 //!
 //! A thread of its own hears the touchpad (raw input), and only while a
 //! swipe is ours: otherwise it sleeps until the settings change.
@@ -10,18 +9,19 @@
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Devices::HumanInterfaceDevice::{
     HIDP_CAPS, HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS, HidP_GetCaps, HidP_GetUsageValue, HidP_GetUsages, HidP_GetValueCaps, HidP_Input, PHIDP_PREPARSED_DATA,
 };
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, KEY_QUERY_VALUE, REG_NOTIFY_CHANGE_LAST_SET, RRF_RT_REG_DWORD, RegCloseKey, RegGetValueW, RegNotifyChangeKeyValue,
+    HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, KEY_QUERY_VALUE, REG_NOTIFY_CHANGE_LAST_SET, RegCloseKey, RegNotifyChangeKeyValue,
     RegOpenKeyExW,
 };
 use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, INFINITE};
 use windows::Win32::UI::Input::{
-    GetRawInputData, GetRawInputDeviceInfoW, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
+    GetRawInputData, GetRawInputDeviceInfoW, GetRawInputDeviceList, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICELIST, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
     RIDI_PREPARSEDDATA, RIM_TYPEHID, RegisterRawInputDevices,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -31,10 +31,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 use super::keys::{LINE, Say};
+use super::swipes::{self, KEY, setting};
 use crate::log;
 use crate::ui::glide::now_ms;
-
-const KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad");
 
 /// Which three-finger swipes Windows leaves alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -183,6 +182,10 @@ impl Pad {
         if unsafe { HidP_GetCaps(data, &mut caps) } != HIDP_STATUS_SUCCESS {
             return None;
         }
+        // A touch screen or a pen is no touchpad.
+        if (caps.UsagePage, caps.Usage) != (DIGITIZER, TOUCHPAD) {
+            return None;
+        }
         let mut n = caps.NumberInputValueCaps;
         let mut values = vec![HIDP_VALUE_CAPS::default(); usize::from(n)];
         if n == 0 || unsafe { HidP_GetValueCaps(HidP_Input, values.as_mut_ptr(), &mut n, data) } != HIDP_STATUS_SUCCESS {
@@ -312,10 +315,19 @@ impl Touch {
     }
 }
 
+const END: Duration = Duration::from_millis(1500);
+
 impl Drop for Touch {
     fn drop(&mut self) {
         let _ = unsafe { PostThreadMessageW(self.id, WM_QUIT, WPARAM(0), LPARAM(0)) };
-        if let Some(h) = self.handle.take() {
+        let Some(h) = self.handle.take() else { return };
+        // It gives Windows' swipes back, then tells the shell, which may
+        // hang: nobody waits long for that.
+        let since = Instant::now();
+        while !h.is_finished() && since.elapsed() < END {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if h.is_finished() {
             let _ = h.join();
         }
     }
@@ -329,9 +341,16 @@ fn listen(on: HWND, yes: bool) {
     }
 }
 
-fn setting(name: PCWSTR) -> Option<u32> {
-    let (mut v, mut len) = (0u32, 4u32);
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) }.is_ok().then_some(v)
+/// The touchpads we can read.
+fn pads() -> Vec<Pad> {
+    let one = size_of::<RAWINPUTDEVICELIST>() as u32;
+    let mut n = 0;
+    unsafe { GetRawInputDeviceList(None, &mut n, one) };
+    let mut all = vec![RAWINPUTDEVICELIST::default(); n as usize];
+    if n == 0 || unsafe { GetRawInputDeviceList(Some(all.as_mut_ptr()), &mut n, one) } == u32::MAX {
+        return Vec::new();
+    }
+    all.iter().filter(|d| d.dwType == RIM_TYPEHID).filter_map(|d| Pad::of(d.hDevice)).collect()
 }
 
 /// No word from the pad for this long (ms) while it is open: the fingers
@@ -352,6 +371,10 @@ fn run(ready: &Sender<u32>) {
     }
     let made = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) };
     if let (Ok(hwnd), Ok(changed)) = (made, unsafe { CreateEventW(None, false, false, None) }) {
+        // Windows' swipes rest only where ours can be heard.
+        if !pads().is_empty() {
+            swipes::take();
+        }
         let mut ear = Ear::default();
         let mut hears = false;
         let mut look = true;
@@ -359,6 +382,7 @@ fn run(ready: &Sender<u32>) {
             if look {
                 look = false;
                 let _ = unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, Some(changed), true) };
+                swipes::look();
                 ear.ways = ways(setting);
                 let want = ear.ways != Ways::default();
                 if want != hears {
@@ -389,6 +413,7 @@ fn run(ready: &Sender<u32>) {
         if hears {
             listen(hwnd, false);
         }
+        swipes::give_back();
         unsafe {
             let _ = CloseHandle(changed);
             let _ = DestroyWindow(hwnd);
@@ -465,15 +490,11 @@ mod tests {
     #[test]
     #[ignore = "reads this PC's touchpad"]
     fn live_touchpad_is_understood() {
-        use windows::Win32::UI::Input::{GetRawInputDeviceList, RAWINPUTDEVICELIST};
-        let one = size_of::<RAWINPUTDEVICELIST>() as u32;
-        let mut n = 0;
-        unsafe { GetRawInputDeviceList(None, &mut n, one) };
-        let mut all = vec![RAWINPUTDEVICELIST::default(); n as usize];
-        unsafe { GetRawInputDeviceList(Some(all.as_mut_ptr()), &mut n, one) };
-        let pads: Vec<_> = all.iter().filter(|d| d.dwType == RIM_TYPEHID).filter_map(|d| Pad::of(d.hDevice)).collect();
+        let pads = pads();
         for p in &pads {
-            println!("{} fingers a report, {} wide, {:.3} high", p.fingers.len(), p.wide, p.tall * p.wide);
+            let mut caps = HIDP_CAPS::default();
+            let _ = unsafe { HidP_GetCaps(p.data(), &mut caps) };
+            println!("usage {:x}/{:x} {} fingers a report, {} wide, {:.3} high", caps.UsagePage, caps.Usage, p.fingers.len(), p.wide, p.tall * p.wide);
         }
         println!("{:?}", ways(setting));
         assert!(!pads.is_empty());

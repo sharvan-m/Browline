@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A 打开“调节”
 Off: Win+A opens Windows' quick settings again	关闭：Win+A 重新打开 Windows 的快速设置
 Three-finger swipe	三指滑动
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	滑动选择，抬起切换。请先在 Windows 触摸板设置中把三指滑动设为“无”
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	滑动选择，抬起切换。在此期间 Windows 自己的三指滑动会关闭，包括上下滑动

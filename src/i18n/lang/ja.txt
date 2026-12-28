@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A で「調整」を開く
 Off: Win+A opens Windows' quick settings again	オフ: Win+A は再び Windows のクイック設定を開きます
 Three-finger swipe	3 本指スワイプ
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	滑らせて選び、離すと切り替わります。先に Windows のタッチパッド設定で 3 本指のスワイプを「なし」にしてください
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	滑らせて選び、離すと切り替わります。その間、Windows の 3 本指スワイプは上下も含めてオフになります

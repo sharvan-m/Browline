@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A से “समायोजित करें” खुलता है
 Off: Win+A opens Windows' quick settings again	बंद: Win+A फिर से Windows की त्वरित सेटिंग खोलता है
 Three-finger swipe	तीन उंगलियों से स्वाइप
-Slide to choose, lift to switch. First set three-finger swipes to Nothing in Windows' touchpad settings	चुनने के लिए सरकाएँ, बदलने के लिए उठाएँ। पहले Windows की टचपैड सेटिंग में तीन उंगलियों के स्वाइप को “कुछ नहीं” पर रखें
+Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	चुनने के लिए सरकाएँ, बदलने के लिए उठाएँ। इस दौरान Windows के अपने तीन उंगलियों वाले स्वाइप बंद रहते हैं, ऊपर और नीचे वाले भी

@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, 
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WM_ENDSESSION, 
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WM_APP, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
@@ -33,6 +33,7 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::taskbar::buttons;
 use crate::taskbar::icons::IconCache;
+use crate::taskbar::watchdog::{self, Watchdog};
 use crate::taskbar::peek::{Thumb, fitted};
 use crate::ui::glide::Frames;
 use crate::ui::hover::animations_on;
@@ -68,6 +69,8 @@ struct LineUp {
     // The hook first, then the thread it talks to.
     _hook: KeyHook,
     _touch: Option<super::touch::Touch>,
+    /// Gives Windows' swipes back after a crash, where the taskbar has none.
+    _watchdog: Option<Watchdog>,
     _worker: Worker,
 }
 
@@ -86,8 +89,9 @@ pub fn sync(cfg: &Config, dev: &RenderDevice) {
         if let Some(l) = l.as_mut() {
             l.theme = cfg.active_theme().clone();
             l.pace = cfg.taskbar.speed.pace();
-            if cfg.recent.swipe != l._touch.is_some() {
-                l._touch = if cfg.recent.swipe { super::touch::Touch::start() } else { None };
+            l._watchdog = watchdog_for(cfg, l._watchdog.take());
+            if cfg.recent.swipe != l._touch.is_some() && !cfg!(test) {
+                l._touch = if cfg.recent.swipe && !cfg!(test) { super::touch::Touch::start() } else { None };
             }
             return None;
         }
@@ -99,6 +103,16 @@ pub fn sync(cfg: &Config, dev: &RenderDevice) {
     });
     // Its window goes once nothing is borrowed.
     drop(old);
+    if !(cfg.recent.enabled && cfg.recent.swipe) && !cfg!(test) && super::swipes::noted() {
+        std::thread::spawn(super::swipes::forget);
+    }
+}
+
+fn watchdog_for(cfg: &Config, have: Option<Watchdog>) -> Option<Watchdog> {
+    if !cfg.recent.swipe || cfg.taskbar.enabled || cfg!(test) {
+        return None;
+    }
+    have.or_else(|| watchdog::spawn().map_err(|e| log::debug(&format!("line-up: {e}"))).ok())
 }
 
 /// Takes it down: Windows' own switcher answers again.
@@ -123,6 +137,9 @@ fn register_class() {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if msg == WM_ENDSESSION && wp.0 != 0 {
+        super::swipes::give_back_quietly();
+    }
     if msg == WM_MOUSEACTIVATE {
         return LRESULT(MA_NOACTIVATE as isize);
     }
@@ -155,7 +172,7 @@ impl LineUp {
         let (hook, worker) = keys.inspect_err(|_| unsafe {
             let _ = DestroyWindow(hwnd);
         })?;
-        let touch = if cfg.recent.swipe { super::touch::Touch::start() } else { None };
+        let touch = if cfg.recent.swipe && !cfg!(test) { super::touch::Touch::start() } else { None };
         Ok(LineUp {
             hwnd,
             dev: dev.clone(),
@@ -166,6 +183,7 @@ impl LineUp {
             shown: None,
             _hook: hook,
             _touch: touch,
+            _watchdog: watchdog_for(cfg, None),
             _worker: worker,
         })
     }
