@@ -239,6 +239,17 @@ pub fn on_brow(cell: RectF, side: Side, len: f32, h: f32) -> RectF {
 /// How long and thick the mark over the app in front is, and one window's.
 pub const CURRENT: (f32, f32) = (24.0, 3.0);
 pub const RUNNING: f32 = 2.0;
+/// From the glass's edge to the marks: they lie whole on the glass.
+const INSIDE: f32 = 3.0;
+
+/// The same mark a little further in from the edge the brow is on.
+pub fn inside(r: RectF, side: Side) -> RectF {
+    match side {
+        Side::Bottom | Side::Top => RectF { y: r.y + INSIDE, ..r },
+        Side::Left => RectF { x: r.x - INSIDE, ..r },
+        Side::Right => RectF { x: r.x + INSIDE, ..r },
+    }
+}
 
 /// The short marks over a running app with so many windows: up to three.
 pub fn window_marks(cell: RectF, side: Side, windows: usize) -> Vec<RectF> {
@@ -246,7 +257,7 @@ pub fn window_marks(cell: RectF, side: Side, windows: usize) -> Vec<RectF> {
     let n = windows.clamp(1, 3);
     let len = [8.0, 6.0, 4.0][n - 1];
     let whole = n as f32 * len + (n - 1) as f32 * GAP;
-    let all = on_brow(cell, side, whole, RUNNING);
+    let all = inside(on_brow(cell, side, whole, RUNNING), side);
     (0..n)
         .map(|i| {
             let by = i as f32 * (len + GAP);
@@ -479,6 +490,7 @@ mod tests {
             assert_eq!(m.len(), marks);
             let (first, last) = (m[0], m[marks - 1]);
             assert!((first.x - 100.0 - (142.0 - last.x - last.w)).abs() < 0.01, "in the middle");
+            assert!(first.y >= 2.0 && first.y + first.h < 10.0, "whole on the glass, clear of the icon");
         }
     }
 

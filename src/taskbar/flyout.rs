@@ -4,6 +4,7 @@
 //! loses focus, or on Esc. The host owns it and draws its content.
 
 use std::sync::Once;
+use std::time::Instant;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -24,7 +25,11 @@ use crate::layout::{RectF, RectI};
 use crate::monitors::MonitorInfo;
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
+use crate::ui::glide::Frames;
+use crate::ui::hover::animations_on;
+use crate::ui::motion::Spring;
 use crate::ui::painter::{Painter, TextCache, draw_on};
+use crate::events::WM_APP_FRAME;
 
 pub const CLASS: PCWSTR = w!("BrowlineFlyout");
 
@@ -281,6 +286,13 @@ pub struct Flyout {
     pub size: (f32, f32),
     /// How far its content is below the window's top (DIP).
     down: f32,
+    /// How high it is now, on the way to what it needs (`fit`; px).
+    tall: Spring,
+    /// The link to the dock: its x and length (px).
+    link: Option<(f32, f32)>,
+    side: Side,
+    frames: Option<Frames>,
+    last: Option<Instant>,
     /// Where it grows from and shrinks back to (px, from its corner).
     origin: Vector2,
 }
@@ -346,7 +358,20 @@ impl Flyout {
             Ok(visual)
         })();
         match built {
-            Ok(visual) => Ok(Flyout { hwnd, kind, visual, scale: s, size: size_dip, down: above as f32 / s, origin: Vector2 { x: ox, y: oy } }),
+            Ok(visual) => Ok(Flyout {
+                hwnd,
+                kind,
+                visual,
+                scale: s,
+                size: size_dip,
+                down: above as f32 / s,
+                tall: Spring::still(h as f32),
+                link: link.map(|x| ((x - r.left) as f32, reach as f32)),
+                side,
+                frames: None,
+                last: None,
+                origin: Vector2 { x: ox, y: oy },
+            }),
             Err(e) => {
                 unsafe {
                     let _ = DestroyWindow(hwnd);
@@ -354,6 +379,53 @@ impl Flyout {
                 Err(e)
             }
         }
+    }
+
+    /// It needs only `h` of its height (DIP): the line glides there, at the
+    /// dock's end it stays. The window keeps its size.
+    pub fn fit(&mut self, h: f32) {
+        let to = (h.min(self.size.1) * self.scale).round();
+        if to == self.tall.goal() {
+            return;
+        }
+        let reach = self.link.map_or(0.0, |l| l.1) / self.scale;
+        self.down = if self.side == Side::Top { reach } else { self.size.1 - to / self.scale };
+        if animations_on() {
+            self.tall.send(to);
+            self.last = None;
+            self.frames = Some(Frames::start(self.hwnd.0 as isize, WM_APP_FRAME));
+        } else {
+            self.tall.jump(to);
+            self.line();
+        }
+    }
+
+    pub fn on_frame(&mut self) {
+        let now = Instant::now();
+        let dt = self.last.replace(now).map_or(1.0 / 60.0, |l| (now - l).as_secs_f32());
+        let moves = self.tall.step(dt, super::pace());
+        self.line();
+        match &self.frames {
+            Some(f) if moves => f.done(),
+            _ => self.frames = None,
+        }
+    }
+
+    /// The outline for the height it has now.
+    fn line(&self) {
+        let (s, h) = (self.scale, self.tall.at);
+        let reach = self.link.map_or(0.0, |l| l.1);
+        let y = if self.side == Side::Top { reach } else { (self.size.1 * s).round() - h };
+        let r = RectF { x: 0.0, y, w: (self.size.0 * s).round(), h };
+        let line = super::now::outline(r, PANEL_RADIUS * s, self.link, self.side, s);
+        if let Err(e) = self.visual.set_outline(Some(&line)) {
+            crate::log::debug(&format!("taskbar panel outline failed: {e}"));
+        }
+    }
+
+    /// Whether a point (DIP, from the content's corner) is on the panel.
+    pub fn is_on(&self, y: f32) -> bool {
+        y >= 0.0 && y <= self.tall.goal() / self.scale
     }
 
     /// Paints the content (DIP coordinates from the flyout's corner).

@@ -1395,7 +1395,7 @@ fn paint_frame(p: &mut Painter, parts: &DockParts, glass: &Glass, line: &[Vector
     if let Some((cell, there)) = brow {
         let (len, h) = frame::CURRENT;
         let c = scene.accent;
-        p.bar(frame::on_brow(cell, side, len * (0.4 + 0.6 * there), h), Rgba(c.0, c.1, c.2, (255.0 * there) as u8));
+        p.bar(frame::inside(frame::on_brow(cell, side, len * (0.4 + 0.6 * there), h), side), Rgba(c.0, c.1, c.2, (255.0 * there) as u8));
     }
     if let (Some(cell), Some(open)) = (parts.chevron, scene.chevron) {
         p.icon(chevron_glyph(side, open), cell, CHEVRON, theme.subtext);
@@ -1457,8 +1457,8 @@ fn frame_task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &L
     }
     if t.flashing {
         // Asks for attention: a small still dot, and nothing else.
-        let d = frame::on_brow(cell, side, 6.0, 6.0);
-        p.circle(d.x + 3.0, d.y + 3.0 + if side.is_vertical() { 0.0 } else { 2.0 }, 3.0, accent);
+        let d = frame::inside(frame::on_brow(cell, side, 6.0, 6.0), side);
+        p.circle(d.x + 3.0, d.y + 3.0, 3.0, accent);
     } else if t.running && !t.active {
         for m in frame::window_marks(cell, side, t.windows) {
             p.bar(m, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x9A));

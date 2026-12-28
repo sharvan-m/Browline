@@ -994,3 +994,6 @@ Your {} pinned apps come with you	고정한 앱 {}개가 함께 옵니다
 Your {} pinned apps come with you, and it hides itself as yours does now	고정한 앱 {}개가 함께 오고, 지금처럼 스스로 숨습니다
 {} at {}	{} {}
 {} in {} min	{}, {}분 후
+Once	한 번
+Today at {}	오늘 {}
+Tomorrow at {}	내일 {}

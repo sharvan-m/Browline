@@ -1,7 +1,7 @@
 //! Does the jobs, on a thread of its own, and remembers how it was before.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LPARAM, LUID, WPARAM};
 use windows::Win32::Security::{AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
@@ -189,19 +189,49 @@ static LATER: AtomicU64 = AtomicU64::new(0);
 fn later(job: Job, minutes: u32, tx: EventSender) {
     let run = LATER.fetch_add(1, Ordering::Relaxed) + 1;
     net::spawn("jobs-later", move || {
-        let wait = Duration::from_secs(60);
-        for left in (0..minutes).rev() {
-            std::thread::sleep(wait);
+        // By the clock: a PC that slept must not shut down hours later.
+        let mut last = Instant::now();
+        let at = SystemTime::now() + Duration::from_secs(60) * minutes;
+        let mut told = false;
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
             if LATER.load(Ordering::Relaxed) != run {
                 return;
             }
-            // A minute before, a message with a way out.
-            if left == 1 {
-                tx.send(AppEvent::Soon(job.clone()));
+            match step(at.duration_since(SystemTime::now()).map(|d| d.as_secs() as i64).unwrap_or_else(|e| -(e.duration().as_secs() as i64)), told) {
+                Step::Wait => {}
+                Step::Tell => {
+                    told = true;
+                    // After a sleep there is still a whole minute to stop it.
+                    last = Instant::now() + Duration::from_secs(if minutes > 1 { 60 } else { 0 });
+                    tx.send(AppEvent::Soon(job.clone()));
+                }
+                Step::Go if Instant::now() < last => {}
+                Step::Go => break,
+                Step::Late => return log::debug("a job for later came too late: left out"),
             }
         }
         go(vec![job], None, false, tx);
     });
+}
+
+#[derive(Debug, PartialEq)]
+enum Step {
+    Wait,
+    /// The message with a way out.
+    Tell,
+    Go,
+    Late,
+}
+
+/// `left`: seconds until its time.
+fn step(left: i64, told: bool) -> Step {
+    match (left, told) {
+        (..=-600, _) => Step::Late,
+        (..=60, false) => Step::Tell,
+        (..=0, true) => Step::Go,
+        _ => Step::Wait,
+    }
 }
 
 /// Windows' own dark or light colours, as its Settings change them.
@@ -259,6 +289,13 @@ fn may_shut_down() -> windows::core::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_job_for_later_tells_first_and_never_comes_hours_late() {
+        assert_eq!((step(61, false), step(60, false), step(30, true), step(0, true)), (Step::Wait, Step::Tell, Step::Wait, Step::Go));
+        // The PC slept through it.
+        assert_eq!((step(-5, false), step(-3600, false), step(-3600, true)), (Step::Tell, Step::Late, Step::Late));
+    }
 
     #[test]
     fn steps_stay_between_nothing_and_full() {

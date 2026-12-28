@@ -19,7 +19,7 @@ use crate::calendar::dates::{Day, Month, week_start};
 use crate::config::{BarShape, BatteryOpens, Rgba, Theme};
 use crate::controls::panel::ControlsPanel;
 use crate::controls::system::send_keys;
-use crate::events::AppEvent;
+use crate::events::{AppEvent, WM_APP_FRAME};
 use crate::i18n::tr;
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -270,8 +270,10 @@ impl Host {
     }
 
     pub(super) fn draw_now(&mut self) {
-        let (Some(kind), Some(f), Some(now)) = (self.now_kind(), &self.flyout, &mut self.now) else { return };
-        let (w, h) = f.flyout.size;
+        let (Some(kind), Some(f), Some(now)) = (self.now_kind(), &mut self.flyout, &mut self.now) else { return };
+        let (w, whole) = f.flyout.size;
+        let h = if kind == NowKind::Quick { whole - ControlsPanel::TALL + now.controls.tall() } else { whole };
+        f.flyout.fit(h);
         let area = RectF { x: PAD, y: PAD, w: w - 2.0 * PAD, h: h - 2.0 * PAD };
         now.hits.clear();
         now.month_hits.clear();
@@ -340,6 +342,9 @@ impl Host {
         let (px, py) = point(lp);
         let (x, y) = f.to_dip(px, py);
         match msg {
+            WM_APP_FRAME => f.on_frame(),
+            // Beside the panel, where its window has nothing to show.
+            WM_LBUTTONDOWN if !f.is_on(y) => self.close_flyout(),
             WM_LBUTTONDOWN => {
                 if let Some(h) = hit_test(&n.hits, x, y).filter(|h| h.drag) {
                     n.dragging = Some((h.rect, h.action.clone()));
@@ -442,7 +447,12 @@ mod tests {
 
     fn picture(name: &str, kind: NowKind, song: bool, light: bool, open: Option<crate::controls::panel::CtlAction>) {
         let theme = shot::theme();
-        let (w, h) = size(kind, song);
+        let (w, mut h) = size(kind, song);
+        if let Some(a) = &open {
+            let mut c = ControlsPanel::made_up();
+            c.act_on(a);
+            h += c.tall() - ControlsPanel::TALL;
+        }
         let (m, gap) = (24.0, 8.0);
         shot::clear(name, (w + 2.0 * m) as u32, (h + 2.0 * m + 48.0) as u32, |p| {
             let back = if light { Rgba(0xC9, 0xD6, 0xE8, 0xFF) } else { Rgba(0x3C, 0x5A, 0x86, 0xFF) };
@@ -455,7 +465,7 @@ mod tests {
                 p.lens(RectF { x: w - 260.0, y: h + gap, w: 260.0, h: 48.0 }, 14.0, theme.tint);
                 let area = RectF { x: PAD, y: PAD, w: w - 2.0 * PAD, h: h - 2.0 * PAD };
                 match kind {
-                    NowKind::Month => paint_month(p, area, Month { year: 2026, month: 12 }, Day { year: 2026, month: 12, day: 28 }, 6, &mut Vec::new()),
+                    NowKind::Month => paint_month(p, area, Month { year: 2026, month: 12 }, Day { year: 2026, month: 12, day: 28 }, week_start(), &mut Vec::new()),
                     NowKind::Quick => {
                         let mut c = ControlsPanel::made_up();
                         if let Some(a) = &open {
@@ -467,6 +477,19 @@ mod tests {
                 }
             });
         });
+    }
+
+    #[test]
+    fn an_open_list_makes_the_panel_lower_and_closing_it_high_again() {
+        use crate::controls::panel::CtlAction;
+        let mut c = ControlsPanel::made_up();
+        assert_eq!(c.tall(), ControlsPanel::TALL);
+        for a in [CtlAction::ShowApps, CtlAction::ShowOutputs] {
+            c.act_on(&a);
+            assert!(c.tall() > 90.0 && c.tall() < ControlsPanel::TALL * 0.7, "{}", c.tall());
+            c.act_on(&a);
+            assert_eq!(c.tall(), ControlsPanel::TALL);
+        }
     }
 
     #[test]

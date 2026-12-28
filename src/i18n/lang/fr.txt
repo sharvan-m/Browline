@@ -994,3 +994,6 @@ Your {} pinned apps come with you	Vos {} applis épinglées vous suivent
 Your {} pinned apps come with you, and it hides itself as yours does now	Vos {} applis épinglées vous suivent, et elle se masque comme la vôtre
 {} at {}	{} à {}
 {} in {} min	{} dans {} min
+Once	Une fois
+Today at {}	Aujourd'hui à {}
+Tomorrow at {}	Demain à {}

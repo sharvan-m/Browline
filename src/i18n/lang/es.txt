@@ -994,3 +994,6 @@ Your {} pinned apps come with you	Tus {} apps ancladas van contigo
 Your {} pinned apps come with you, and it hides itself as yours does now	Tus {} apps ancladas van contigo, y se oculta sola como la tuya
 {} at {}	{} a las {}
 {} in {} min	{} en {} min
+Once	Una vez
+Today at {}	Hoy a las {}
+Tomorrow at {}	Mañana a las {}

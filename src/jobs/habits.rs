@@ -30,15 +30,19 @@ pub enum Days {
     Weekend,
     /// One day of the week; 0 is Monday.
     On(u8),
+    /// That one day only, by its number: no habit, just once.
+    Once(i64),
 }
 
 impl Days {
-    fn has(self, weekday: u8) -> bool {
+    pub fn has(self, day: i64) -> bool {
+        let weekday = Day::from_number(day).weekday();
         match self {
             Days::Every => true,
             Days::Weekdays => weekday < 5,
             Days::Weekend => weekday >= 5,
             Days::On(d) => d == weekday,
+            Days::Once(d) => d == day,
         }
     }
 }
@@ -64,6 +68,11 @@ impl When {
                     Days::Weekdays => trf("Monday to Friday at {}", &[&time]),
                     Days::Weekend => trf("Saturday and Sunday at {}", &[&time]),
                     // 5 January 1970 was a Monday.
+                    Days::Once(d) => match d - now().div_euclid(DAY_MIN) {
+                        0 => trf("Today at {}", &[&time]),
+                        1 => trf("Tomorrow at {}", &[&time]),
+                        _ => trf("{} at {}", &[&Day::from_number(d).text("dddd"), &time]),
+                    },
                     Days::On(d) => trf("{} at {}", &[&Day::from_number(4 + i64::from(d % 7)).text("dddd"), &time]),
                 }
             }
@@ -107,7 +116,7 @@ pub enum Now {
 fn due(list: &[Habit], n: Now) -> Vec<Habit> {
     let hit = |w: When| match (w, n) {
         (When::At { minute, days }, Now::Time { after, now }) => (after.max(now - LATE) + 1..=now).any(|t| {
-            t.rem_euclid(DAY_MIN) == i64::from(minute) && days.has(Day::from_number(t.div_euclid(DAY_MIN)).weekday())
+            t.rem_euclid(DAY_MIN) == i64::from(minute) && days.has(t.div_euclid(DAY_MIN))
         }),
         (When::Headphones, Now::Headphones) => true,
         (When::BatteryBelow(p), Now::Battery { before, now }) => before >= p && now < p,
@@ -118,6 +127,11 @@ fn due(list: &[Habit], n: Now) -> Vec<Habit> {
     out.iter_mut().for_each(|h| h.jobs.retain(|j| !j.asks()));
     out.retain(|h| !h.jobs.is_empty());
     out
+}
+
+/// Something for one day whose time is over.
+fn over(h: &Habit, now: i64) -> bool {
+    matches!(h.when, When::At { minute, days: Days::Once(d) } if d * DAY_MIN + i64::from(minute) <= now)
 }
 
 #[derive(Default)]
@@ -145,6 +159,7 @@ fn now() -> i64 {
 pub fn load(file: PathBuf, tx: EventSender) {
     with(|s| {
         *s = Store { list: kept::load(&file), file: Some(file), tx: Some(tx), looked: now(), battery: None };
+        s.list.retain(|h| !over(h, s.looked));
         s.wait();
     });
 }
@@ -189,7 +204,9 @@ pub fn on_time() -> Vec<Habit> {
         let now = now();
         let got = due(&s.list, Now::Time { after: s.looked, now });
         s.looked = now;
-        s.wait();
+        let before = s.list.len();
+        s.list.retain(|h| !over(h, now));
+        if s.list.len() < before { s.changed() } else { s.wait() }
         got
     })
 }
@@ -266,7 +283,22 @@ mod tests {
         assert_eq!(hits(at(8, 0), at(9, 5)), 1, "it woke a little late");
         assert_eq!(hits(at(8, 0), at(11, 0)), 0, "too late");
         assert_eq!(hits(at(8, 59) + 5 * DAY_MIN, at(9, 0) + 5 * DAY_MIN), 0, "a Saturday");
-        assert!(Days::Weekend.has(6) && !Days::On(4).has(3) && Days::On(4).has(4));
+        // Day 4 was a Monday.
+        assert!(Days::Weekend.has(4 + 6) && !Days::On(4).has(4 + 3) && Days::On(4).has(4 + 4));
+    }
+
+    #[test]
+    fn once_is_once() {
+        let day = 20_794;
+        let ten = habit(When::At { minute: 1320, days: Days::Once(day) });
+        let hits = |d: i64| due(&[ten.clone()], Now::Time { after: d * DAY_MIN + 1319, now: d * DAY_MIN + 1320 }).len();
+        assert_eq!((hits(day - 1), hits(day), hits(day + 1)), (0, 1, 0));
+        let at = |m: i64| over(&ten, day * DAY_MIN + m);
+        assert!(!at(1319) && at(1320) && at(5000));
+        assert!(!over(&habit(When::At { minute: 0, days: Days::Every }), i64::MAX));
+        let today = now().div_euclid(DAY_MIN);
+        let say = |d| When::At { minute: 1320, days: Days::Once(d) }.say();
+        assert_eq!((say(today).as_str(), say(today + 1).as_str()), ("Today at 22:00", "Tomorrow at 22:00"));
     }
 
     #[test]

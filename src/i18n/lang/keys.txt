@@ -507,6 +507,7 @@ On battery
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
+Once
 One app's windows
 One click changes the theme, the notch, the clock and the taskbar together
 One moment
@@ -781,9 +782,11 @@ Timer for {} min
 To drag out again anywhere
 To {}  ·  {}%
 Today
+Today at {}
 Today {} to {}
 Today's
 Tomorrow
+Tomorrow at {}
 Too many habits
 Top
 Touchpad

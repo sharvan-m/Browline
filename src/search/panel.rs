@@ -18,6 +18,7 @@ use crate::config::{Rgba, data_dir};
 use crate::controls::system;
 use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
+use crate::jobs::habits::{Days, When};
 use crate::focus;
 use crate::tools::Take;
 use crate::layout::RectF;
@@ -572,6 +573,7 @@ impl SearchPanel {
             Target::Answer(_) => tr("Copy"),
             Target::Do(Do::Told) => tr("OK"),
             Target::Do(_) if self.is_sure(f) => tr("Yes, do it"),
+            Target::Do(Do::Habit(When::At { days: Days::Once(_), .. }, _)) => tr("Do it"),
             Target::Do(Do::Habit(..)) => tr("Keep it"),
             Target::Do(_) => tr("Do it"),
             _ => tr("Open"),

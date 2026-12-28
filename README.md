@@ -26,7 +26,7 @@ bottom. Move away and it gets out of your way.
 ![The closed notch](docs/pictures/closed.png)
 
 - **Clear.** Near-black glass: what is behind it shows through, softly blurred.
-  Choose how much in **Settings, Appearance, Transparency**.
+  Choose how much in **Settings, Look, Transparency**.
 - **Light.** One file of about 3 MB, with no web view.
 - **Private.** No account, no tracking. Your data stays in one folder on your PC.
 - **Up to date.** New versions go in by themselves while you are away.
@@ -78,7 +78,7 @@ These eight tabs are on at first:
 | **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
 
 Jot (notes), Decorate (wallpapers) and Look back (screen time) are in
-**Settings, Tabs** as well.
+**Settings, Notch, Tabs** as well.
 
 ### Small messages
 
@@ -86,7 +86,7 @@ The notch tells you, for a moment, when something was **copied** (only that it w
 text, an image or a file, never what), when a **screenshot** was saved, when
 **headphones** connect and when the **charger** goes in or out, with how full the
 battery is and how long still. Numbers show only when Windows knows them. Each
-message has its switch in **Settings, Popups**.
+message has its switch in **Settings, Notch, Popups**.
 
 ### Type it, and it is done
 
@@ -97,29 +97,50 @@ message has its switch in **Settings, Popups**.
 | `ask why is the sky blue` | opens ChatGPT with it, in your browser |
 | `todo pay rent friday`, `note …` | adds a task or a note, if those tabs are on |
 | `shot`, `copy text`, `lock` | takes a screenshot, copies words from the screen, locks the PC |
+| `open brave and spotify, volume 30` | does it all, in that order |
+| `night light on`, `brightness 60`, `mute` | changes it, with a click to undo |
+| `at 10 pm turn on night light` | does it once; the second row makes it every day |
+| `when headphones connect, open spotify` | keeps it as a **habit** |
+
+Browline shows the sentence it understood before anything happens, forgives slips,
+and offers its two best guesses when it isn't sure. Sleep, restart, shut down,
+closing an app and Wi-Fi off always ask first and can't be habits. All of it runs
+on your PC with fixed rules in plain English: no AI, no microphone, nothing sent.
+See, pause and remove your habits in **Settings, Habits**.
 
 ![The glasses during a focus session](docs/pictures/focus.png)
 
-With **Settings, General, Lenses as gauges** on, the left lens shows the memory in
+With **Settings, Notch, Lenses as gauges** on, the left lens shows the memory in
 use and the right one the battery.
 
 The notch can show the **time**, beside the glasses or instead of them
-(**Settings, General, When nothing is playing**), in one of five styles
-(**Settings, Appearance, Clock style**). A running timer and unread notifications
+(**Settings, Notch, When nothing is playing**), in one of five styles
+(**Settings, Look, Clock style**). A running timer and unread notifications
 show beside them. Browline also tells you when the PC's **memory is nearly
 full**, and which app uses the most of it.
 
 ![The five styles of the time](docs/pictures/clocks.png)
 
 While music plays, the closed notch shows the cover, the song and how much of it
-has played. Prefer a floating pill to a notch? Turn on **Settings, Appearance,
+has played. Prefer a floating pill to a notch? Turn on **Settings, Look,
 Dynamic Island**.
 
 ![The Dynamic Island while music plays](docs/pictures/dynamic.png)
 
-There is also a **dock** that can take the place of the Windows taskbar (off at
-first), a **file preview** with the space bar in Explorer, several **themes**,
-and 13 **languages**.
+### A taskbar like a pair of glasses
+
+Browline can take the place of the Windows taskbar (off at first). Your apps are in
+the left lens, the time and what is on now in the right one, and the glasses
+between them open Start. It hides itself if yours does. Quick settings and a small
+month open out of it. **Show Windows' taskbar** in its right-click menu goes back,
+and Windows' own returns by itself if Browline ends.
+
+**Alt+Tab** can be Browline's too (off at first): live pictures of your windows,
+the chosen one larger. A quick tap switches at once; type to filter. Turn it on in
+**Settings, Recent apps**.
+
+There is also a **file preview** with the space bar in Explorer, and 13
+**languages**.
 
 <details>
 <summary><b>See the Settings window</b></summary>
@@ -134,7 +155,7 @@ and 13 **languages**.
 
 A theme is more than its colours. Almost every one puts the tabs somewhere else and has
 its own lettering, corners, sliders and graphs, and the Settings window wears it
-too. Choose one in **Settings, Appearance**.
+too. Choose one in **Settings, Look**.
 
 ![Six of the themes](docs/pictures/themes.png)
 
@@ -145,6 +166,7 @@ too. Choose one in **Settings, Appearance**.
 | Alt+Space | Find |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc cancels |
 | Space on a file in Explorer | Preview |
+| Alt+Tab, and Alt with the key above Tab | Your windows, and those of one app (when switched on) |
 
 You can change or switch off the Find and screenshot keys in Settings.
 
@@ -156,7 +178,7 @@ Browline can show how much of your Claude 5-hour and weekly limits is used, and
 when they start over. It is off at first, and needs
 [Claude Code](https://code.claude.com/docs) on this PC.
 
-1. Turn on **Settings, General, Claude usage on the closed island**.
+1. Turn on **Settings, Notch, Claude usage on the closed island**.
 2. Does it say "Sign in to Claude"? Click **Sign in** under it: Claude's own
    sign-in opens. The Claude app's sign-in doesn't count for Claude Code.
 
@@ -171,7 +193,7 @@ It starts no conversation and uses none of your limits. Claude's program goes
 online for it with its own sign-in; Browline never reads that sign-in. With
 Energy saver on it asks less often, and not at all while you are away.
 
-**Settings, General, Claude limits** shows when the numbers last came, or why
+**Settings, Notch, Claude limits** shows when the numbers last came, or why
 they don't. While music plays, the closed island shows the song instead.
 
 <details>
@@ -212,7 +234,7 @@ A few times a day Browline looks at this project's
 [releases](https://github.com/sharvan-m/Browline/releases). It fetches a newer
 version and puts it in place while you are away from the PC, or as soon as you
 click **Update**. It only takes files signed with the project's own key. Switch
-it off in **Settings, General, Update by itself**; **Check for updates** in
+it off in **Settings, More, Update by itself**; **Check for updates** in
 **Data & about** works either way.
 
 ## Build from source

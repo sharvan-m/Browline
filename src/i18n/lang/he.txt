@@ -995,3 +995,6 @@ Your {} pinned apps come with you	{} האפליקציות המוצמדות של�
 Your {} pinned apps come with you, and it hides itself as yours does now	{} האפליקציות המוצמדות שלכם עוברות איתכם, והיא מסתתרת כמו שלכם
 {} at {}	{} ב-{}
 {} in {} min	{} בעוד {} דק'
+Once	פעם אחת
+Today at {}	היום ב-{}
+Tomorrow at {}	מחר ב-{}

@@ -994,3 +994,6 @@ Your {} pinned apps come with you	{} ứng dụng đã ghim đi cùng bạn
 Your {} pinned apps come with you, and it hides itself as yours does now	{} ứng dụng đã ghim đi cùng bạn, và nó tự ẩn như thanh hiện nay
 {} at {}	{} lúc {}
 {} in {} min	{} sau {} phút
+Once	Một lần
+Today at {}	Hôm nay lúc {}
+Tomorrow at {}	Ngày mai lúc {}

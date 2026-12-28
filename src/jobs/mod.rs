@@ -39,7 +39,7 @@ pub enum Job {
     Sleep,
     Restart,
     ShutDown,
-    /// One of the three above in so many minutes.
+    /// Something that asks first, in so many minutes.
     Later(Box<Job>, u32),
     /// Not that any more.
     Cancel,
@@ -86,6 +86,11 @@ impl Job {
             Job::Sleep => tr("Put the PC to sleep").into(),
             Job::Restart => tr("Restart the PC").into(),
             Job::ShutDown => tr("Shut the PC down").into(),
+            // From an hour on, the time says more than the minutes.
+            Job::Later(j, m) if *m >= 60 => {
+                let t = (crate::calendar::remind::now() + i64::from(*m)).rem_euclid(24 * 60);
+                trf("{} at {}", &[&j.say(), &format!("{:02}:{:02}", t / 60, t % 60)])
+            }
             Job::Later(j, m) => trf("{} in {} min", &[&j.say(), m]),
             Job::Cancel => tr("Cancel what was going to happen to the PC").into(),
         }

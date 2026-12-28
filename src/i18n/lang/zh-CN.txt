@@ -994,3 +994,6 @@ Your {} pinned apps come with you	你固定的 {} 个应用会一起带来
 Your {} pinned apps come with you, and it hides itself as yours does now	你固定的 {} 个应用会一起带来，并像现在一样自动隐藏
 {} at {}	{} {}
 {} in {} min	{}，{} 分钟后
+Once	一次
+Today at {}	今天 {}
+Tomorrow at {}	明天 {}

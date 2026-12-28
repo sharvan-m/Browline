@@ -994,3 +994,6 @@ Your {} pinned apps come with you	ピン留めした {} 個のアプリも引き
 Your {} pinned apps come with you, and it hides itself as yours does now	ピン留めした {} 個のアプリも引き継ぎ、今と同じように隠れます
 {} at {}	{} {}
 {} in {} min	{} ({} 分後)
+Once	1 回だけ
+Today at {}	今日 {}
+Tomorrow at {}	明日 {}

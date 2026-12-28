@@ -994,3 +994,6 @@ Your {} pinned apps come with you	Ihre {} angehefteten Apps kommen mit
 Your {} pinned apps come with you, and it hides itself as yours does now	Ihre {} angehefteten Apps kommen mit, und sie blendet sich aus wie Ihre jetzt
 {} at {}	{} um {}
 {} in {} min	{} in {} Min.
+Once	Einmal
+Today at {}	Heute um {}
+Tomorrow at {}	Morgen um {}

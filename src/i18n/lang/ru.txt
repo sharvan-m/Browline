@@ -994,3 +994,6 @@ Your {} pinned apps come with you	Ваши закреплённые прилож
 Your {} pinned apps come with you, and it hides itself as yours does now	Ваши закреплённые приложения ({}) перейдут с вами, и она скрывается, как ваша сейчас
 {} at {}	{} в {}
 {} in {} min	{} через {} мин
+Once	Один раз
+Today at {}	Сегодня в {}
+Tomorrow at {}	Завтра в {}

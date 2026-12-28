@@ -16,6 +16,8 @@ pub enum Reading {
     Maybe(Vec<Job>),
     /// From now on, each time.
     Habit(When, Vec<Job>),
+    /// At one time, once; and what it would be as a habit.
+    Once(When, When, Vec<Job>),
     /// A habit with something that always asks first: it can't be one.
     AsksFirst(Job),
 }
@@ -178,14 +180,26 @@ fn clock(w: &[&str]) -> Option<(u16, usize, bool)> {
 }
 
 /// When a habit happens, from the start of `w`; and how many words that took.
-fn when(w: &[&str]) -> Option<(When, usize)> {
+/// Last: for a time without "every", the first day it can be, from today.
+fn when(w: &[&str]) -> Option<(When, usize, Option<i64>)> {
     let mut i = 0;
+    // Whether the words said that it is each time, that it is tomorrow, or in
+    // the evening.
+    let (each, late, evening) = (std::cell::Cell::new(false), std::cell::Cell::new(0), std::cell::Cell::new(false));
     // Days, with or without a time.
     let days = |i: &mut usize| -> Option<Days> {
         let every = matches!(w.get(*i), Some(&"every" | &"on" | &"each"));
         let at = *i + usize::from(every);
-        let named = match *w.get(at)? {
+        let first = *w.get(at)?;
+        if let "today" | "tonight" | "tomorrow" = first {
+            late.set(i64::from(first == "tomorrow"));
+            evening.set(first == "tonight");
+            *i = at + 1;
+            return Some(Days::Every);
+        }
+        let named = match first {
             "everyday" | "daily" => Days::Every,
+            "day" if every => Days::Every,
             "weekday" | "weekdays" => Days::Weekdays,
             "weekend" | "weekends" => Days::Weekend,
             "morning" | "evening" | "night" if every => return None,
@@ -194,15 +208,21 @@ fn when(w: &[&str]) -> Option<(When, usize)> {
                 Days::On(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].iter().position(|n| *n == d)? as u8)
             }
         };
+        // "on friday" is one day; "every friday" and "fridays" are all.
+        let one = matches!(named, Days::On(_)) && !first.ends_with('s') && !matches!(w.get(*i), Some(&"every" | &"each"));
+        each.set(!one);
         *i = at + 1;
         Some(named)
     };
     let of_day = days(&mut i);
     if w.get(i) == Some(&"at") {
-        let (minute, used, _) = clock(&w[i + 1..])?;
+        let (mut minute, used, _) = clock(&w[i + 1..])?;
         i += 1 + used;
         let of_day = of_day.or_else(|| days(&mut i)).unwrap_or(Days::Every);
-        return Some((When::At { minute, days: of_day }, i));
+        if evening.get() && (5 * 60..12 * 60).contains(&minute) {
+            minute += 12 * 60;
+        }
+        return Some((When::At { minute, days: of_day }, i, (!each.get()).then(|| late.get())));
     }
     if of_day.is_some() || !matches!(w.first(), Some(&"when" | &"whenever" | &"if" | &"once" | &"after")) {
         return None;
@@ -226,18 +246,18 @@ fn when(w: &[&str]) -> Option<(When, usize)> {
         let gone = has(&["disconnect", "disconnects", "disconnected"], 6);
         let at = rest.iter().position(|x| phones.contains(x) || x.starts_with("connect")).unwrap_or(0);
         let last = rest.iter().take(6).rposition(|x| phones.contains(x) || x.starts_with("connect")).unwrap_or(at);
-        return (!gone).then(|| (When::Headphones, ends(last + 1, &[])));
+        return (!gone).then(|| (When::Headphones, ends(last + 1, &[]), None));
     }
     if rest.first() == Some(&"battery") {
         let n = rest.iter().take(7).position(|x| number(x).is_some())?;
         let below = has(&["below", "under", "less", "low", "drops", "falls", "reaches", "goes", "at"], n);
         let pct = number(rest[n]).filter(|p| (1..=99).contains(p))?;
-        return below.then(|| (When::BatteryBelow(pct as u8), ends(n + 1, &["%", "percent"])));
+        return below.then(|| (When::BatteryBelow(pct as u8), ends(n + 1, &["%", "percent"]), None));
     }
     let plug = ["plug", "plugged", "charger", "charging", "unplug", "unplugged"];
     if let Some(n) = rest.iter().take(4).position(|x| plug.contains(x)) {
         let out = has(&["unplug", "unplugged", "out", "off", "remove", "disconnect", "disconnects", "disconnected"], n + 4) && !has(&["in"], n + 3);
-        return Some((When::Plugged(!out), ends(n + 1, &["in", "out", "it", "the", "charger", "connects", "connected", "disconnects", "is", "my", "laptop", "disconnected", "plug", "plugged", "unplug", "unplugged"])));
+        return Some((When::Plugged(!out), ends(n + 1, &["in", "out", "it", "the", "charger", "connects", "connected", "disconnects", "is", "my", "laptop", "disconnected", "plug", "plugged", "unplug", "unplugged"]), None));
     }
     None
 }
@@ -501,21 +521,33 @@ pub fn read(text: &str, apps: &[AppItem], now: i64) -> Option<Reading> {
         return None;
     }
     let fixed: Vec<&str> = all.iter().map(|w| right(&w.is)).collect();
-    let habit = |when: When, w: &[Word]| {
+    let habit = |when: When, once: Option<i64>, w: &[Word]| {
         let (jobs, clear) = jobs(w, apps, now)?;
+        if let (When::At { minute, days }, Some(from)) = (when, once) {
+            let at = |d: i64| d * DAY + i64::from(minute);
+            let today = now.div_euclid(DAY);
+            let day = (today + from..).find(|d| days.has(*d) && at(*d) > now)?;
+            match &jobs[..] {
+                [j] if clear && j.asks() && !matches!(j, Job::Later(..)) => return Some(Reading::Sure(vec![Job::Later(Box::new(j.clone()), (at(day) - now) as u32)])),
+                all if clear && !all.iter().any(|j| j.asks() || matches!(j, Job::Cancel | Job::Remind { .. })) => {
+                    return Some(Reading::Once(When::At { minute, days: Days::Once(day) }, when, jobs));
+                }
+                _ => {}
+            }
+        }
         if let Some(j) = jobs.iter().find(|j| j.asks() || matches!(j, Job::Cancel | Job::Remind { .. })) {
             return Some(Reading::AsksFirst(j.clone()));
         }
         clear.then_some(Reading::Habit(when, jobs))
     };
-    if let Some((when, n)) = when(&fixed) {
+    if let Some((when, n, once)) = when(&fixed).filter(|(.., once)| once.is_none() || !fixed.iter().any(|x| matches!(*x, "remind" | "reminder"))) {
         let skip = all[n..].iter().take_while(|w| matches!(w.is.as_str(), "," | "then")).count();
-        return habit(when, &all[n + skip..]);
+        return habit(when, once, &all[n + skip..]);
     }
     if !fixed.iter().take(3).any(|x| matches!(*x, "remind" | "reminder")) {
         for i in 1..fixed.len() {
-            if let Some((when, _)) = when(&fixed[i..]).filter(|(_, n)| i + n == fixed.len()) {
-                return habit(when, &all[..i]);
+            if let Some((when, _, once)) = when(&fixed[i..]).filter(|(_, n, _)| i + n == fixed.len()) {
+                return habit(when, once, &all[..i]);
             }
         }
     }
@@ -527,7 +559,7 @@ pub fn read(text: &str, apps: &[AppItem], now: i64) -> Option<Reading> {
 mod tests {
     use super::*;
 
-    /// A Monday, 14:05.
+    /// A Friday, 14:05.
     const NOW: i64 = 20_000 * DAY + 14 * 60 + 5;
 
     fn apps() -> Vec<AppItem> {
@@ -664,8 +696,11 @@ mod tests {
             ("when headphones connect, open youtube music", When::Headphones, vec![open("YouTube Music")]),
             ("when I connect my headphones open spotify", When::Headphones, vec![open("Spotify")]),
             ("open youtube music when my headphones connect", When::Headphones, vec![open("YouTube Music")]),
-            ("at 10 pm turn on night light", at(22, 0, Days::Every), night.clone()),
-            ("turn on night light at 10pm", at(22, 0, Days::Every), night.clone()),
+            ("daily at 10 pm turn on night light", at(22, 0, Days::Every), night.clone()),
+            ("everyday at 10 pm turn on night light", at(22, 0, Days::Every), night.clone()),
+            ("turn on night light at 10pm daily", at(22, 0, Days::Every), night.clone()),
+            ("fridays at 9 pm turn on night light", at(21, 0, Days::On(4)), night.clone()),
+            ("weekdays at 9 pm turn on night light", at(21, 0, Days::Weekdays), night.clone()),
             ("turn on night light every day at 22:30", at(22, 30, Days::Every), night.clone()),
             ("at 10 pm every day turn on night light", at(22, 0, Days::Every), night),
             ("when battery is below 20, brightness 30", When::BatteryBelow(20), vec![Job::Brightness(30)]),
@@ -682,8 +717,38 @@ mod tests {
     }
 
     #[test]
+    fn a_time_without_every_is_once_and_the_habit_comes_second() {
+        // It is a Friday, 14:05.
+        let today = NOW.div_euclid(DAY);
+        let night = vec![Job::NightLight(true)];
+        for (text, h, m, day, each) in [
+            ("at 10 pm turn on night light", 22, 0, 0, Days::Every),
+            ("turn on night light at 10pm", 22, 0, 0, Days::Every),
+            ("turn on night light at 14:06", 14, 6, 0, Days::Every),
+            ("turn on night light at 14:05", 14, 5, 1, Days::Every),
+            ("at 9 turn on night light", 9, 0, 1, Days::Every),
+            ("today at 10 pm turn on night light", 22, 0, 0, Days::Every),
+            ("tonight at 10 turn on night light", 22, 0, 0, Days::Every),
+            ("turn on night light at 10 tonight", 22, 0, 0, Days::Every),
+            ("tomorrow at 10 pm turn on night light", 22, 0, 1, Days::Every),
+            ("turn on night light at 10 pm tomorrow", 22, 0, 1, Days::Every),
+            ("on friday at 5 pm turn on night light", 17, 0, 0, Days::On(4)),
+            ("on friday at 2 pm turn on night light", 14, 0, 7, Days::On(4)),
+            ("monday at 9 turn on night light", 9, 0, 3, Days::On(0)),
+            ("turn on night light at noon", 12, 0, 1, Days::Every),
+        ] {
+            let at = |days| When::At { minute: h * 60 + m, days };
+            assert_eq!(read(text, &apps(), NOW), Some(Reading::Once(at(Days::Once(today + day)), at(each), night.clone())), "{text}");
+        }
+        // What asks first can wait for a time, and still asks.
+        assert_eq!(does("at 11 pm shut down"), vec![Job::Later(Box::new(Job::ShutDown), 535)]);
+        assert_eq!(does("wifi off at 14:15"), vec![Job::Later(Box::new(Job::Wifi(false)), 10)]);
+        assert!(matches!(read("at 10 pm shut down and mute", &apps(), NOW), Some(Reading::AsksFirst(Job::ShutDown))));
+    }
+
+    #[test]
     fn what_always_asks_can_be_no_habit() {
-        for (text, job) in [("at 11 pm shut down", Job::ShutDown), ("every day at 11 pm sleep", Job::Sleep), ("when battery is below 10 wifi off", Job::Wifi(false)), ("when I plug in, close notepad", Job::Close { id: "notepad".into(), name: "Notepad".into() })] {
+        for (text, job) in [("every day at 11 pm shut down", Job::ShutDown), ("every day at 11 pm sleep", Job::Sleep), ("when battery is below 10 wifi off", Job::Wifi(false)), ("when I plug in, close notepad", Job::Close { id: "notepad".into(), name: "Notepad".into() })] {
             assert_eq!(read(text, &apps(), NOW), Some(Reading::AsksFirst(job)), "{text}");
         }
         for j in [Job::Sleep, Job::Restart, Job::ShutDown, Job::Wifi(false), Job::Later(Box::new(Job::ShutDown), 5)] {

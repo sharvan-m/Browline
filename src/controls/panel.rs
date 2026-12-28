@@ -847,6 +847,19 @@ impl ControlsPanel {
     /// the other, three rows of four switches and the foot.
     pub const TALL: f32 = 2.0 * PILL_H + GAP + 14.0 + 3.0 * TILE_MAX_H + 12.0 + FOOT_H;
 
+    /// The height it needs now: an open list only that of its rows.
+    pub fn tall(&self) -> f32 {
+        let Some(st) = self.state.as_ref().filter(|_| self.detail.is_none()) else { return Self::TALL };
+        let list = if self.apps_open {
+            40.0 + if st.apps.is_empty() { ROW_H } else { st.apps.len() as f32 * APP_ROW_H + 6.0 }
+        } else if self.outputs_open {
+            40.0 + st.outputs.len().max(1) as f32 * (OUTPUT_ROW_H + OUTPUT_GAP)
+        } else {
+            return Self::TALL;
+        };
+        (list + GAP + FOOT_H).min(Self::TALL)
+    }
+
     /// The same as the tab, for a narrow panel.
     pub fn draw_tall(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let Some(st) = self.state.clone().filter(|_| self.detail.is_none() && !self.apps_open && !self.outputs_open) else {

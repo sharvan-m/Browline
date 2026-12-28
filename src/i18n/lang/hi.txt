@@ -994,3 +994,6 @@ Your {} pinned apps come with you	आपके {} पिन किए ऐप स
 Your {} pinned apps come with you, and it hides itself as yours does now	आपके {} पिन किए ऐप साथ आते हैं, और यह अभी वाले की तरह खुद छिपता है
 {} at {}	{} {} बजे
 {} in {} min	{}, {} मिनट में
+Once	एक बार
+Today at {}	आज {} बजे
+Tomorrow at {}	कल {} बजे

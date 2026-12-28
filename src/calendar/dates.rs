@@ -184,6 +184,19 @@ mod tests {
     }
 
     #[test]
+    fn a_month_that_starts_on_a_tuesday_starts_there_in_the_row() {
+        let dec = Month { year: 2026, month: 12 };
+        assert_eq!(dec.first().weekday(), 1);
+        // Weeks from Sunday: 29 and 30 November come first; from Monday, the 30th;
+        // from Saturday, three.
+        for (start, before) in [(6, 2), (0, 1), (5, 3), (1, 0)] {
+            let g = dec.grid(start);
+            assert_eq!((g[0].weekday(), g[before]), (start, dec.first()), "{start}");
+        }
+        assert!(week_start() < 7);
+    }
+
+    #[test]
     fn months_roll_over_the_year_and_stop_at_the_ends() {
         assert_eq!(Month { year: 2026, month: 12 }.moved(1), Month { year: 2027, month: 1 });
         assert_eq!(Month { year: 2026, month: 1 }.moved(-1), Month { year: 2025, month: 12 });

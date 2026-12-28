@@ -95,6 +95,11 @@ pub fn jobs(text: &str, apps: &[AppItem], can: &Can, now: i64) -> Vec<Found> {
         Reading::Habit(when, all) if all.iter().all(able) => {
             vec![found(format!("{}: {}", when.say(), jobs::say(&all)), tr("A habit, from now on"), Do::Habit(when, all))]
         }
+        // The day it means first; every day only when that is chosen.
+        Reading::Once(when, each, all) if all.iter().all(able) => [(when, tr("Once")), (each, tr("A habit, from now on"))]
+            .into_iter()
+            .map(|(w, about)| found(format!("{}: {}", w.say(), jobs::say(&all)), about, Do::Habit(w, all.clone())))
+            .collect(),
         Reading::AsksFirst(j) => vec![found(j.say(), tr("This always asks first, so it can't be a habit"), Do::Told)],
         _ => Vec::new(),
     }
@@ -213,8 +218,12 @@ mod tests {
         assert!(!asks(&got[0]) && asks(&of("wifi off", &all())[0]) && asks(&of("shutdown", &all())[0]));
         let two = of("volume", &all());
         assert!(two.len() == 2 && two.iter().all(asks), "it does neither by itself");
-        assert_eq!(of("at 11 pm shut down", &all())[0].target, Target::Do(Do::Told));
-        assert!(matches!(of("at 10 pm mute", &all())[0].target, Target::Do(Do::Habit(..))));
+        assert_eq!(of("every day at 11 pm shut down", &all())[0].target, Target::Do(Do::Told));
+        assert!(asks(&of("at 11 pm shut down", &all())[0]), "once, and it asks");
+        let two = of("at 10 pm mute", &all());
+        assert!(matches!(two[0].target, Target::Do(Do::Habit(When::At { days: jobs::habits::Days::Once(_), .. }, _))));
+        assert_eq!((two.len(), two[1].name.as_str()), (2, "Every day at 22:00: Mute the sound"));
+        assert_eq!(of("every day at 10 pm mute", &all()).len(), 1);
         assert!(of("timer 10", &Can::default()).is_empty(), "there is no tab for it");
         assert!(of("brave", &all()).is_empty());
     }

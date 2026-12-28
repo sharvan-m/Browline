@@ -46,6 +46,8 @@ pub const NEWS: u32 = WM_APP + 1;
 
 const RADIUS: f32 = 20.0;
 const TILE_RADIUS: f32 = 8.0;
+/// How high it is with no window to show.
+const LOW: f32 = 88.0;
 /// The brow over the chosen one: a share of its width, and its thickness.
 const BROW: (f32, f32) = (0.34, 4.0);
 const BROW_GAP: f32 = 7.0;
@@ -275,6 +277,8 @@ struct Shown {
     icons: HashMap<isize, (Option<ID2D1Bitmap1>, Option<ID2D1Bitmap1>)>,
     /// The brow: its left end, its line and its length.
     brow: [Spring; 3],
+    /// The glass's height (DIP).
+    tall: Spring,
     pointed: Option<usize>,
     /// The pointer lay there as it came: only a real move counts.
     rested: bool,
@@ -319,6 +323,7 @@ impl Shown {
             pictures,
             icons: HashMap::new(),
             brow: Default::default(),
+            tall: Spring::still(stand.size.1),
             pointed: None,
             rested: true,
             frames: None,
@@ -362,6 +367,14 @@ impl Shown {
                 }
             }
         }
+        // With nothing left, the glass closes to a line; the live pictures
+        // come back on a whole one.
+        match (view.items.is_empty(), still) {
+            (true, false) => self.tall.send(LOW),
+            (true, true) => self.tall.jump(LOW),
+            _ => self.tall.jump(self.stand.size.1),
+        }
+        self.line();
         if let Some(r) = places.get(view.chosen) {
             for (s, to) in self.brow.iter_mut().zip(brow_over(*r)) {
                 if still { s.jump(to) } else { s.send(to) }
@@ -381,8 +394,17 @@ impl Shown {
         }
     }
 
+    /// The glass, as high as it is now, in the middle.
+    fn line(&self) {
+        let (s, h) = (self.scale, self.tall.at * self.scale);
+        let (w, whole) = ((self.stand.size.0 * s).round(), (self.stand.size.1 * s).round());
+        if let Err(e) = self.visual.set_outline(Some(&crate::ui::lens::outline(RectF { x: 0.0, y: (whole - h) / 2.0, w, h }, RADIUS * s))) {
+            log::debug(&format!("line-up outline failed: {e}"));
+        }
+    }
+
     fn moves(&self) -> bool {
-        self.brow.iter().any(Spring::moving) || self.moving.values().any(|m| m.light.moving() || m.r.iter().any(Spring::moving))
+        self.tall.moving() || self.brow.iter().any(Spring::moving) || self.moving.values().any(|m| m.light.moving() || m.r.iter().any(Spring::moving))
     }
 
     fn frame(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, pace: f32) {
@@ -391,6 +413,10 @@ impl Shown {
         let mut moves = false;
         for s in self.brow.iter_mut().chain(self.moving.values_mut().flat_map(|m| m.r.iter_mut().chain([&mut m.light]))) {
             moves |= s.step(dt, pace);
+        }
+        if self.tall.moving() {
+            moves |= self.tall.step(dt, pace);
+            self.line();
         }
         if let Err(e) = self.draw(dev, text, theme) {
             log::debug(&format!("line-up draw failed: {e}"));
@@ -484,6 +510,7 @@ fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view
         p.bar(RectF { x: brow[0], y: brow[1] - BROW.1 / 2.0, w: brow[2], h: BROW.1 }, theme.accent);
     }
     let foot = RectF { x: layout::PAD, y: size.1 - layout::PAD + 4.0 - layout::FOOT + 8.0, w: size.0 - 2.0 * layout::PAD, h: 24.0 };
+    let foot = if tiles.is_empty() { RectF { y: (size.1 - 24.0) / 2.0, ..foot } } else { foot };
     let title = TextStyle { size: 15.0, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() };
     let small = TextStyle { size: 13.0, color: theme.subtext, ellipsis: true, ..TextStyle::default() };
     let mut room = foot;
@@ -496,8 +523,7 @@ fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view
         room = RectF { x: foot.x + side, w: foot.w - 2.0 * side, ..foot };
     }
     let Some(w) = view.items.get(view.chosen) else {
-        let middle = RectF { y: (size.1 - 24.0) / 2.0 - 8.0, ..foot };
-        p.text(tr("No window by that name"), middle, &TextStyle { align: Align::Center, ..small });
+        p.text(tr("No window by that name"), room, &TextStyle { align: Align::Center, ..small });
         return;
     };
     let name = if w.title.is_empty() { &w.app } else { &w.title };
@@ -535,30 +561,34 @@ mod tests {
             ("Browser", "Weather in Lisbon", '\u{E774}', Rgba(0xEA, 0x6A, 0x2A, 0xFF), 1.6),
             ("Chat", "Chat", '\u{E8BD}', Rgba(0x22, 0xC5, 0x5E, 0xFF), 0.72),
             ("Photos", "Sea.jpg", '\u{E91B}', Rgba(0xA8, 0x55, 0xF7, 0xFF), 1.3),
-            ("Files", "Pictures", '\u{E8B7}', Rgba(0xEA, 0xB3, 0x08, 0xFF), 1.5),
+            ("Files", "Photos from June", '\u{E8B7}', Rgba(0xEA, 0xB3, 0x08, 0xFF), 1.5),
             ("Terminal", "build", '\u{E756}', Rgba(0x33, 0x3C, 0x4E, 0xFF), 1.78),
             ("Music", "Music", '\u{E8D6}', Rgba(0xF9, 0x73, 0x55, 0xFF), 1.2),
             ("Mail", "Inbox", '\u{E715}', Rgba(0x0E, 0xA5, 0xA5, 0xFF), 1.78),
         ];
         let theme = dense(&shot::theme());
         // Every fourth is minimised.
-        let away = |i: usize| i % 4 == 3;
-        let shapes: Vec<f32> = (0..n).map(|i| if away(i) { 1.2 } else { APPS[i % 8].4 }).collect();
+        let away = |i: usize| i % 4 == 3 && typed.is_empty();
+        let has = |s: &str| s.to_lowercase().contains(typed);
+        let pick: Vec<usize> = (0..n).filter(|i| has(APPS[i % 8].0) || has(APPS[i % 8].1)).collect();
+        let n = pick.len();
+        let shapes: Vec<f32> = pick.iter().map(|i| if away(*i) { 1.2 } else { APPS[i % 8].4 }).collect();
         let s = layout::stand(&shapes, room);
         let (places, _) = layout::places(&s, &shapes, chosen);
-        let items = (0..n).map(|i| Item { hwnd: i as isize, app: APPS[i % 8].0.into(), title: APPS[i % 8].1.into(), minimised: away(i), window: None }).collect();
+        let items = pick.iter().copied().map(|i| Item { hwnd: i as isize, app: APPS[i % 8].0.into(), title: APPS[i % 8].1.into(), minimised: away(i), window: None }).collect();
         let view = View { items, chosen, typed: typed.into(), front: 0 };
         let m = 24.0;
         shot::clear(name, (s.size.0 + 2.0 * m) as u32, (s.size.1 + 2.0 * m) as u32, |p| {
             p.block(RectF { x: 0.0, y: 0.0, w: s.size.0 + 2.0 * m, h: s.size.1 + 2.0 * m }, Rgba(0x3C, 0x5A, 0x86, 0xFF));
             p.moved(RectF { x: 0.0, y: 0.0, w: s.size.0 + m, h: s.size.1 + m }, (m, m), 1.0, |p| {
-                let glass = RectF { x: 0.0, y: 0.0, w: s.size.0, h: s.size.1 };
+                let h = if n == 0 { LOW } else { s.size.1 };
+                let glass = RectF { x: 0.0, y: (s.size.1 - h) / 2.0, w: s.size.0, h };
                 p.lens(glass, RADIUS, theme.tint);
                 p.lens_edge(glass, RADIUS, 1.0, Rgba(255, 255, 255, 0x2A));
-                let icons: Vec<_> = (0..n).map(|i| (shot::app_icon(p, 40, APPS[i % 8].2, APPS[i % 8].3), shot::app_icon(p, 96, APPS[i % 8].2, APPS[i % 8].3))).collect();
-                let tiles: Vec<Tile> = places.iter().enumerate().map(|(i, r)| Tile { r: *r, live: !away(i), icon: Some(&icons[i].0), large: Some(&icons[i].1), light: if i == chosen { 1.0 } else { OTHERS } }).collect();
+                let icons: Vec<_> = pick.iter().map(|i| (shot::app_icon(p, 40, APPS[i % 8].2, APPS[i % 8].3), shot::app_icon(p, 96, APPS[i % 8].2, APPS[i % 8].3))).collect();
+                let tiles: Vec<Tile> = places.iter().enumerate().map(|(i, r)| Tile { r: *r, live: !away(pick[i]), icon: Some(&icons[i].0), large: Some(&icons[i].1), light: if i == chosen { 1.0 } else { OTHERS } }).collect();
                 for (i, t) in tiles.iter().enumerate().filter(|(_, t)| t.live) {
-                    p.moved(glass, (0.0, 0.0), t.light, |p| page(p, t.r, i));
+                    p.moved(glass, (0.0, 0.0), t.light, |p| page(p, t.r, pick[i]));
                 }
                 let brow = places.get(chosen).map_or([0.0; 3], |r| brow_over(*r));
                 paint(p, s.size, &tiles, brow, &view, &theme);
@@ -573,8 +603,8 @@ mod tests {
         picture("lineup-a-five", 5, 1, "", LAPTOP);
         picture("lineup-b-minimised", 5, 3, "", LAPTOP);
         picture("lineup-c-many", 14, 9, "", LAPTOP);
-        picture("lineup-d-typed", 2, 0, "pho", LAPTOP);
+        picture("lineup-d-typed", 8, 1, "pho", LAPTOP);
         picture("lineup-e-one", 1, 0, "", LAPTOP);
-        picture("lineup-f-none", 0, 0, "zebra", LAPTOP);
+        picture("lineup-f-none", 8, 0, "zebra", LAPTOP);
     }
 }

@@ -994,3 +994,6 @@ Your {} pinned apps come with you	Sabitlediğin {} uygulama seninle gelir
 Your {} pinned apps come with you, and it hides itself as yours does now	Sabitlediğin {} uygulama seninle gelir ve şimdiki gibi kendini gizler
 {} at {}	{} {}
 {} in {} min	{}, {} dk içinde
+Once	Bir kez
+Today at {}	Bugün {}
+Tomorrow at {}	Yarın {}
