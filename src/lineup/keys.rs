@@ -4,9 +4,13 @@
 //!
 //! No key may ever seem held down: a press that was taken takes its release
 //! too, and a release whose press got through always gets through.
+//!
+//! Nothing here waits. As Alt goes down the worker is asked whether it is
+//! there; without an answer by the time Tab comes, Windows gets the key. A
+//! worker that stops answering loses the keyboard (see `Line::stuck`).
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_RWIN, VK_SHIFT};
@@ -23,6 +27,9 @@ pub enum Say {
     Key { vk: u16, scan: u16, shift: bool },
     /// Alt was let go.
     Commit,
+    /// Alt went down: is the worker there, and may it open? It answers with
+    /// this number.
+    Ready(u32),
 }
 
 pub const SAY: u32 = WM_APP + 1;
@@ -34,6 +41,7 @@ impl Say {
             Say::Step { back, held } => (2, isize::from(back) | isize::from(held) << 1),
             Say::Key { vk, scan, shift } => (3, isize::from(shift) | (vk as isize) << 1 | (scan as isize) << 17),
             Say::Commit => (4, 0),
+            Say::Ready(n) => (5, n as isize),
         }
     }
 
@@ -44,6 +52,7 @@ impl Say {
             2 => Say::Step { back: a, held: b },
             3 => Say::Key { shift: a, vk: (v >> 1) as u16, scan: (v >> 17) as u16 },
             4 => Say::Commit,
+            5 => Say::Ready(v as u32),
             _ => return None,
         })
     }
@@ -145,10 +154,125 @@ impl Keys {
     }
 }
 
-/// The worker's thread; 0 while there is none.
-pub static WORKER: AtomicU32 = AtomicU32::new(0);
-/// A choice is going on. The hook sets it, the worker clears it.
-pub static OPEN: AtomicBool = AtomicBool::new(false);
+/// A key that waits longer than this for the worker (ms) finds it stuck.
+const STUCK_MS: u64 = 250;
+
+/// What the hook and the worker know of each other.
+pub struct Line {
+    /// The worker's thread; 0 while there is none.
+    pub worker: AtomicU32,
+    /// The choice that is going on, by number; 0: none. Only the hook begins
+    /// one. It ends it as Alt comes up, without waiting for the worker, so
+    /// the keyboard is free again whatever that one does.
+    open: AtomicU32,
+    /// The newest choice, going on or not.
+    newest: AtomicU32,
+    /// The last time Alt went down, by number, and the last one answered.
+    asked: AtomicU32,
+    answered: AtomicU32,
+    /// Something went to the worker at this time and it hasn't got to the end
+    /// of its messages since; 0: it has.
+    waiting: AtomicU64,
+}
+
+impl Line {
+    pub const fn new() -> Self {
+        Line { worker: AtomicU32::new(0), open: AtomicU32::new(0), newest: AtomicU32::new(0), asked: AtomicU32::new(0), answered: AtomicU32::new(0), waiting: AtomicU64::new(0) }
+    }
+
+    pub fn is_open(&self, n: u32) -> bool {
+        n != 0 && self.open.load(Ordering::Acquire) == n
+    }
+
+    /// Choice `n` is over; a newer one stays.
+    pub fn close(&self, n: u32) {
+        let _ = self.open.compare_exchange(n, 0, Ordering::AcqRel, Ordering::Relaxed);
+    }
+
+    /// The worker is there and may open.
+    pub fn answer(&self, n: u32) {
+        self.answered.store(n, Ordering::Release);
+    }
+
+    /// The worker has dealt with every message.
+    pub fn caught_up(&self) {
+        self.waiting.store(0, Ordering::Release);
+    }
+
+    /// The worker ends; a newer one stays.
+    pub fn gone(&self, id: u32) {
+        if self.worker.compare_exchange(id, 0, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
+            self.open.store(0, Ordering::Release);
+            self.caught_up();
+        }
+    }
+
+    fn stuck(&self, now: u64) -> bool {
+        let since = self.waiting.load(Ordering::Acquire);
+        since != 0 && now.saturating_sub(since) > STUCK_MS
+    }
+
+    pub fn ready(&self) -> bool {
+        let n = self.asked.load(Ordering::Relaxed);
+        self.worker.load(Ordering::Relaxed) != 0 && n != 0 && self.answered.load(Ordering::Acquire) == n
+    }
+
+    fn send(&self, say: Say, n: u32, now: u64) -> bool {
+        let id = self.worker.load(Ordering::Relaxed);
+        let (a, b) = say.pack();
+        let _ = self.waiting.compare_exchange(0, now.max(1), Ordering::AcqRel, Ordering::Relaxed);
+        // The number of the choice goes with it.
+        let told = id != 0 && unsafe { PostThreadMessageW(id, SAY, WPARAM(a | (n as usize) << 8), LPARAM(b)) }.is_ok();
+        if !told {
+            self.caught_up();
+        }
+        told
+    }
+
+    /// One key: whether it goes no further. Never waits. `nothing` presses
+    /// the key that means nothing.
+    pub fn hear(&self, keys: &mut Keys, k: Press, now: u64, mods: impl Fn() -> Mods, may: impl Fn(bool) -> bool, nothing: impl FnOnce()) -> bool {
+        let mut n = self.open.load(Ordering::Acquire);
+        let stuck = self.stuck(now);
+        if n != 0 && stuck {
+            // It gets no more keys, and ends its choice when it wakes.
+            self.close(n);
+            n = 0;
+        }
+        if is_alt(k.vk) && !k.up && !keys.through.contains(&k.vk) {
+            let ask = self.asked.load(Ordering::Relaxed).wrapping_add(1).max(1);
+            self.asked.store(ask, Ordering::Relaxed);
+            self.send(Say::Ready(ask), 0, now);
+        }
+        let (taken, say) = keys.press(k, n != 0, mods, |same| !stuck && self.ready() && may(same));
+        let Some(say) = say else { return taken };
+        if let Say::Start { .. } = say {
+            n = self.newest.load(Ordering::Relaxed).wrapping_add(1) & 0xFF_FFFF;
+            n = n.max(1);
+            self.newest.store(n, Ordering::Relaxed);
+            self.open.store(n, Ordering::Release);
+        }
+        let told = self.send(say, n, now);
+        if say == Say::Commit || !told {
+            // After it was sent: who sees it closed finds the reason waiting.
+            self.close(n);
+        }
+        if !told {
+            // Nobody there: Windows' own switcher gets the key.
+            if taken && !k.up {
+                keys.let_through(k.vk);
+            }
+            return false;
+        }
+        if let Say::Start { .. } = say {
+            // Alt let go after nothing else would open the app's menu.
+            nothing();
+        }
+        taken
+    }
+}
+
+pub static LINE: Line = Line::new();
 /// Alt and the key above Tab are taken as well.
 pub static SAME_APP: AtomicBool = AtomicBool::new(true);
 
@@ -165,29 +289,14 @@ pub unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LR
         // SAFETY: for HC_ACTION, lParam points to the key's KBDLLHOOKSTRUCT.
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
         let press = Press { vk: k.vkCode, scan: k.scanCode, up: k.flags.0 & LLKHF_UP.0 != 0, alt: k.flags.0 & LLKHF_ALTDOWN.0 != 0 };
-        let open = OPEN.load(Ordering::Acquire);
         let mods = || Mods { shift: down(VK_SHIFT), other: down(VK_CONTROL) || down(VK_LWIN) || down(VK_RWIN) };
-        let may = |same: bool| {
-            WORKER.load(Ordering::Relaxed) != 0
-                && (!same || SAME_APP.load(Ordering::Relaxed))
-                && !super::failed_lately()
-                && !crate::monitors::game_holds_screen()
-        };
-        let (mut taken, say) = KEYS.with_borrow_mut(|keys| keys.press(press, open, mods, may));
-        if let Some(say) = say {
-            let (a, b) = say.pack();
-            if let Say::Start { .. } = say {
-                OPEN.store(true, Ordering::Release);
-                // Alt let go after nothing else would open the app's menu.
-                crate::taskbar::numkeys::press_nothing();
-            }
-            let told = unsafe { PostThreadMessageW(WORKER.load(Ordering::Relaxed), SAY, WPARAM(a), LPARAM(b)) };
-            if told.is_err() {
-                // Nobody there: Windows' own switcher gets the key.
-                OPEN.store(false, Ordering::Release);
-                KEYS.with_borrow_mut(|keys| keys.let_through(press.vk));
-                taken = false;
-            }
+        let may = |same: bool| (!same || SAME_APP.load(Ordering::Relaxed)) && !super::failed_lately();
+        // The key that means nothing comes through here too, before this
+        // returns: the keys are not borrowed by then.
+        let mut nothing = false;
+        let taken = KEYS.with_borrow_mut(|keys| LINE.hear(keys, press, crate::ui::glide::now_ms(), mods, may, || nothing = true));
+        if nothing {
+            crate::taskbar::numkeys::press_nothing();
         }
         if taken {
             return LRESULT(1);
@@ -338,7 +447,7 @@ mod tests {
     fn what_is_said_survives_the_way() {
         for s in [
             Say::Start { back: true, same: false }, Say::Start { back: false, same: true }, Say::Step { back: true, held: true },
-            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit,
+            Say::Key { vk: 0xBF, scan: 0x135, shift: true }, Say::Key { vk: 0x41, scan: 0x1E, shift: false }, Say::Commit, Say::Ready(7),
         ] {
             let (a, b) = s.pack();
             assert_eq!(Say::unpack(a, b), Some(s));

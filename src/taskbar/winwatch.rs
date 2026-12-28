@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSGFLT_ALLOW, OBJID_WINDOW, PostMessageW,
-    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SC_RESTORE, SC_TASKLIST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SC_RESTORE, SC_TASKLIST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow, ShowWindowAsync, IsHungAppWindow,
     GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
@@ -300,15 +300,20 @@ fn user_is_pressing() -> bool {
 fn bring_forward(h: isize) {
     let hwnd = HWND(h as *mut _);
     unsafe {
+        // `ShowWindow` waits for the window's own app: not for one that hangs.
+        let hung = IsHungAppWindow(hwnd).as_bool();
+        let show = |how| {
+            let _ = if hung { ShowWindowAsync(hwnd, how) } else { ShowWindow(hwnd, how) };
+        };
         if IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            show(SW_RESTORE);
         }
         // A window can leave the minimised state but stay parked.
         if is_parked(hwnd) {
             let maximised = IsZoomed(hwnd).as_bool();
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            show(SW_RESTORE);
             if maximised {
-                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+                show(SW_MAXIMIZE);
             }
         }
         if SetForegroundWindow(hwnd).as_bool() {
