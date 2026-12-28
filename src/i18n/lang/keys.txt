@@ -39,6 +39,7 @@ Animation speed
 Anime
 App
 Appearance
+Apps hidden in Listen
 Apps listed under Watch
 Apps not kept
 Apps on each screen
@@ -423,6 +424,7 @@ Network connections
 Network on the dock
 Network speed always shown
 Never
+Never show {} here
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
@@ -455,6 +457,7 @@ No sound device
 No text found
 No window by that name
 No wireless displays found
+None. To hide one, right-click it in Listen.
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
 Normal
@@ -643,6 +646,7 @@ Settings, notes, tasks and reminders in one file
 Shape
 Show Windows taskbar
 Show Windows' taskbar
+Show again
 Show desktop
 Show hidden icons
 Show it
@@ -691,6 +695,7 @@ Startup and where the island shows
 Startup apps
 Sticky keys
 Sticky keys aren't available
+Stop and hide
 Stop focus, {} min left
 Stop the focus session
 Stopped; the rest wasn't converted
@@ -749,6 +754,7 @@ The weather service didn't answer
 The whole screen for windows
 The window couldn't be opened.
 Their copies stay out of the history
+Their sound never shows there; press one to bring it back
 Theme
 Theme, shape and size of the island
 Themes
@@ -811,6 +817,7 @@ Typing
 UV index
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Undo
 Undo last change
 Unknown title
 Unpin from taskbar

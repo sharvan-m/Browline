@@ -9,6 +9,105 @@ pub struct SessionState {
     pub playing: bool,
     /// When it last started playing or changed track (tick ms).
     pub last_active_ms: u64,
+    /// A player: music, video, a browser. Not an assistant or a game.
+    pub player: bool,
+    /// Since when it is silent (tick ms).
+    pub still_since: u64,
+    /// Stopped and hidden by the user until it plays again, or its app hidden.
+    pub away: bool,
+}
+
+/// How long the paused sound of an app that is no player keeps the tab.
+pub const ASIDE_MS: u64 = 10_000;
+
+impl SessionState {
+    /// It has made room for a real player, or for the start page.
+    pub fn aside(&self, now: u64) -> bool {
+        !self.playing && !self.player && now.saturating_sub(self.still_since) >= ASIDE_MS
+    }
+}
+
+/// Which session to show, if any: the one switched to by `hand`, that of the
+/// `followed` player, else the one playing or, when all are silent, the one
+/// Windows calls `current`. What the user put away is never it.
+pub fn choose(list: &[SessionState], hand: Option<(usize, u64)>, followed: &str, current: Option<usize>, now: u64) -> Option<usize> {
+    let there: Vec<usize> = (0..list.len()).filter(|i| !list[*i].away).collect();
+    let seen: Vec<SessionState> = there.iter().map(|i| list[*i].clone()).collect();
+    let by_hand = hand.and_then(|(i, since)| held(&seen, there.iter().position(|t| *t == i), since));
+    if let Some(i) = by_hand.or_else(|| prefer(&seen, followed)) {
+        return Some(there[i]);
+    }
+    let there: Vec<usize> = there.into_iter().filter(|i| !list[*i].aside(now)).collect();
+    let seen: Vec<SessionState> = there.iter().map(|i| list[*i].clone()).collect();
+    let current = current.filter(|c| there.contains(c));
+    let i = there[pick_session(&seen, current.map(|c| list[c].id.as_str()))?];
+    // Of several with one id (a browser's tabs), exactly Windows' own.
+    Some(if list[i].playing { i } else { current.unwrap_or(i) })
+}
+
+/// When the choice may change by itself: a sound that will step aside.
+pub fn next_look(list: &[SessionState], now: u64) -> Option<u64> {
+    list.iter().filter(|s| !s.away && !s.playing && !s.player && !s.aside(now)).map(|s| s.still_since + ASIDE_MS).min()
+}
+
+/// A player the user stopped and hid at `at`; `silent`: it has gone quiet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Closed {
+    pub at: u64,
+    pub silent: bool,
+}
+
+/// How long a player may take to stop.
+pub const STOP_MS: u64 = 3_000;
+
+impl Closed {
+    /// Whether it stays hidden: until it plays again, or when it could not be
+    /// stopped at all; a sound that goes on must not be out of reach.
+    pub fn next(self, playing: bool, now: u64) -> Option<Closed> {
+        match (playing, self.silent) {
+            (false, _) => Some(Closed { silent: true, ..self }),
+            (true, true) => None,
+            (true, false) => (now.saturating_sub(self.at) < STOP_MS).then_some(self),
+        }
+    }
+}
+
+/// How a player is told to be silent.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Silence {
+    /// Kept where it is, so it can go on: Undo needs that.
+    Pause,
+    Stop,
+    Toggle,
+    /// It says it can do none of them; asked to pause all the same.
+    Try,
+}
+
+/// Paused, if it offers that, as Undo can start it again; else stopped.
+pub fn silence(pause: bool, stop: bool, toggle: bool) -> Silence {
+    match (pause, stop, toggle) {
+        (true, ..) => Silence::Pause,
+        (_, true, _) => Silence::Stop,
+        (_, _, true) => Silence::Toggle,
+        _ => Silence::Try,
+    }
+}
+
+/// Parts of the names of apps that play music, films or radio.
+const PLAYERS: [&str; 33] = [
+    "music", "player", "video", "movie", "radio", "podcast", "spotify", "youtube", "itunes", "deezer", "soundcloud", "netflix", "audible", "jellyfin",
+    "foobar", "winamp", "musicbee", "mediamonkey", "clementine", "strawberry", "potplayer", "smplayer", "disney", "twitch", "tidal", "qobuz", "pandora",
+    "cinema", "stremio", "crunchyroll", "hotstar", "jiosaavn", "wynk",
+];
+/// Names too short to look for inside others.
+const SHORT: [&str; 12] = ["vlc", "mpv", "mpc", "aimp", "ytm", "plex", "kodi", "zune", "gaana", "roon", "hulu", "tv"];
+
+/// Whether the app `id` is there to play things, or a browser, in which such
+/// things run.
+pub fn is_player(id: &str) -> bool {
+    let id = id.to_lowercase();
+    let mut words = id.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    id.contains("308046b0af4a39cb") || PLAYERS.iter().any(|p| id.contains(p)) || words.any(|w| SHORT.contains(&w) || super::open::BROWSERS.contains(&w))
 }
 
 /// Where playback is at `now_ms`: frozen while paused, advancing by
@@ -44,7 +143,8 @@ pub fn pick_session(list: &[SessionState], current: Option<&str>) -> Option<usiz
     // Windows decides between paused players. During playback it only breaks ties.
     list.iter().enumerate().max_by_key(|(_, s)| {
         let active = is_current(s);
-        (s.playing, !s.playing && active, s.last_active_ms, active)
+        // A short sound of another app doesn't take the tab from the music.
+        (s.playing, s.playing && s.player, !s.playing && active, s.last_active_ms, active)
     }).map(|(i, _)| i)
 }
 
@@ -95,7 +195,7 @@ mod tests {
     use super::*;
 
     fn session(id: &str, playing: bool, last_active_ms: u64) -> SessionState {
-        SessionState { id: id.into(), playing, last_active_ms }
+        SessionState { id: id.into(), playing, last_active_ms, player: true, still_since: 0, away: false }
     }
 
     #[test]
@@ -117,6 +217,73 @@ mod tests {
         assert_eq!(held(&[session("Spotify.exe", true, 70), session("Chrome", true, 50)], Some(0), 60), Some(0), "its own start doesn't count");
         assert_eq!(held(&list, None, 60), None);
         assert_eq!(held(&list, Some(5), 60), None);
+    }
+
+    #[test]
+    fn a_paused_sound_that_is_no_music_steps_aside() {
+        let claude = |playing, still_since| SessionState { player: false, still_since, ..session("Claude_pz!Claude", playing, 90) };
+        let now = 60_000;
+        let pick = |list: &[SessionState], hand| choose(list, hand, "", Some(0), now);
+        assert_eq!(pick(&[claude(true, 0)], None), Some(0), "heard: shown");
+        assert_eq!(pick(&[claude(false, now - 9_000)], None), Some(0), "just paused: still there to go on");
+        assert_eq!(pick(&[claude(false, now - 10_000)], None), None, "then the start page");
+        assert_eq!(pick(&[claude(false, now - 10_000), session("Spotify.exe", false, 5)], None), Some(1), "or a real player, though Windows calls the other one current");
+        assert_eq!(pick(&[claude(false, 0), session("Spotify.exe", false, 5)], Some((0, now))), Some(0), "chosen by hand it is shown");
+        assert_eq!(choose(&[claude(false, 0)], None, "claude_pz!claude", None, now), Some(0), "or when the user follows it");
+        assert_eq!(pick(&[claude(true, 0), session("Spotify.exe", true, 5)], None), Some(1), "its short sound doesn't take over from music");
+        // Looked at again just when it is due, and then no more.
+        assert_eq!(next_look(&[claude(false, now - 9_000)], now), Some(now + 1_000));
+        assert_eq!(next_look(&[claude(false, now - 10_000), claude(true, 0), session("Spotify.exe", false, 5)], now), None);
+    }
+
+    #[test]
+    fn what_was_put_away_is_not_shown() {
+        let away = |id: &str, playing| SessionState { away: true, ..session(id, playing, 90) };
+        let pick = |list: &[SessionState], hand, followed: &str| choose(list, hand, followed, Some(0), 100);
+        assert_eq!(pick(&[away("Chrome", false)], None, ""), None, "the last one: the start page");
+        assert_eq!(pick(&[away("Chrome", true), session("vlc.exe", false, 5)], Some((0, 95)), "Chrome"), Some(1), "not by hand and not as the one to follow");
+        // Two tabs of one browser, with one id: the other one.
+        assert_eq!(pick(&[away("Chrome", false), session("Chrome", false, 5)], None, ""), Some(1));
+        assert_eq!(choose(&[session("Chrome", false, 9), session("Chrome", false, 5)], None, "", Some(1), 100), Some(1), "exactly Windows' own of two alike");
+    }
+
+    #[test]
+    fn a_hidden_apps_config_is_written_and_taken_back() {
+        use crate::settings::edit::{set_value, toml_array};
+        let hidden = |text: &str| crate::config::parse(text).unwrap().music.hidden;
+        let text = set_value("[music]\nlyrics = true\n", "music", "hidden", &toml_array(&["Claude_pz!Claude".into(), r"C:\Apps\odd.exe".into()]));
+        assert_eq!(hidden(&text), ["Claude_pz!Claude", r"C:\Apps\odd.exe"]);
+        assert!(hidden(&set_value(&text, "music", "hidden", &toml_array(&[]))).is_empty(), "and back");
+    }
+
+    #[test]
+    fn a_closed_player_comes_back_when_it_plays() {
+        let c = Closed { at: 1_000, silent: false };
+        assert_eq!(c.next(true, 1_200), Some(c), "it takes a moment to stop");
+        let quiet = c.next(false, 1_400).unwrap();
+        assert!(quiet.silent);
+        assert_eq!(quiet.next(false, 900_000), Some(quiet), "hidden for as long as it is quiet");
+        assert_eq!(quiet.next(true, 1_500), None, "played again: back");
+        assert_eq!(c.next(true, 1_000 + STOP_MS), None, "it didn't stop: not out of reach");
+    }
+
+    #[test]
+    fn a_player_is_paused_if_it_can_be() {
+        assert_eq!(silence(true, true, true), Silence::Pause);
+        assert_eq!(silence(true, false, false), Silence::Pause, "a session without stop");
+        assert_eq!(silence(false, true, true), Silence::Stop);
+        assert_eq!(silence(false, false, true), Silence::Toggle);
+        assert_eq!(silence(false, false, false), Silence::Try);
+    }
+
+    #[test]
+    fn players_and_browsers_are_told_from_other_apps() {
+        for id in ["Spotify.exe", "Chrome", "Brave._crx_agimnaknmldooml.UserData.Profile7", "MSEdge", "308046B0AF4A39CB", "vlc.exe", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "ytm-rs.exe"] {
+            assert!(is_player(id), "{id}");
+        }
+        for id in ["Claude_pzs8sxrjxfjjc!Claude", "Discord.exe", "com.squirrel.Teams.Teams", "Search.exe", "Zenith.exe", ""] {
+            assert!(!is_player(id), "{id}");
+        }
     }
 
     #[test]
@@ -179,7 +346,7 @@ mod tests {
     }
 
     fn s(id: &str, playing: bool, at: u64) -> SessionState {
-        SessionState { id: id.into(), playing, last_active_ms: at }
+        SessionState { id: id.into(), playing, last_active_ms: at, player: true, still_since: 0, away: false }
     }
 
     #[test]

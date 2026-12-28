@@ -682,7 +682,7 @@ impl App {
         let tray = Tray::add(hwnd, tray_visible(&cfg));
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
-        crate::music::session::set_player(&cfg.music.player);
+        crate::music::session::follow(&cfg.music.player, &cfg.music.hidden);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
         config::watch::spawn(config::data_dir(), tx.clone());
         crate::render::lost::tell(hwnd);
@@ -2367,6 +2367,8 @@ impl App {
                 self.push_popup(PopupKind::Wifi { name, connected });
             }
             AppEvent::Media(_)
+            | AppEvent::Players(_)
+            | AppEvent::MusicPlaces
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
             | AppEvent::Drives
@@ -2497,7 +2499,7 @@ impl App {
         }
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
-        crate::music::session::set_player(&self.cfg.current.music.player);
+        crate::music::session::follow(&self.cfg.current.music.player, &self.cfg.current.music.hidden);
         self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;
         taskbar::sync(cfg, &self.dev, &self.tx);
@@ -2881,6 +2883,29 @@ impl App {
     }
 
     /// The tray icon's menu, at the cursor.
+    /// The menu of what was clicked in the open tab, if it has one.
+    fn show_panel_menu(&mut self, at: LPARAM) -> bool {
+        if self.size != SizeClass::Expanded {
+            return false;
+        }
+        let s = self.monitor.scale;
+        let (x, y) = (f32::from(at.0 as i16) / s, f32::from((at.0 >> 16) as i16) / s);
+        let items = self.panels[self.active].menu_at(x, y);
+        if items.is_empty() {
+            return false;
+        }
+        let words: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
+        // The pointer leaves the notch for the menu: it stays meanwhile.
+        self.hold = Some(Hold::while_asked());
+        let chosen = self.tray.pick(&words, crate::window::tray::wants_dark_menu(self.cfg.current.active_theme()));
+        self.hold = Some(Hold::by_button(self.target_rect, Self::now_ms()));
+        if let Some((_, a)) = chosen.and_then(|i| items.get(i)) {
+            self.with_active(|p, ctx| p.on_action(a, ctx));
+            self.redraw();
+        }
+        true
+    }
+
     fn show_app_menu(&mut self) {
         if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_)), crate::window::tray::wants_dark_menu(self.cfg.current.active_theme())) {
             self.run_tray(cmd);
@@ -3586,7 +3611,9 @@ impl App {
             }
             // The tray icon's menu, also when that icon is hidden.
             WM_RBUTTONUP => {
-                self.show_app_menu();
+                if !self.show_panel_menu(lparam) {
+                    self.show_app_menu();
+                }
                 Some(LRESULT(0))
             }
             WM_APP_TRAY => {
@@ -3859,7 +3886,7 @@ mod tests {
         let app = || unsafe { &mut *(windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut App) };
         wait(3000);
         println!("started: {}", memory());
-        let keep = || app().hold = Some(Hold::for_ever());
+        let keep = || app().hold = Some(Hold::while_asked());
         app().expand();
         keep();
         wait(1500);
@@ -4114,7 +4141,7 @@ mod tests {
             for i in 0..app().panels.len() {
                 app().active = i;
                 app().expand();
-                app().hold = Some(Hold::for_ever());
+                app().hold = Some(Hold::while_asked());
                 wait(300);
                 app().collapse();
                 wait(250);
@@ -4196,7 +4223,7 @@ mod tests {
                     t = std::time::Instant::now();
                     app().expand();
                 }
-                app().hold = Some(Hold::for_ever());
+                app().hold = Some(Hold::while_asked());
                 let drawn = ms(t);
                 while app().panels[i].waits() && ms(t) < 5000.0 {
                     pump();

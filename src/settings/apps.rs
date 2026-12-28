@@ -6,9 +6,14 @@ use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::ui::painter::{Painter, TextStyle};
 
-/// A press here: the player to follow; "" = the one playing.
+/// A press here.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PlayerHit(pub String);
+pub enum PlayerHit {
+    /// The player to follow; "" = the one playing.
+    Follow(String),
+    /// A hidden app shows in Listen again.
+    Show(String),
+}
 
 /// From the row's top to the first chip; chips' least width, height and gap.
 const TOP: f32 = 60.0;
@@ -61,16 +66,35 @@ pub fn draw_player(p: &mut Painter, ptr: &Pointer, r: RectF, cfg: &Config, hits:
     let chosen = &cfg.music.player;
     let auto = chip_at(r, top, 0);
     widgets::chip(p, ptr, auto, tr("Automatic"), Some(tr("The one playing")), chosen.is_empty());
-    hits.push((auto, PlayerHit(String::new())));
+    hits.push((auto, PlayerHit::Follow(String::new())));
     let list = players(cfg);
     for (i, id) in list.iter().enumerate() {
         let chip = chip_at(r, top, i + 1);
         let name = crate::music::panel::app_name(id);
         widgets::chip(p, ptr, chip, &name, None, id.eq_ignore_ascii_case(chosen));
-        hits.push((chip, PlayerHit(id.clone())));
+        hits.push((chip, PlayerHit::Follow(id.clone())));
     }
     if list.is_empty() {
         note(p, r, top + CHIP_H + GAP, tr("Apps show up here once they play something."));
+    }
+}
+
+// --- Apps that never show in Listen --------------------------------------
+
+pub fn hidden_height(cfg: &Config, w: f32) -> f32 {
+    let n = cfg.music.hidden.len();
+    TOP + if n == 0 { LINE_H } else { grid_h(n, w) } + BOTTOM
+}
+
+pub fn draw_hidden(p: &mut Painter, ptr: &Pointer, r: RectF, cfg: &Config, hits: &mut Vec<(RectF, PlayerHit)>) {
+    let top = r.y + TOP;
+    for (i, id) in cfg.music.hidden.iter().enumerate() {
+        let chip = chip_at(r, top, i);
+        widgets::chip(p, ptr, chip, &crate::music::panel::app_name(id), Some(tr("Show again")), false);
+        hits.push((chip, PlayerHit::Show(id.clone())));
+    }
+    if cfg.music.hidden.is_empty() {
+        note(p, r, top, tr("None. To hide one, right-click it in Listen."));
     }
 }
 

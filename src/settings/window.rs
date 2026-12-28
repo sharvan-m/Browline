@@ -977,7 +977,11 @@ impl Win {
                 return;
             }
             Hit::Cal(h) => self.on_calendar(h),
-            Hit::Apps(PlayerHit(id)) => self.write("music", "player", &toml_string(&id)),
+            Hit::Apps(PlayerHit::Follow(id)) => self.write("music", "player", &toml_string(&id)),
+            Hit::Apps(PlayerHit::Show(id)) => {
+                let left: Vec<String> = self.view.cfg.music.hidden.iter().filter(|h| **h != id).cloned().collect();
+                self.write("music", "hidden", &toml_array(&left));
+            }
         }
         self.animate();
     }
@@ -1524,6 +1528,11 @@ impl View {
                 apps::draw_player(p, ptr, r, &self.cfg, &mut got);
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Apps(h))));
             }
+            Control::HiddenPlayers => {
+                let mut got = Vec::new();
+                apps::draw_hidden(p, ptr, r, &self.cfg, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Apps(h))));
+            }
         }
         if locked {
             hits.truncate(live);
@@ -1764,6 +1773,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
         Control::Player => apps::player_height(cfg, w),
+        Control::HiddenPlayers => apps::hidden_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
         Control::Habits => habits_height(habits::all().len()),
         Control::DataFolder => 150.0,

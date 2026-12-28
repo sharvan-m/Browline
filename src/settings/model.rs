@@ -43,6 +43,8 @@ pub enum Control {
     Calendars,
     /// The music player the island follows.
     Player,
+    /// The apps that never show in Listen.
+    HiddenPlayers,
     /// The languages as chips (`general.language`).
     Language,
     /// The complete looks to click (`super::looks`).
@@ -127,6 +129,7 @@ impl Control {
                 | Control::Calendars
                 | Control::Language
                 | Control::Player
+                | Control::HiddenPlayers
                 | Control::Looks
                 | Control::Habits
         )
@@ -705,6 +708,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
                 row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
+                row(k!("Apps hidden in Listen"), k!("Their sound never shows there; press one to bring it back"), Control::HiddenPlayers),
             ],
         },
         Page {

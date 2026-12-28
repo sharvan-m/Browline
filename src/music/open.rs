@@ -16,12 +16,61 @@ use crate::taskbar::tasks::{self, TaskWindow};
 use crate::taskbar::{pins, winwatch};
 
 /// Browsers by program name: what plays there is in one tab of many.
-const BROWSERS: [&str; 11] = ["brave", "chrome", "msedge", "firefox", "opera", "vivaldi", "chromium", "arc", "zen", "librewolf", "waterfox"];
+pub const BROWSERS: [&str; 11] = ["brave", "chrome", "msedge", "firefox", "opera", "vivaldi", "chromium", "arc", "zen", "librewolf", "waterfox"];
 /// Websites that play, as their tabs name them.
 const SITES: [&str; 7] = ["youtube music", "youtube", "spotify", "soundcloud", "apple music", "tidal", "deezer"];
 /// Parts of a browser's window looked at for its tabs, and for how long.
 const MOST_PARTS: usize = 600;
 const MOST_MS: u128 = 1500;
+
+/// A website that plays, with its own button in Listen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Site {
+    YouTube,
+    YouTubeMusic,
+}
+
+impl Site {
+    pub const ALL: [Site; 2] = [Site::YouTube, Site::YouTubeMusic];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Site::YouTube => "YouTube",
+            Site::YouTubeMusic => "YouTube Music",
+        }
+    }
+
+    pub fn url(self) -> &'static str {
+        match self {
+            Site::YouTube => "https://www.youtube.com/",
+            Site::YouTubeMusic => "https://music.youtube.com/",
+        }
+    }
+
+    /// The site installed as an app, by the name it plays under: Chromium's
+    /// app ids are made from the address, the same on every PC, and Windows
+    /// gets them shortened to their ends.
+    pub fn of_app(id: &str) -> Option<Site> {
+        let id = id.to_lowercase();
+        let crx = id.split_once("_crx_").map(|(_, r)| r.trim_start_matches('_').split('.').next().unwrap_or(r));
+        let is = |first: &str, last: &str| crx.is_some_and(|c| c.starts_with(first) && c.ends_with(last));
+        if is("agimn", "aknmldooml") {
+            return Some(Site::YouTube);
+        }
+        if is("cinhi", "knlkffjgod") {
+            return Some(Site::YouTubeMusic);
+        }
+        let plain: String = id.chars().filter(char::is_ascii_alphanumeric).collect();
+        if plain.contains("youtubemusic") || plain == "ytmusicexe" { Some(Site::YouTubeMusic) } else { plain.contains("youtube").then_some(Site::YouTube) }
+    }
+
+    /// Whether a window's or tab's name is one of this site's: "Song - YouTube",
+    /// not a page about it.
+    fn named(self, name: &str) -> bool {
+        let site = self.name().to_lowercase();
+        bare(name).split([' ', '\u{a0}']).collect::<Vec<_>>().join(" ").replace(['\u{2013}', '|', '\u{00B7}'], "-").split(" - ").any(|part| part.trim() == site)
+    }
+}
 
 /// The song as the player names it.
 #[derive(Clone, Debug, Default)]
@@ -250,6 +299,38 @@ pub fn go_to(song: Song, pinned: Vec<String>, tx: EventSender) {
     });
 }
 
+/// Goes to the site where it is open, as an app or in a browser's tab.
+fn go_to_open_site(site: Site) -> bool {
+    let all = winwatch::enum_everywhere();
+    let app = |w: &&TaskWindow| w.aumid.as_deref().and_then(Site::of_app) == Some(site);
+    let browsers: Vec<&TaskWindow> = all.iter().filter(|w| is_browser(w)).collect();
+    // A web app's window has the site's name too: the app wins.
+    if let Some(w) = all.iter().find(app).or_else(|| browsers.iter().copied().find(|w| site.named(&w.title))) {
+        return show(w.hwnd);
+    }
+    let Ok(tabs) = Tabs::new() else { return false };
+    // A browser tells about its tabs only once asked: so twice.
+    for wait in [0, 250] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        for w in &browsers {
+            if let Some((_, tab)) = tabs.of(w.hwnd).into_iter().find(|(n, _)| site.named(n)) {
+                show(w.hwnd);
+                return select(&tab);
+            }
+        }
+    }
+    false
+}
+
+/// Goes to the site, or opens it in the default browser.
+pub fn go_to_site(site: Site) {
+    running::launch_in_background(move || {
+        if !go_to_open_site(site) {
+            crate::controls::system::open(site.url());
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,6 +368,28 @@ mod tests {
         assert_eq!(found(&all, "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), [1]);
         assert_eq!(found(&all, "vlc.exe"), [2]);
         assert_eq!(found(&all, "308046B0AF4A39CB"), [3]);
+    }
+
+    #[test]
+    fn a_sites_tabs_and_its_app_are_known() {
+        use Site::*;
+        let sites = |n: &str| Site::ALL.into_iter().filter(|s| s.named(n)).collect::<Vec<_>>();
+        for (name, want) in [
+            ("YouTube", vec![YouTube]),
+            ("(3) Evening over the hills - YouTube", vec![YouTube]),
+            ("Evening over the hills - YouTube - Brave", vec![YouTube]),
+            ("Evening over the hills - YouTube - Audio playing", vec![YouTube]),
+            ("YouTube Music", vec![YouTubeMusic]),
+            ("Evening over the hills | YouTube Music", vec![YouTubeMusic]),
+            ("How YouTube works - A blog", vec![]),
+            ("New tab", vec![]),
+        ] {
+            assert_eq!(sites(name), want, "{name}");
+        }
+        assert_eq!(Site::of_app("Brave._crx_agimnaknmldooml.UserData.Profile7"), Some(YouTube));
+        assert_eq!(Site::of_app("Chrome._crx__cinhimbnkkaeohfgghhklpknlkffjgod"), Some(YouTubeMusic));
+        assert_eq!(Site::of_app("YouTube Music.exe"), Some(YouTubeMusic));
+        assert_eq!((Site::of_app("Chrome"), Site::of_app("Chrome._crx__abcdefgh")), (None, None));
     }
 
     #[test]

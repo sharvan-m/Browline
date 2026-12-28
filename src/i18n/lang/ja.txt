@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	アプリやファイルなどを探すボタン
 Search opens	検索で開くもの
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	すぐ入力できる Browline の検索、または Windows の検索。Win+S は Windows のままです
+Undo	元に戻す
+Stop and hide	停止して隠す
+Never show {} here	{} をここに表示しない
+Apps hidden in Listen	「聴く」で非表示のアプリ
+Their sound never shows there; press one to bring it back	音が出ても表示されません。押すと戻ります
+Show again	再び表示
+None. To hide one, right-click it in Listen.	なし。「聴く」で右クリックすると非表示にできます。

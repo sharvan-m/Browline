@@ -352,7 +352,7 @@ mod tests {
         let mut worst = [0.0f64; 3];
         for round in 0..150 {
             let mut ms = [0.0; 3];
-            for (k, f) in [(|| drop(link())) as fn(), || drop(crate::controls::network::wifi_name()), || drop(net_octets_each_way())].iter().enumerate() {
+            for (k, f) in [(|| { let _ = link(); }) as fn(), || drop(crate::controls::network::wifi_name()), || { let _ = net_octets_each_way(); }].iter().enumerate() {
                 let t = Instant::now();
                 f();
                 ms[k] = t.elapsed().as_secs_f64() * 1000.0;

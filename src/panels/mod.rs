@@ -228,6 +228,11 @@ pub trait Panel {
     fn on_point(&mut self, _at: Option<(f32, f32)>) -> bool {
         false
     }
+    /// The menu of what is at a point, for a right click there: words and what
+    /// each does. Empty: the app's own menu.
+    fn menu_at(&self, _x: f32, _y: f32) -> Vec<(String, Action)> {
+        Vec::new()
+    }
     /// In use though the pointer is elsewhere: the island stays open.
     fn holds_open(&self) -> bool {
         false

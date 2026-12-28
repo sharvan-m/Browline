@@ -11,6 +11,7 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
+use super::row::{self, Row, Undo, Who, Zone};
 use super::{MediaSnapshot, MusicAction, Player, empty};
 use crate::config::look::Slide;
 use crate::config::{Rgba, Theme};
@@ -195,7 +196,7 @@ fn local_update(s: &mut MediaSnapshot, a: MusicAction, now: u64) {
             s.position_ms = 0;
             s.updated_at_ms = now;
         }
-        MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open => {}
+        _ => {}
     }
 }
 
@@ -232,22 +233,23 @@ fn places(area: RectF, halves: bool, brow: bool) -> Places {
 }
 
 /// Dark on a light colour, white on a dark one: what reads on `c`.
-fn ink_on(c: Rgba) -> Rgba {
+pub fn ink_on(c: Rgba) -> Rgba {
     let lum = 0.299 * f32::from(c.0) + 0.587 * f32::from(c.1) + 0.114 * f32::from(c.2);
     if lum >= 140.0 { ON_ACCENT } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
 }
 
 /// The title, on two lines if it needs them, and the artist in the accent.
-fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
+/// The first line leaves `corner` free.
+fn draw_titles(p: &mut Painter, r: RectF, corner: f32, s: &MediaSnapshot, accent: Rgba) {
     let title = TextStyle { size: 20.0, weight: 600, color: p.theme.text, ..TextStyle::default() };
     let name = if s.title.is_empty() { tr("Unknown title") } else { s.title.as_str() };
     let app = app_name(&s.app_id);
     // Browsers often send no artist: where it plays goes in its place.
     let second = if s.artist.is_empty() { app.as_str() } else { s.artist.as_str() };
-    let (first, rest) = two_lines(p, name, r.w, &title);
+    let (first, rest) = two_lines(p, name, r.w - corner, &title);
     let h = if rest.is_some() { 48.0 } else { 24.0 } + 22.0;
     let y = (r.y + (r.h - h) / 2.0).round();
-    p.text(first, RectF { y, h: 24.0, ..r }, &title);
+    p.text(first, RectF { y, h: 24.0, w: r.w - corner, ..r }, &title);
     if let Some(rest) = rest {
         p.text(rest, RectF { y: y + 23.0, h: 24.0, ..r }, &title);
     }
@@ -357,80 +359,92 @@ fn player_places(r: RectF, n: usize) -> Vec<RectF> {
         .collect()
 }
 
-/// Three small bars, for a player that plays.
-fn sound_bars(p: &mut Painter, cx: f32, cy: f32, c: Rgba) {
+/// Three small bars, `k` as large as usual, for a player that plays.
+pub fn sound_bars(p: &mut Painter, cx: f32, cy: f32, k: f32, c: Rgba) {
     for (i, h) in [7.0, 12.0, 9.0].into_iter().enumerate() {
-        p.round_rect(RectF { x: cx - 5.5 + i as f32 * 4.0, y: cy - h / 2.0, w: 3.0, h }, 1.5, c);
+        p.round_rect(RectF { x: cx + (i as f32 * 4.0 - 5.5) * k, y: cy - h * k / 2.0, w: 3.0 * k, h: h * k }, 1.5 * k, c);
     }
 }
 
-/// Every open player, the one shown lit; a click shows another.
-fn draw_players(p: &mut Painter, r: RectF, all: &[Player], shown: usize, accent: Rgba, hits: &mut Vec<HitRegion>) {
-    let theme = p.theme.clone();
-    for (i, (at, pl)) in player_places(r, all.len()).into_iter().zip(all).enumerate() {
-        let on = i == shown;
-        let radius = at.h / 2.0;
-        p.round_rect(at, radius, if on { soften(accent, 0x30) } else { soften(theme.text, 0x10) });
-        if on {
-            p.round_rect_stroke(at, radius, 1.0, soften(accent, 0xA0));
-        }
-        // Its logo first; what it is doing at the end.
+/// One line of the list: an open player, or a site to go to.
+enum Listed<'a> {
+    Player(&'a Player),
+    Site(super::open::Site),
+}
+
+/// The list: every open player, the one shown lit, and the sites that found
+/// no place in the row. A click shows another; its x stops and hides it.
+struct List<'a> {
+    all: Vec<Listed<'a>>,
+    shown: Option<u32>,
+    over: Option<Zone>,
+    accent: Rgba,
+}
+
+impl List<'_> {
+    fn draw(&self, p: &mut Painter, r: RectF, brands: &mut Brands, hits: &mut Vec<HitRegion>, zones: &mut Vec<(RectF, Zone)>) {
         const LOGO: f32 = 20.0;
-        let app = app_name(&pl.app_id);
-        let logo = RectF { x: at.x + 12.0, y: at.y + (at.h - LOGO) / 2.0, w: LOGO, h: LOGO };
-        match crate::ui::app_icons::get(&pl.app_id) {
-            Some(b) => p.scaled_image(&b, logo),
-            None => p.app_letter(logo, &app),
-        }
-        let mark = RectF { x: at.x + at.w - 30.0, w: 18.0, ..at };
-        let ink = if on { accent } else { theme.subtext };
-        if pl.playing {
-            sound_bars(p, mark.x + 9.0, at.y + at.h / 2.0, ink);
-        } else {
-            pause_glyph(p, mark.x + 9.0, at.y + at.h / 2.0, 11.0, ink);
-        }
-        let text = RectF { x: logo.x + LOGO + 10.0, w: mark.x - 8.0 - logo.x - LOGO - 10.0, ..at };
-        let mid = at.y + at.h / 2.0;
+        let (theme, accent) = (p.theme.clone(), self.accent);
         let name = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-        if pl.title.is_empty() {
-            p.text(&app, text, &name);
-        } else {
-            p.text(&pl.title, RectF { y: mid - 15.5, h: 16.0, ..text }, &name);
-            p.text(&app, RectF { y: mid + 0.5, h: 14.0, ..text }, &small);
+        for (at, one) in player_places(r, self.all.len()).into_iter().zip(&self.all) {
+            let radius = at.h / 2.0;
+            let on = matches!(one, Listed::Player(pl) if self.shown == Some(pl.key));
+            p.round_rect(at, radius, if on { soften(accent, 0x30) } else { soften(theme.text, 0x10) });
+            if on {
+                p.round_rect_stroke(at, radius, 1.0, soften(accent, 0xA0));
+            }
+            let logo = RectF { x: at.x + 12.0, y: at.y + (at.h - LOGO) / 2.0, w: LOGO, h: LOGO };
+            let mark = RectF { x: at.x + at.w - 34.0, w: 32.0, ..at };
+            let pointed = matches!((self.over, one), (Some(Zone::Listed(k) | Zone::ListedClose(k)), Listed::Player(pl)) if k == pl.key);
+            // In two columns the name needs the room more than the mark.
+            let narrow = at.w < 170.0;
+            let logo = RectF { x: at.x + if narrow { 9.0 } else { 12.0 }, ..logo };
+            let end = if narrow && !pointed { at.x + at.w - 10.0 } else { mark.x - 4.0 };
+            let x = logo.x + LOGO + if narrow { 7.0 } else { 10.0 };
+            let text = RectF { x, w: end - x, ..at };
+            let pl = match one {
+                Listed::Player(pl) => pl,
+                Listed::Site(s) => {
+                    row::logo(p, brands, logo, Ok(*s));
+                    p.text(s.name(), text, &name);
+                    hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Site(*s)), drag: false });
+                    continue;
+                }
+            };
+            row::logo(p, brands, logo, Err(&pl.app_id));
+            let mid = at.y + at.h / 2.0;
+            let app = app_name(&pl.app_id);
+            let closing = self.over == Some(Zone::ListedClose(pl.key));
+            if closing {
+                p.text(tr("Stop and hide"), text, &name);
+            } else if pl.title.is_empty() {
+                p.text(&app, text, &name);
+            } else {
+                p.text(&pl.title, RectF { y: mid - 15.5, h: 16.0, ..text }, &name);
+                p.text(&app, RectF { y: mid + 0.5, h: 14.0, ..text }, &small);
+            }
+            hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Pick(pl.key)), drag: false });
+            zones.push((at, Zone::Listed(pl.key)));
+            zones.push((mark, Zone::ListedClose(pl.key)));
+            // What it is doing at the end; pointed at, its x.
+            let ink = if on { accent } else { theme.subtext };
+            if pointed {
+                row::draw_x(p, mark, closing);
+                hits.push(HitRegion { rect: mark, action: Action::Music(MusicAction::Close(pl.key)), drag: false });
+            } else if narrow {
+                if pl.playing {
+                    let (cx, cy) = (logo.x + LOGO, logo.y + LOGO);
+                    p.circle(cx, cy, 6.5, accent);
+                    sound_bars(p, cx, cy, 0.52, ink_on(accent));
+                }
+            } else if pl.playing {
+                sound_bars(p, mark.x + 16.0, mid, 1.0, ink);
+            } else {
+                pause_glyph(p, mark.x + 16.0, mid, 11.0, ink);
+            }
         }
-        hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Pick(i)), drag: false });
     }
-}
-
-/// At the left of the row: where it plays, or with several players a button
-/// for the list of them.
-fn draw_source(p: &mut Painter, r: RectF, s: &MediaSnapshot, open: bool, accent: Rgba, hits: &mut Vec<HitRegion>) {
-    let theme = p.theme.clone();
-    let app = app_name(&s.app_id);
-    let st = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
-    if s.players.len() < 2 {
-        let words = if s.playing { app } else if app.is_empty() { tr("Paused").to_string() } else { format!("{app} \u{00B7} {}", tr("Paused")) };
-        p.text(&words, RectF { x: r.x + 10.0, w: r.w - 10.0, ..r }, &st);
-        if !s.app_id.is_empty() {
-            let w = (p.text_width(&words, &st).ceil() + 20.0).min(r.w);
-            let at = RectF { w, ..r };
-            p.light_as(at, at.h / 2.0);
-            hits.push(HitRegion { rect: at, action: Action::Music(MusicAction::Open), drag: false });
-        }
-        return;
-    }
-    const COUNT: f32 = 22.0;
-    let name = TextStyle { color: theme.text, ..st };
-    let w = (p.text_width(&app, &name).ceil() + COUNT + 34.0).min(r.w);
-    let pill = RectF { w, ..r };
-    p.round_rect(pill, r.h / 2.0, soften(if open { accent } else { theme.text }, if open { 0x30 } else { 0x16 }));
-    let badge = RectF { x: pill.x + 9.0, y: r.y + (r.h - COUNT) / 2.0, w: COUNT, h: COUNT };
-    p.round_rect(badge, COUNT / 2.0, accent);
-    p.text(&s.players.len().to_string(), badge, &TextStyle { size: 12.5, weight: 600, color: ink_on(accent), align: Align::Center, ..TextStyle::default() });
-    p.text(&app, RectF { x: badge.x + COUNT + 9.0, w: (pill.x + pill.w - 12.0 - badge.x - COUNT - 9.0).max(0.0), ..r }, &name);
-    p.light_as(pill, r.h / 2.0);
-    hits.push(HitRegion { rect: pill, action: Action::Music(MusicAction::Players), drag: false });
 }
 
 /// Where previous, play/pause and next go: in the middle of the row.
@@ -517,6 +531,9 @@ pub fn fmt_time(ms: u64) -> String {
 
 /// A short name for the app behind a media session (its AppUserModelID).
 pub fn app_name(app_id: &str) -> String {
+    if let Some(site) = super::open::Site::of_app(app_id) {
+        return site.name().to_string();
+    }
     let lower = app_id.to_ascii_lowercase();
     let known = [
         ("spotify", "Spotify"),
@@ -529,7 +546,6 @@ pub fn app_name(app_id: &str) -> String {
         ("firefox", "Firefox"),
         ("zunemusic", "Media Player"),
         ("applemusic", "Apple Music"),
-        ("youtube", "YouTube"),
     ];
     if let Some((_, name)) = known.iter().find(|(k, _)| lower.contains(k)) {
         return (*name).to_string();
@@ -595,12 +611,22 @@ pub struct MusicPanel {
     volume_key: Option<String>,
     volume_bar: Option<RectF>,
     over_volume: bool,
-    /// Where a click opens the player, and whether the pointer is there.
-    song: Option<RectF>,
-    over_song: bool,
+    /// The open players, and their buttons and the sites', each in its place
+    /// for as long as the tab is open.
+    players: Vec<Player>,
+    row: Vec<Option<Who>>,
+    open: bool,
+    /// What changes when it is pointed at, the topmost last, and which of
+    /// them is.
+    zones: Vec<(RectF, Zone)>,
+    over: Option<Zone>,
+    undo: Option<Undo>,
     /// For while nothing plays.
     last: Option<empty::Last>,
     places: Vec<empty::Place>,
+    ask_places: Option<Lookup<Vec<empty::Place>>>,
+    /// What those were found for: the followed player, the pins, no names.
+    places_for: Arc<std::sync::Mutex<(String, Vec<String>, bool)>>,
     /// When light last went over the resting glasses.
     glint: Option<u64>,
     brands: Brands,
@@ -636,8 +662,14 @@ impl MusicPanel {
             volume_key: None,
             volume_bar: None,
             over_volume: false,
-            song: None,
-            over_song: false,
+            players: Vec::new(),
+            row: Vec::new(),
+            open: false,
+            zones: Vec::new(),
+            over: None,
+            undo: None,
+            ask_places: None,
+            places_for: Default::default(),
             last: None,
             places: Vec::new(),
             glint: None,
@@ -737,10 +769,48 @@ impl MusicPanel {
         self.lines_for(&(s.title.clone(), s.artist.clone()), s.duration_ms).filter(|l| self.lyrics_on && !l.is_empty())
     }
 
+    /// The open players that can be chosen.
+    fn choosable(&self) -> impl Iterator<Item = &Player> {
+        self.players.iter().filter(|p| !p.closed)
+    }
+
     /// Whether the list of players stands in the right half: as chosen, or
     /// while there is nothing else to show there.
-    fn lists_players(&self, s: &MediaSnapshot) -> bool {
-        s.players.len() > 1 && self.list.unwrap_or_else(|| self.lyrics_of(s).is_none())
+    fn lists_players(&self) -> bool {
+        self.list.unwrap_or_else(|| self.choosable().count() > 1 && self.snap.as_ref().is_some_and(|s| self.lyrics_of(s).is_none()))
+    }
+
+    /// The buttons for who is open now; while the tab is, nobody moves.
+    fn set_row(&mut self) {
+        let undo = self.undo.map(|u| u.key).filter(|k| self.players.iter().any(|p| p.key == *k && p.closed));
+        let wanted = row::wanted(&self.players, undo);
+        if !self.open {
+            self.row.clear();
+        }
+        row::settle(&mut self.row, &wanted);
+    }
+
+    /// Looks for where music can be started, on a thread of its own.
+    fn find_places(&mut self, ctx: &Ctx) {
+        if let Ok(mut what) = self.places_for.lock() {
+            *what = (ctx.cfg.music.player.clone(), ctx.cfg.taskbar.pinned.clone().unwrap_or_default(), ctx.cfg.music.icons_only);
+        }
+        let (what, tx) = (self.places_for.clone(), ctx.tx.clone());
+        let read = move || {
+            let (player, pinned, icons_only) = what.lock().map(|w| w.clone()).unwrap_or_default();
+            empty::places(&player, &pinned, icons_only)
+        };
+        self.ask_places.get_or_insert_with(|| Lookup::start("music-places", read, move || tx.send(AppEvent::MusicPlaces))).ask();
+    }
+
+    /// Stops a player and takes it out of the row at once; what Windows then
+    /// says about it follows.
+    fn close(&mut self, key: u32, now: u64) {
+        let Some(p) = self.players.iter_mut().find(|p| p.key == key && !p.closed) else { return };
+        self.undo = Some(Undo { key, play: p.playing, until: now + row::UNDO_MS });
+        p.closed = true;
+        self.set_row();
+        self.svc.act(MusicAction::Close(key));
     }
 
     /// The cover's colour, light enough for its words to read on the island.
@@ -776,7 +846,7 @@ impl MusicPanel {
     /// from the session replaces it.
     fn apply_local(&mut self, a: MusicAction) {
         let now = now_ms();
-        if matches!(a, MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open) {
+        if !matches!(a, MusicAction::PlayPause | MusicAction::Next | MusicAction::Prev | MusicAction::Seek(_)) {
             return;
         }
         if !matches!(a, MusicAction::Seek(_)) {
@@ -787,6 +857,33 @@ impl MusicPanel {
         }
         // A seek or track change is a real jump: don't hold the old time.
         self.shown_pos = None;
+    }
+
+    /// The round buttons at the left of the bottom row.
+    fn draw_row(&mut self, p: &mut Painter, r: RectF, accent: Rgba, hits: &mut Vec<HitRegion>) {
+        // The start page has the sites already, larger.
+        let twice = self.snap.is_none() && !self.places.is_empty() && !self.lists_players();
+        let slots: Vec<Option<Who>> = self.row.iter().map(|w| w.filter(|w| !(twice && matches!(w, Who::Site(_))))).collect();
+        let view = Row {
+            slots: &slots,
+            players: &self.players,
+            shown: self.snap.as_ref().map(|s| s.player),
+            over: self.over,
+            undo: self.undo,
+            listed: self.lists_players(),
+            accent,
+        };
+        view.draw(p, r, &mut self.brands, hits, &mut self.zones);
+    }
+
+    fn draw_list(&mut self, p: &mut Painter, r: RectF, accent: Rgba, hits: &mut Vec<HitRegion>) {
+        let sites = self.row.iter().flatten().filter_map(|w| if let Who::Site(s) = w { Some(Listed::Site(*s)) } else { None });
+        let mut all: Vec<Listed> = self.players.iter().filter(|p| !p.closed).map(Listed::Player).collect();
+        // The sites only when the list was asked for: they are in the row else.
+        if self.list == Some(true) {
+            all.extend(sites);
+        }
+        List { all, shown: self.snap.as_ref().map(|s| s.player), over: self.over, accent }.draw(p, r, &mut self.brands, hits, &mut self.zones);
     }
 
     /// Album art (or a placeholder) under a brow in the accent, wider than
@@ -826,50 +923,76 @@ impl Panel for MusicPanel {
 
     fn on_open(&mut self, ctx: &mut Ctx) {
         crate::ui::app_icons::start(ctx.tx.clone());
+        self.set_row();
+        self.open = true;
         if self.snap.is_none() {
             self.glint = crate::ui::glint::wanted().then(|| now_ms() + u64::from(crate::ui::glint::WAIT_MS));
-            self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
         }
+        self.find_places(ctx);
+    }
+
+    fn prepare(&mut self, ctx: &mut Ctx) {
+        crate::ui::app_icons::start(ctx.tx.clone());
+        self.find_places(ctx);
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.drag = None;
         self.volume_bar = None;
         self.over_volume = false;
-        self.over_song = false;
+        self.over = None;
         self.list = None;
+        self.open = false;
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
+        let now = now_ms();
+        self.zones.clear();
+        self.undo = self.undo.filter(|u| now < u.until && self.players.iter().any(|p| p.key == u.key && p.closed));
+        self.set_row();
         let Some(s) = self.snap.clone() else {
             self.volume_bar = None;
             self.over_volume = false;
-            self.song = None;
-            return empty::draw(p, area, self.last.as_ref(), crate::ui::glint::at(self.glint, now_ms()), &self.places, &mut self.brands, hits);
+            let right = empty::draw(p, area, self.last.as_ref(), crate::ui::glint::at(self.glint, now), if self.lists_players() { &[] } else { &self.places }, &mut self.brands, hits);
+            if self.lists_players() {
+                self.draw_list(p, right, theme.accent, hits);
+            }
+            let at = RectF { y: area.y + area.h - BUTTON_H, h: BUTTON_H, w: right.x - area.x - TEXT_GAP, ..area };
+            return self.draw_row(p, at, theme.accent, hits);
         };
         let accent = self.accent(&theme);
-        let now = now_ms();
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);
         let pos = steady_position(last, estimate_position(&s, now), s.playing);
         let note = lyric_note(self.lyrics_on, self.lines_for(&key, s.duration_ms));
         self.shown_pos = Some((key, pos));
-        let list = self.lists_players(&s);
+        let list = self.lists_players();
         let sung = if list { None } else { self.lyrics_of(&s) };
         let at = places(area, list || sung.is_some(), p.look().brow);
         let phase = s.playing.then(|| wave_phase(now));
+        let mut zones = Vec::new();
         // Under everything else, so that the buttons and the seek line win.
         let song = (!s.app_id.is_empty()).then(|| RectF { x: area.x, y: at.art.y - 4.0, w: at.text.x + at.text.w - area.x, h: ART + 8.0 });
         if let Some(r) = song {
             p.light_as(r, ART_RADIUS + 6.0);
             hits.push(HitRegion { rect: r, action: Action::Music(MusicAction::Open), drag: false });
+            zones.push((r, Zone::Song));
         }
         self.draw_art(p, at.art, accent, s.playing);
-        if self.over_song && song.is_some() {
+        if self.over == Some(Zone::Song) && song.is_some() {
             draw_open_tip(p, at.art, &app_name(&s.app_id));
         }
-        draw_titles(p, at.text, &s, accent);
+        // Its x in the corner; the titles leave it room.
+        let x = RectF { x: at.text.x + at.text.w - 32.0, y: at.art.y - 4.0, w: 32.0, h: 32.0 };
+        draw_titles(p, at.text, 34.0, &s, accent);
+        row::draw_x(p, x, self.over == Some(Zone::Close));
+        if self.over == Some(Zone::Close) {
+            let st = TextStyle { size: 11.0, weight: 600, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
+            p.text(tr("Stop and hide"), RectF { y: x.y + 7.0, h: 18.0, w: at.text.w - 36.0, ..at.text }, &st);
+        }
+        hits.push(HitRegion { rect: x, action: Action::Music(MusicAction::Close(s.player)), drag: false });
+        zones.push((x, Zone::Close));
         let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
         if let Some(side) = at.side {
             p.block(RectF { x: side.x - HALVES_GAP / 2.0, y: side.y + 6.0, w: 1.0, h: side.h - 12.0 }, soften(theme.text, 0x1C));
@@ -877,13 +1000,12 @@ impl Panel for MusicPanel {
                 let line = current_line(lines, pos);
                 draw_lyrics(p, side, lines, line, line.map_or(0, |i| pos.saturating_sub(u64::from(lines[i].at_ms))));
             } else {
-                draw_players(p, side, &s.players, s.player, accent, hits);
+                self.draw_list(p, side, accent, hits);
             }
         }
+        self.zones.append(&mut zones);
         let buttons = button_places(at.row);
-        draw_source(p, RectF { w: buttons[0].x - at.row.x - BUTTON_GAP, ..at.row }, &s, list, accent, hits);
         draw_controls(p, at.row, s.playing, accent, glow, hits);
-        self.song = song;
         self.draw_volume(p, at.row, accent, hits);
 
         let duration = s.duration_ms;
@@ -919,20 +1041,56 @@ impl Panel for MusicPanel {
             let hint = TextStyle { size: 11.0, color: theme.subtext, align: if at.side.is_some() { Align::Right } else { Align::Center }, ..TextStyle::default() };
             p.text(tr("Player doesn't report progress"), RectF { x: times.x + 40.0, w: times.w - if at.side.is_some() { 40.0 } else { 80.0 }, ..times }, &hint);
         }
+        // Last: its bubble goes over the times.
+        self.draw_row(p, RectF { w: buttons[0].x - at.row.x - BUTTON_GAP, ..at.row }, accent, hits);
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         match a {
             Action::Listen(i) => {
                 if let Some(place) = self.places.get(*i) {
-                    crate::controls::system::open(&place.target);
+                    match place.site() {
+                        Some(s) => super::open::go_to_site(s),
+                        None => crate::controls::system::open(&place.target),
+                    }
                     ctx.tx.send(AppEvent::CloseIsland);
                 }
                 false
             }
             Action::Music(MusicAction::Players) => {
-                self.list = self.snap.as_ref().map(|s| !self.lists_players(s));
+                self.list = Some(!self.lists_players());
                 true
+            }
+            Action::Music(MusicAction::Site(s)) => {
+                super::open::go_to_site(*s);
+                ctx.tx.send(AppEvent::CloseIsland);
+                false
+            }
+            Action::Music(MusicAction::Close(key)) => {
+                self.close(*key, now_ms());
+                true
+            }
+            Action::Music(MusicAction::Undo { key, .. }) => {
+                self.undo = None;
+                if let Some(p) = self.players.iter_mut().find(|p| p.key == *key) {
+                    p.closed = false;
+                }
+                if let Action::Music(m) = a {
+                    self.svc.act(*m);
+                }
+                true
+            }
+            Action::Music(MusicAction::Hide(key)) => {
+                if let Some(id) = self.players.iter().find(|p| p.key == *key).map(|p| p.app_id.clone()) {
+                    let mut hidden = ctx.cfg.music.hidden.clone();
+                    if !hidden.iter().any(|h| h.eq_ignore_ascii_case(&id)) {
+                        hidden.push(id);
+                    }
+                    if let Err(e) = crate::settings::edit::save_key("music", "hidden", &crate::settings::edit::toml_array(&hidden)) {
+                        log::debug(&format!("music, hide: {e:?}"));
+                    }
+                }
+                false
             }
             Action::Music(MusicAction::Open) => {
                 if let Some(s) = &self.snap {
@@ -982,7 +1140,6 @@ impl Panel for MusicPanel {
                 let before = std::mem::replace(&mut self.snap, snap.clone());
                 if let (Some(s), None) = (before, snap) {
                     self.last = Some(empty::Last { title: s.title, artist: s.artist });
-                    self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
@@ -990,6 +1147,17 @@ impl Panel for MusicPanel {
                 self.show_volume();
                 self.sounds.ask();
                 true
+            }
+            AppEvent::Players(all) => {
+                self.players = all.clone();
+                self.set_row();
+                true
+            }
+            AppEvent::MusicPlaces => {
+                let found = self.ask_places.as_ref().and_then(Lookup::known).unwrap_or_default();
+                let changed = found != self.places;
+                self.places = found;
+                changed && self.snap.is_none()
             }
             AppEvent::Sounds => {
                 let was = self.volume;
@@ -1029,8 +1197,24 @@ impl Panel for MusicPanel {
     }
 
     fn on_point(&mut self, at: Option<(f32, f32)>) -> bool {
-        let over = at.is_some_and(|(x, y)| self.song.is_some_and(|r| r.contains(x, y)));
-        std::mem::replace(&mut self.over_song, over) != over
+        let over = at.and_then(|(x, y)| self.zones.iter().rev().find(|(r, _)| r.contains(x, y)).map(|z| z.1));
+        std::mem::replace(&mut self.over, over) != over
+    }
+
+    fn menu_at(&self, x: f32, y: f32) -> Vec<(String, Action)> {
+        let key = match self.zones.iter().rev().find(|(r, _)| r.contains(x, y)).map(|z| z.1) {
+            Some(Zone::Button(Who::Player(k)) | Zone::ButtonClose(k) | Zone::Listed(k) | Zone::ListedClose(k)) => k,
+            Some(Zone::Song | Zone::Close) => match &self.snap {
+                Some(s) => s.player,
+                None => return Vec::new(),
+            },
+            _ => return Vec::new(),
+        };
+        let Some(p) = self.choosable().find(|p| p.key == key) else { return Vec::new() };
+        vec![
+            (tr("Stop and hide").to_string(), Action::Music(MusicAction::Close(key))),
+            (trf("Never show {} here", &[&app_name(&p.app_id)]), Action::Music(MusicAction::Hide(key))),
+        ]
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
@@ -1044,13 +1228,15 @@ impl Panel for MusicPanel {
     }
 
     fn tick_ms(&self) -> Option<u32> {
+        // Undo goes away by itself.
+        let undo = self.undo.map(|u| u.until.saturating_sub(now_ms()) as u32 + 10);
         if self.snap.is_none() {
             // Only until the glint is over.
-            return self.glint.filter(|g| now_ms() < g + crate::ui::glint::MS).map(|_| crate::ui::glint::FRAME_MS);
+            return self.glint.filter(|g| now_ms() < g + crate::ui::glint::MS).map(|_| crate::ui::glint::FRAME_MS).or(undo);
         }
         let moving = self.snap.as_ref().is_some_and(|s| s.playing && s.duration_ms > 0);
         let age = self.pressed.map(|(_, at)| now_ms().saturating_sub(at));
-        frame_interval(moving, age)
+        frame_interval(moving, age).or(undo)
     }
 
     fn live(&self) -> Option<Live> {
@@ -1271,8 +1457,8 @@ mod tests {
         assert!(player_row(&[app(false)], "Spotifast.exe", false).is_some());
     }
 
-    fn player(app: &str, title: &str, playing: bool) -> Player {
-        Player { app_id: app.into(), title: title.into(), playing }
+    fn player(key: u32, app: &str, title: &str, playing: bool) -> Player {
+        Player { key, app_id: app.into(), title: title.into(), playing, closed: false }
     }
 
     fn playing() -> MusicPanel {
@@ -1290,9 +1476,9 @@ mod tests {
             rate: 1.0,
             art: None,
             no_seek: false,
-            player: 0,
-            players: vec![player("Spotify.exe", "Evening over the hills", true)],
+            player: 1,
         });
+        m.players = vec![player(1, "Spotify.exe", "Evening over the hills", true)];
         m.art_accent = Some(Rgba(0xFF, 0xA8, 0x8C, 0xFF));
         m.volume = Some((0.62, false));
         m.lyrics_on = true;
@@ -1327,45 +1513,159 @@ mod tests {
         assert_eq!(seek_bars(true), 0, "one that can't (#244): the bar only shows where it is");
     }
 
+    /// What a click at each place does, with everything drawn.
+    fn drawn(m: &mut MusicPanel) -> Vec<HitRegion> {
+        let mut found = Vec::new();
+        // Each picture has a device of its own, and logos belong to one.
+        m.brands = Brands::default();
+        shot::tab(PanelId::Music, |p, area, hits| {
+            // The tabs' own places come first.
+            let tabs = hits.len();
+            m.draw(p, area, hits);
+            assert!(hits[tabs..].iter().all(|h| h.rect.x >= area.x - 0.01 && h.rect.x + h.rect.w <= area.x + area.w + 0.01), "all inside the tab");
+            found = hits[tabs..].to_vec();
+        });
+        found
+    }
+
+    fn does(hits: &[HitRegion], want: impl Fn(&MusicAction) -> bool) -> Vec<RectF> {
+        hits.iter().filter(|h| matches!(&h.action, Action::Music(a) if want(a))).map(|h| h.rect).collect()
+    }
+
+    fn point(m: &mut MusicPanel, r: RectF) {
+        m.on_point(Some((r.x + r.w / 2.0, r.y + r.h / 2.0)));
+    }
+
     #[test]
     fn every_open_player_can_be_chosen_with_a_large_button() {
-        let clicks = |players: usize, lyrics: bool, press: bool| {
+        for (n, lyrics) in [(1, false), (2, false), (3, true), (6, false), (6, true)] {
             let mut m = playing();
             m.lyrics_on = lyrics;
-            if let Some(s) = m.snap.as_mut() {
-                (s.player, s.players) = (players - 1, (0..players).map(|i| player("Chrome", &format!("Song {i}"), i == 0)).collect());
-                if press {
-                    let open = m.lists_players(m.snap.as_ref().unwrap());
-                    m.list = Some(!open);
-                }
+            m.players = (1..=n).map(|i| player(i, "Chrome", &format!("Song {i}"), i == 1)).collect();
+            let hits = drawn(&mut m);
+            let chosen = does(&hits, |a| matches!(a, MusicAction::Pick(_) | MusicAction::Players | MusicAction::Site(_)));
+            assert!(chosen.iter().all(|r| r.h >= 32.0 && r.w >= 32.0), "{n}: easy to hit");
+            let more = !does(&hits, |a| *a == MusicAction::Players).is_empty();
+            if more {
+                m.list = Some(true);
             }
-            let mut found = Vec::new();
-            shot::tab(PanelId::Music, |p, area, hits| {
-                m.draw(p, area, hits);
-                assert!(hits.iter().all(|h| h.rect.x >= area.x - 0.01 && h.rect.x + h.rect.w <= area.x + area.w + 0.01));
-                found = hits.iter().filter(|h| matches!(h.action, Action::Music(MusicAction::Pick(_) | MusicAction::Players))).cloned().collect();
-            });
-            assert!(found.iter().all(|h| h.rect.h >= 34.0 && h.rect.w >= 40.0), "{players}: easy to hit");
-            found.iter().filter(|h| h.action != Action::Music(MusicAction::Players)).count()
-        };
-        // Without lyrics the list is there at once; with them, after a click.
-        assert_eq!([clicks(1, false, false), clicks(2, false, false), clicks(3, false, false), clicks(6, false, false)], [0, 2, 3, 6]);
-        assert_eq!([clicks(2, true, false), clicks(2, true, true), clicks(2, false, true)], [0, 2, 0]);
+            let hits = drawn(&mut m);
+            for k in 1..=n {
+                assert!(!does(&hits, |a| *a == MusicAction::Pick(k)).is_empty(), "{n} players, lyrics {lyrics}: number {k}");
+            }
+            for s in super::super::open::Site::ALL {
+                assert!(!does(&hits, |a| *a == MusicAction::Site(s)).is_empty(), "{n} players: {s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_shown_player_and_each_button_have_an_x() {
+        let mut m = playing();
+        m.players.push(player(2, "Chrome", "Ten things to cook this week", false));
+        let hits = drawn(&mut m);
+        assert_eq!(does(&hits, |a| *a == MusicAction::Close(1)).len(), 1, "on the song, always");
+        assert!(does(&hits, |a| *a == MusicAction::Close(2)).is_empty(), "on a button only when it is pointed at");
+        let button = does(&hits, |a| *a == MusicAction::Pick(2))[0];
+        point(&mut m, button);
+        let x = does(&drawn(&mut m), |a| *a == MusicAction::Close(2))[0];
+        assert!(x.w >= 32.0 && x.h >= 32.0);
+        assert!(x.y + x.h >= button.y - 0.01, "no gap on the way from the button to its x");
+        // On the x the bubble stays, and a click there is the x's.
+        point(&mut m, x);
+        assert_eq!(m.over, Some(Zone::ButtonClose(2)));
+        assert_eq!(crate::ui::hit::hit_test(&drawn(&mut m), x.x + 16.0, x.y + 16.0).map(|h| h.action.clone()), Some(Action::Music(MusicAction::Close(2))));
+    }
+
+    #[test]
+    fn a_closed_player_leaves_and_can_be_brought_back_for_a_while() {
+        let mut m = playing();
+        m.players.push(player(2, "Chrome", "", true));
+        m.open = true;
+        drawn(&mut m);
+        let before = m.row.clone();
+        m.close(2, now_ms());
+        assert_eq!(m.row, before, "its button is Undo now");
+        let undo = MusicAction::Undo { key: 2, play: true };
+        assert!(!does(&drawn(&mut m), |a| *a == undo).is_empty());
+        assert!(m.tick_ms().is_some(), "looks again when that is over");
+        m.undo.as_mut().unwrap().until = 0;
+        assert!(does(&drawn(&mut m), |a| *a == undo || *a == MusicAction::Pick(2)).is_empty(), "then it is gone");
+        assert_eq!((m.row[0], m.row[1]), (before[0], None), "and nobody moved");
+        // It plays again: back, and in its place.
+        m.players[1].closed = false;
+        drawn(&mut m);
+        assert_eq!(m.row, before);
+    }
+
+    #[test]
+    fn the_last_one_closed_leaves_the_start_page_with_undo() {
+        let mut m = playing();
+        m.close(1, now_ms());
+        m.snap = None;
+        let hits = drawn(&mut m);
+        assert!(!does(&hits, |a| matches!(a, MusicAction::Undo { key: 1, play: true })).is_empty());
+        // It vanished while the pointer was on its way: nothing is left to
+        // bring back, and closing or choosing it does nothing.
+        m.players.clear();
+        assert!(does(&drawn(&mut m), |a| matches!(a, MusicAction::Undo { .. })).is_empty());
+        m.close(1, now_ms());
+        assert_eq!(m.undo, None);
+    }
+
+    #[test]
+    fn a_right_click_on_a_player_offers_to_hide_its_app() {
+        let mut m = playing();
+        m.players.push(player(2, "Claude_pz!Claude", "", false));
+        let at = does(&drawn(&mut m), |a| *a == MusicAction::Pick(2))[0];
+        let menu = m.menu_at(at.x + 10.0, at.y + 10.0);
+        assert_eq!(menu.iter().map(|i| i.1.clone()).collect::<Vec<_>>(), [Action::Music(MusicAction::Close(2)), Action::Music(MusicAction::Hide(2))]);
+        assert!(menu[1].0.contains("Claude"));
+        assert!(m.menu_at(-5.0, -5.0).is_empty(), "elsewhere the app's own menu");
     }
 
     #[test]
     #[ignore = "a picture to look at"]
     fn picture_music_players() {
-        let mut m = playing();
+        let three = || {
+            let mut m = playing();
+            m.players = vec![player(1, "Spotify.exe", "Evening over the hills", true), player(2, "Chrome", "Ten things to cook this week", true), player(3, "vlc.exe", "", false)];
+            m
+        };
+        let take = |name: &str, m: &mut MusicPanel| {
+            m.brands = Brands::default();
+            shot::tab_as(name, PanelId::Music, |p, area, hits| {
+                m.art = m.snap.is_some().then(|| shot::landscape(p, 320, 320, 0));
+                m.draw(p, area, hits);
+            });
+        };
+        take("tab-music-players-one", &mut playing());
+        take("tab-music-players-three", &mut three());
+        let mut m = three();
+        let at = does(&drawn(&mut m), |a| *a == MusicAction::Pick(2))[0];
+        point(&mut m, at);
+        take("tab-music-players-tip", &mut m);
+        let x = does(&drawn(&mut m), |a| *a == MusicAction::Close(2))[0];
+        point(&mut m, x);
+        take("tab-music-players-x", &mut m);
+        let mut m = three();
+        m.close(2, now_ms());
+        take("tab-music-players-undo", &mut m);
+        let mut m = three();
         m.list = Some(true);
-        if let Some(s) = m.snap.as_mut() {
-            (s.app_id, s.player, s.playing) = ("Spotify.exe".into(), 1, false);
-            s.players = vec![player("Chrome", "Ten things to cook this week", true), player("Spotify.exe", "Evening over the hills", false), player("vlc.exe", "", false)];
-        }
-        shot::tab_as("tab-music-players", PanelId::Music, |p, area, hits| {
-            m.art = Some(shot::landscape(p, 320, 320, 0));
-            m.draw(p, area, hits);
-        });
+        take("tab-music-players-list", &mut m);
+        let mut m = three();
+        m.lyrics_on = false;
+        take("tab-music-players-no-lyrics", &mut m);
+        let mut m = playing();
+        m.players.push(player(2, "Chrome", "", false));
+        take("tab-music-players-two", &mut m);
+        // Only a paused sound that stepped aside: the start page.
+        let mut m = playing();
+        m.snap = None;
+        m.players = vec![player(1, "Claude_pz!Claude", "", false)];
+        m.places = empty::sample();
+        take("tab-music-players-start", &mut m);
     }
 
     #[test]
@@ -1396,7 +1696,7 @@ mod tests {
     #[ignore = "a picture to look at"]
     fn picture_music_no_lyrics() {
         let mut m = playing();
-        (m.lyrics_on, m.over_song) = (false, true);
+        (m.lyrics_on, m.over) = (false, Some(Zone::Song));
         shot::tab_as("tab-music-no-lyrics", PanelId::Music, |p, area, hits| {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
@@ -1424,7 +1724,7 @@ mod tests {
             m.draw(p, area, hits);
             got = hits.clone();
         });
-        let song = m.song.unwrap();
+        let song = m.zones.iter().find(|z| z.1 == Zone::Song).unwrap().0;
         let what = |x: f32, y: f32| crate::ui::hit::hit_test(&got, x, y).map(|h| h.action.clone());
         let open = Some(Action::Music(MusicAction::Open));
         assert_eq!(what(song.x + 40.0, song.y + 40.0), open, "the cover");

@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	用于查找应用、文件等的按钮
 Search opens	搜索打开
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline 自己的搜索，可直接输入，或 Windows 搜索；Win+S 仍归 Windows
+Undo	撤销
+Stop and hide	停止并隐藏
+Never show {} here	不再在此显示 {}
+Apps hidden in Listen	“聆听”中隐藏的应用
+Their sound never shows there; press one to bring it back	它们的声音不会显示在那里；点按即可恢复
+Show again	重新显示
+None. To hide one, right-click it in Listen.	无。要隐藏应用，请在“聆听”中右键点击它。

@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	ऐप, फ़ाइलें और बहुत कुछ खोजने का बटन
 Search opens	खोज खोलती है
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline की अपनी खोज, टाइप करने के लिए तैयार, या Windows की खोज; Win+S Windows का ही रहता है
+Undo	वापस लाएँ
+Stop and hide	रोकें और छिपाएँ
+Never show {} here	{} को यहाँ कभी न दिखाएँ
+Apps hidden in Listen	सुनें में छिपे ऐप
+Their sound never shows there; press one to bring it back	इनकी आवाज़ वहाँ कभी नहीं दिखती; वापस लाने के लिए दबाएँ
+Show again	फिर दिखाएँ
+None. To hide one, right-click it in Listen.	कोई नहीं। छिपाने के लिए सुनें में उस पर राइट-क्लिक करें।

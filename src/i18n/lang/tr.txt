@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	Uygulama, dosya ve daha fazlasını bulmak için bir düğme
 Search opens	Aramanın açtığı
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline'ın yazmaya hazır kendi araması ya da Windows araması; Win+S Windows'ta kalır
+Undo	Geri al
+Stop and hide	Durdur ve gizle
+Never show {} here	{} burada hiç gösterilmesin
+Apps hidden in Listen	Dinle'de gizlenen uygulamalar
+Their sound never shows there; press one to bring it back	Sesleri orada hiç görünmez; geri getirmek için basın
+Show again	Yeniden göster
+None. To hide one, right-click it in Listen.	Yok. Gizlemek için Dinle'de sağ tıklayın.

@@ -72,7 +72,9 @@ mod tests {
                 let _ = held.recv();
             }
             k
-        }, move || drop(said.send(())));
+        }, move || {
+            let _ = said.send(());
+        });
         assert_eq!(l.known(), None);
         l.ask();
         heard.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -99,7 +101,9 @@ mod tests {
             let _ = began.send(());
             let _ = wait.recv();
             n.fetch_add(1, Ordering::SeqCst)
-        }, move || drop(said.send(())));
+        }, move || {
+            let _ = said.send(());
+        });
         l.ask();
         begun.recv_timeout(Duration::from_secs(5)).unwrap();
         l.ask();

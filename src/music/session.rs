@@ -11,6 +11,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
+    GlobalSystemMediaTransportControlsSessionPlaybackControls as Controls,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 use windows::Storage::Streams::DataReader;
@@ -18,36 +19,54 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::SystemInformation::{GetSystemTimeAsFileTime, GetTickCount64};
 use windows::core::Result;
 
-use super::timeline::{ART_RETRIES, SessionState, art_retry_due, choose_art, held, pick_session, prefer};
+use super::timeline::{ART_RETRIES, Closed, STOP_MS, SessionState, Silence, art_retry_due, choose, choose_art, is_player, next_look, silence};
 use super::{MediaSnapshot, MusicAction, Player};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 
 /// The player the island follows (`music.player`); "" = the usual rule.
 static PLAYER: Mutex<String> = Mutex::new(String::new());
+/// Apps never shown (`music.hidden`).
+static HIDDEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Every player that had a session since Browline started, for Settings.
 static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// The running service, so a new choice shows at once.
 static LIVE: Mutex<Option<Weak<Shared>>> = Mutex::new(None);
 
-/// Follows `player` from now on ("" = the one playing).
-pub fn set_player(player: &str) {
-    let changed = PLAYER.lock().is_ok_and(|mut p| {
-        let changed = *p != player;
+/// Follows `player` ("" = the one playing) and leaves the `hidden` apps out,
+/// from now on.
+pub fn follow(player: &str, hidden: &[String]) {
+    let mut changed = false;
+    if let Ok(mut p) = PLAYER.lock() {
+        changed |= *p != player;
         *p = player.to_string();
-        changed
-    });
+    }
+    if let Ok(mut h) = HIDDEN.lock() {
+        changed |= *h != hidden;
+        *h = hidden.to_vec();
+    }
     let live = LIVE.lock().ok().and_then(|l| l.clone());
     if let (true, Some(weak)) = (changed, live) {
-        let spawned = std::thread::Builder::new().name("music-pick".into()).spawn(move || {
-            unsafe {
-                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            }
-            refresh(&weak);
-        });
-        if let Err(e) = spawned {
-            log::debug(&format!("music: {e}"));
+        in_background(weak, |_| ());
+    }
+}
+
+/// Does something with the sessions on a thread of its own, then reads them
+/// all again.
+fn in_background(weak: Weak<Shared>, what: impl FnOnce(&mut State) + Send + 'static) {
+    let spawned = std::thread::Builder::new().name("music-do".into()).spawn(move || {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
+        let Some(shared) = weak.upgrade() else { return };
+        if let Ok(mut st) = shared.state.lock() {
+            what(&mut st);
+        }
+        drop(shared);
+        refresh(&weak);
+    });
+    if let Err(e) = spawned {
+        log::debug(&format!("music: {e}"));
     }
 }
 
@@ -61,7 +80,10 @@ const MAX_ART_BYTES: u32 = 4 * 1024 * 1024;
 const TICKS_PER_MS: i64 = 10_000;
 
 struct Tracked {
+    key: u32,
     session: Session,
+    still_since: u64,
+    closed: Option<Closed>,
     id: String,
     playing: bool,
     last_active_ms: u64,
@@ -86,7 +108,18 @@ struct State {
     last_sent: Option<Option<MediaSnapshot>>,
     /// The player switched to by hand, and when.
     hand: Option<(Session, u64)>,
+    /// The last number given to a session.
+    last_key: u32,
+    /// Apps whose closed session went away, and when: some make a new one
+    /// for the same paused song.
+    closed_ids: Vec<(String, u64)>,
+    players_sent: Vec<Player>,
+    /// A look at a later time is on its way.
+    waiting: bool,
 }
+
+/// How long a new, silent session still counts as the closed one's.
+const SAME_CLOSED_MS: u64 = 10_000;
 
 /// Wait between looks for art that arrives after the title.
 const ART_RETRY_MS: u64 = 700;
@@ -147,8 +180,41 @@ impl MusicService {
 
     /// Sends a button press to the shown session. Never blocks the caller.
     pub fn act(&self, a: MusicAction) {
-        if let MusicAction::Pick(i) = a {
-            return self.pick(i);
+        // A test must never touch what the user listens to.
+        if cfg!(test) {
+            return;
+        }
+        let weak = Arc::downgrade(&self.shared);
+        // By its number: one that has just gone away is simply not found.
+        match a {
+            MusicAction::Pick(key) => {
+                return in_background(weak, move |st| {
+                    if let Some(t) = st.sessions.iter().find(|t| t.key == key) {
+                        st.hand = Some((t.session.clone(), now_ms()));
+                    }
+                });
+            }
+            MusicAction::Close(key) => {
+                return in_background(weak, move |st| {
+                    if let Some(t) = st.sessions.iter_mut().find(|t| t.key == key) {
+                        t.closed = Some(Closed { at: now_ms(), silent: !t.playing });
+                        if t.playing {
+                            hush(&t.session);
+                        }
+                    }
+                });
+            }
+            MusicAction::Undo { key, play } => {
+                return in_background(weak, move |st| {
+                    let Some(t) = st.sessions.iter_mut().find(|t| t.key == key) else { return };
+                    t.closed = None;
+                    st.hand = Some((t.session.clone(), now_ms()));
+                    if play && let Err(e) = t.session.TryPlayAsync() {
+                        log::debug(&format!("music, undo: {e}"));
+                    }
+                });
+            }
+            _ => {}
         }
         let Ok(shown) = self.shared.shown.lock() else { return };
         let Some(s) = &shown.session else { return };
@@ -160,7 +226,7 @@ impl MusicService {
                 let ms = (f.clamp(0.0, 1.0) as f64 * shown.duration_ms as f64) as i64;
                 s.TryChangePlaybackPositionAsync(shown.start_ticks + ms * TICKS_PER_MS).map(drop)
             }
-            MusicAction::Pick(_) | MusicAction::Players | MusicAction::Open => return,
+            _ => return,
         };
         if let Err(e) = r {
             log::debug(&format!("media action failed: {e}"));
@@ -168,23 +234,17 @@ impl MusicService {
     }
 }
 
-impl MusicService {
-    /// Shows open player `i`; on its own thread, as it reads them all.
-    fn pick(&self, i: usize) {
-        let weak = Arc::downgrade(&self.shared);
-        let spawned = std::thread::Builder::new().name("music-switch".into()).spawn(move || {
-            unsafe {
-                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            }
-            let Some(shared) = weak.upgrade() else { return };
-            if let Ok(mut st) = shared.state.lock() {
-                st.hand = st.sessions.get(i).map(|t| (t.session.clone(), now_ms()));
-            }
-            refresh(&weak);
-        });
-        if let Err(e) = spawned {
-            log::debug(&format!("music switch: {e}"));
-        }
+/// Asks a player to be silent. Its app, window and tab stay as they are.
+fn hush(s: &Session) {
+    let can = s.GetPlaybackInfo().and_then(|i| i.Controls()).ok();
+    let offers = |f: fn(&Controls) -> Result<bool>| can.as_ref().and_then(|c| f(c).ok()) == Some(true);
+    let asked = match silence(offers(Controls::IsPauseEnabled), offers(Controls::IsStopEnabled), offers(Controls::IsPlayPauseToggleEnabled)) {
+        Silence::Pause | Silence::Try => s.TryPauseAsync(),
+        Silence::Stop => s.TryStopAsync(),
+        Silence::Toggle => s.TryTogglePlayPauseAsync(),
+    };
+    if let Err(e) = asked {
+        log::debug(&format!("music, close: {e}"));
     }
 }
 
@@ -276,6 +336,7 @@ fn refresh(weak: &Weak<Shared>) {
 
     // Sync the tracked list with the manager's sessions.
     let list: Vec<Session> = manager.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
+    st.closed_ids.retain(|(_, at)| now.saturating_sub(*at) < SAME_CLOSED_MS);
     let mut kept = Vec::with_capacity(list.len());
     let mut old = std::mem::take(&mut st.sessions);
     for s in list {
@@ -283,8 +344,15 @@ fn refresh(weak: &Weak<Shared>) {
             Some(i) => old.swap_remove(i),
             None => {
                 let stale = Arc::new(AtomicBool::new(true));
+                let id = s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default();
+                st.last_key += 1;
+                let again = st.closed_ids.iter().any(|(c, _)| *c == id);
                 Tracked {
-                    id: s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default(),
+                    key: st.last_key,
+                    // Found silent: nobody has just paused it.
+                    still_since: 0,
+                    closed: again.then_some(Closed { at: now, silent: true }),
+                    id,
                     tokens: subscribe(&s, weak, &stale),
                     session: s,
                     playing: false,
@@ -298,18 +366,23 @@ fn refresh(weak: &Weak<Shared>) {
     }
     for gone in &old {
         unsubscribe(gone);
+        if gone.closed.is_some() {
+            st.closed_ids.push((gone.id.clone(), now));
+        }
     }
     for t in &mut kept {
         let playing = is_playing(&t.session);
         if playing && !t.playing {
             t.last_active_ms = now;
+        } else if t.playing && !playing {
+            t.still_since = now;
         }
         t.playing = playing;
+        t.closed = t.closed.and_then(|c| c.next(playing, now));
     }
-    // One alone is read in full below.
-    if kept.len() > 1 {
-        kept.iter_mut().for_each(read_title);
-    }
+    // They keep their order, whatever Windows' list does.
+    kept.sort_by_key(|t| t.key);
+    kept.iter_mut().for_each(read_title);
     st.sessions = kept;
     if let Ok(mut seen) = SEEN.lock() {
         for t in &st.sessions {
@@ -320,21 +393,39 @@ fn refresh(weak: &Weak<Shared>) {
     }
 
     let current = manager.GetCurrentSession().ok().and_then(|s| st.sessions.iter().position(|t| t.session == s));
-    let current_id = current.map(|i| st.sessions[i].id.clone());
+    let hidden = HIDDEN.lock().map(|h| h.clone()).unwrap_or_default();
+    let is_hidden = |id: &str| hidden.iter().any(|h| h.eq_ignore_ascii_case(id));
     let states: Vec<SessionState> = st
         .sessions
         .iter()
-        .map(|t| SessionState { id: t.id.clone(), playing: t.playing, last_active_ms: t.last_active_ms })
+        .map(|t| SessionState {
+            id: t.id.clone(),
+            playing: t.playing,
+            last_active_ms: t.last_active_ms,
+            player: is_player(&t.id),
+            still_since: t.still_since,
+            away: t.closed.is_some() || is_hidden(&t.id),
+        })
         .collect();
-    // Prefer exactly Windows' current session object when ids repeat (browser tabs).
     let player = PLAYER.lock().map(|p| p.clone()).unwrap_or_default();
-    let hand = st.hand.as_ref().and_then(|(s, since)| held(&states, st.sessions.iter().position(|t| t.session == *s), *since));
-    if hand.is_none() {
+    let hand = st.hand.as_ref().and_then(|(s, since)| Some((st.sessions.iter().position(|t| t.session == *s)?, *since)));
+    let pick = choose(&states, hand, &player, current, now);
+    if hand.map(|(i, _)| i) != pick {
         st.hand = None;
     }
-    let pick = hand.or_else(|| prefer(&states, &player)).or_else(|| {
-        pick_session(&states, current_id.as_deref()).map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i })
-    });
+    let players: Vec<Player> = st
+        .sessions
+        .iter()
+        .filter(|t| !is_hidden(&t.id))
+        .map(|t| Player { key: t.key, app_id: t.id.clone(), title: t.title.clone(), playing: t.playing, closed: t.closed.is_some() })
+        .collect();
+    let players_changed = st.players_sent != players;
+    if players_changed {
+        st.players_sent = players.clone();
+    }
+    // A closed one that doesn't stop is looked at again as well.
+    let stopping = st.sessions.iter().filter_map(|t| t.closed.filter(|c| !c.silent)).map(|c| c.at + STOP_MS).min();
+    let later = next_look(&states, now).into_iter().chain(stopping).min().filter(|_| !std::mem::replace(&mut st.waiting, true));
 
     let built = pick.and_then(|i| snapshot(&mut st, i));
     if let Ok(mut shown) = shared.shown.lock() {
@@ -354,6 +445,19 @@ fn refresh(weak: &Weak<Shared>) {
         st.last_sent = Some(snap.clone());
     }
     drop(st);
+    if players_changed {
+        shared.tx.send(AppEvent::Players(players));
+    }
+    if let Some(at) = later {
+        let w = weak.clone();
+        let spawned = std::thread::Builder::new().name("music-later".into()).spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(at.saturating_sub(now) + 20));
+            in_background(w, |st| st.waiting = false);
+        });
+        if let Err(e) = spawned {
+            log::debug(&format!("music, later: {e}"));
+        }
+    }
     if changed {
         shared.tx.send(AppEvent::Media(snap));
     }
@@ -453,7 +557,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<(MediaSnapshot, i64)> {
         Err(_) => (0, 0, 0, now_ms()),
     };
     let playing = t.playing;
-    let app_id = t.id.clone();
+    let (app_id, player) = (t.id.clone(), t.key);
 
     let key = (title.clone(), artist.clone());
     if st.art_key.as_ref() != Some(&key) {
@@ -484,8 +588,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<(MediaSnapshot, i64)> {
             rate,
             art: st.art.clone(),
             no_seek,
-            player: i,
-            players: st.sessions.iter().map(|t| Player { app_id: t.id.clone(), title: t.title.clone(), playing: t.playing }).collect(),
+            player,
         },
         start_ticks,
     ))

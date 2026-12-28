@@ -213,8 +213,8 @@ impl Hold {
         Hold { button: RectI::default(), until: now + NO_BUTTON_MS, far: None }
     }
 
-    #[cfg(test)]
-    pub fn for_ever() -> Hold {
+    /// While a menu of ours is open.
+    pub fn while_asked() -> Hold {
         Hold { button: RectI::default(), until: u64::MAX, far: None }
     }
 

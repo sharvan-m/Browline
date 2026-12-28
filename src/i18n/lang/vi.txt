@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	Nút để tìm ứng dụng, tệp và nhiều thứ khác
 Search opens	Tìm kiếm sẽ mở
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Tìm kiếm của Browline, sẵn sàng để gõ, hoặc của Windows; Win+S vẫn thuộc về Windows
+Undo	Hoàn tác
+Stop and hide	Dừng và ẩn
+Never show {} here	Không bao giờ hiện {} ở đây
+Apps hidden in Listen	Ứng dụng bị ẩn trong Nghe
+Their sound never shows there; press one to bring it back	Âm thanh của chúng không hiện ở đó; nhấn để đưa trở lại
+Show again	Hiện lại
+None. To hide one, right-click it in Listen.	Không có. Để ẩn, nhấp chuột phải trong Nghe.

@@ -111,6 +111,23 @@ impl Tray {
         NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: self.hwnd, uID: 1, ..Default::default() }
     }
 
+    /// Shows `items` at the cursor and returns which was chosen.
+    pub fn pick(&self, items: &[String], dark: bool) -> Option<usize> {
+        theme_menus(dark);
+        unsafe {
+            let menu = CreatePopupMenu().ok()?;
+            for (i, label) in items.iter().enumerate() {
+                let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(label.replace('&', "&&")));
+            }
+            let mut pt = POINT::default();
+            let _ = GetCursorPos(&mut pt);
+            let _ = SetForegroundWindow(self.hwnd);
+            let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, None, self.hwnd, None);
+            let _ = DestroyMenu(menu);
+            (cmd.0 as usize).checked_sub(1)
+        }
+    }
+
     /// Shows the menu at the cursor and returns the chosen command.
     /// `taskbar`: our bar is replacing Windows' (offers to undo that);
     /// `update`: one can be installed.

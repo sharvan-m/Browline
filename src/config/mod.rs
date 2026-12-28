@@ -516,6 +516,8 @@ pub struct MusicCfg {
     /// AppUserModelID as Windows' media controls give it; "" = the one
     /// playing.
     pub player: String,
+    /// Apps whose sound never shows, by the same names.
+    pub hidden: Vec<String>,
     /// The buttons under the record show only the app icons, no names.
     pub icons_only: bool,
     /// The time between the cover and the bars on the closed island.

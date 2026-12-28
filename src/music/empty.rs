@@ -5,15 +5,15 @@ use std::path::PathBuf;
 
 use crate::i18n::{tr, trf};
 use windows::Foundation::Numerics::Vector2;
-use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
 use crate::config::Rgba;
 use crate::layout::RectF;
 use crate::music::panel::app_name;
-use crate::render::device::RenderDevice;
-use crate::taskbar::icons::{app_icon, starts};
+use crate::music::open::Site;
+use crate::taskbar::icons::starts;
 use crate::taskbar::pins;
-use crate::ui::brand::{Brand, Brands};
+use crate::music::row;
+use crate::ui::brand::Brands;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Painter, TextStyle};
 
@@ -25,7 +25,6 @@ const PILL_PAD: f32 = 12.0;
 const PILL_ICON: f32 = 18.0;
 const PILL_GAP: f32 = 6.0;
 const PILLS: usize = 3;
-const ICON_PX: i32 = 32;
 const GLYPH_GO: char = '\u{E76C}';
 
 /// Music apps, by the names Windows gives them.
@@ -35,18 +34,22 @@ const APPS: [(&str, &str); 4] = [
     ("Apple Music", r"shell:AppsFolder\AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"),
     ("Media Player", r"shell:AppsFolder\Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"),
 ];
-const YOUTUBE_MUSIC: &str = "https://music.youtube.com/";
-const YOUTUBE: &str = "https://www.youtube.com/";
-const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
 const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
 /// Somewhere to start something.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Place {
     /// None: only its icon shows.
-    name: Option<String>,
+    pub name: Option<String>,
     letter: String,
     pub target: String,
-    icon: Option<ID2D1Bitmap1>,
+}
+
+impl Place {
+    /// The website this is, to be gone to where it is open already.
+    pub fn site(&self) -> Option<Site> {
+        Site::ALL.into_iter().find(|s| s.url() == self.target)
+    }
 }
 
 /// What the followed player's button opens: its Applications folder entry,
@@ -82,7 +85,7 @@ fn same_program(entry: &str, player: &str) -> bool {
 fn choose(there: impl Fn(&str) -> bool, player: &str, pinned: &[String]) -> Vec<(String, String)> {
     let followed = player_target(player, pinned, &there).map(|t| (app_name(player), t));
     let app = followed.or_else(|| APPS.into_iter().find(|(_, t)| there(t)).map(|(n, t)| (n.to_string(), t.to_string())));
-    app.into_iter().chain(SITES.iter().map(|(n, t)| (n.to_string(), t.to_string()))).take(PILLS).collect()
+    app.into_iter().chain([Site::YouTubeMusic, Site::YouTube].map(|s| (s.name().to_string(), s.url().to_string()))).take(PILLS).collect()
 }
 
 /// Spotify from its website, as it names itself to Windows.
@@ -122,7 +125,9 @@ pub fn start(player: &str, pinned: &[String]) -> bool {
     player_target(player, &known, starts).is_some_and(|t| crate::taskbar::pins::launch(&t))
 }
 
-pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
+/// Asks Windows about each app, which can take a while: not for the thread
+/// that draws.
+pub fn places(player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
     let mut known = pinned.to_vec();
     let mut player = player;
     // Neither the Applications folder nor the pins know every player: Spotify
@@ -138,21 +143,11 @@ pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: b
     choose(starts, player, &known)
         .into_iter()
         .map(|(name, target)| Place {
-            icon: if logo(&target).is_some() { None } else { app_icon(dev, &target, ICON_PX).ok() },
             letter: name.clone(),
             name: (!icons_only).then_some(name),
             target,
         })
         .collect()
-}
-
-/// A website's logo; apps bring their own icon.
-fn logo(target: &str) -> Option<Brand> {
-    match target {
-        YOUTUBE_MUSIC => Some(Brand::YouTubeMusic),
-        YOUTUBE => Some(Brand::YouTube),
-        _ => None,
-    }
 }
 
 /// What played last, until the app is closed.
@@ -197,25 +192,27 @@ fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, 
     let named = places.iter().any(|p| p.name.is_some());
     for (i, place) in places.iter().enumerate() {
         let at = i as f32 * (PILL_H + PILL_GAP);
-        let row = if named { RectF { y: r.y + at, h: PILL_H, ..r } } else { RectF { x: r.x + at, w: PILL_H, h: PILL_H, ..r } };
-        p.card(row);
+        let pill = if named { RectF { y: r.y + at, h: PILL_H, ..r } } else { RectF { x: r.x + at, w: PILL_H, h: PILL_H, ..r } };
+        p.card(pill);
         let pad = if named { PILL_PAD } else { (PILL_H - PILL_ICON) / 2.0 };
-        let icon = RectF { x: row.x + pad, y: row.y + (PILL_H - PILL_ICON) / 2.0, w: PILL_ICON, h: PILL_ICON };
-        match (&place.icon, logo(&place.target)) {
-            (Some(bmp), _) => p.scaled_image(bmp, icon),
-            (None, Some(b)) => brands.draw(p, b, icon),
+        let icon = RectF { x: pill.x + pad, y: pill.y + (PILL_H - PILL_ICON) / 2.0, w: PILL_ICON, h: PILL_ICON };
+        match (place.site(), crate::ui::app_icons::get(&place.target)) {
+            (Some(s), _) => row::logo(p, brands, icon, Ok(s)),
+            (None, Some(bmp)) => p.scaled_image(&bmp, icon),
             (None, None) => p.app_letter(icon, &place.letter),
         }
         if let Some(name) = place.name.as_deref() {
             let x = icon.x + PILL_ICON + 12.0;
-            p.text(name, RectF { x, w: row.x + row.w - 34.0 - x, ..row }, &st);
-            p.icon(GLYPH_GO, RectF { x: row.x + row.w - 30.0, w: 20.0, ..row }, 10.0, theme.accent);
+            p.text(name, RectF { x, w: pill.x + pill.w - 34.0 - x, ..pill }, &st);
+            p.icon(GLYPH_GO, RectF { x: pill.x + pill.w - 30.0, w: 20.0, ..pill }, 10.0, theme.accent);
         }
-        hits.push(HitRegion { rect: row, action: Action::Listen(i), drag: false });
+        hits.push(HitRegion { rect: pill, action: Action::Listen(i), drag: false });
     }
 }
 
-pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, glint: Option<f32>, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) {
+/// The start page; back comes its right part, which stays empty without
+/// `places`.
+pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, glint: Option<f32>, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) -> RectF {
     let theme = p.theme.clone();
     let list_h = if places.iter().any(|p| p.name.is_some()) { places.len() as f32 * (PILL_H + PILL_GAP) - PILL_GAP } else { PILL_H };
     let block = 62.0 + list_h;
@@ -223,11 +220,20 @@ pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, glint: Option<f32
     draw_glasses(p, area.x + 14.0, (area.y + area.h / 2.0 - 32.0).round(), glint);
     let x = area.x + 14.0 + GLASSES_W + TEXT_GAP;
     let text = RectF { x, w: area.x + area.w - x, ..area };
+    if places.is_empty() {
+        return text;
+    }
     let title = TextStyle { size: 20.0, weight: 600, color: theme.text, ..TextStyle::default() };
     p.text(tr("Nothing playing"), RectF { y: top, h: 28.0, ..text }, &title);
     let sub = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
     p.text(&second_line(last), RectF { y: top + 28.0, h: 18.0, ..text }, &sub);
     draw_pills(p, RectF { y: top + 62.0, h: PILL_H, ..text }, places, brands, hits);
+    text
+}
+
+#[cfg(test)]
+pub fn sample() -> Vec<Place> {
+    choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target }).collect()
 }
 
 #[cfg(test)]
@@ -289,7 +295,7 @@ mod tests {
 
     #[test]
     fn named_places_stand_below_each_other_and_icons_side_by_side() {
-        let place = |name: Option<&str>, target: &str| Place { letter: name.unwrap_or("Media Player").into(), name: name.map(String::from), target: target.into(), icon: None };
+        let place = |name: Option<&str>, target: &str| Place { letter: name.unwrap_or("Media Player").into(), name: name.map(String::from), target: target.into() };
         let drawn = |places: &[Place]| {
             let mut hits = Vec::new();
             crate::ui::painter::shot::take("music-places", 300, 100, |p| {
@@ -297,27 +303,31 @@ mod tests {
             });
             hits.into_iter().map(|h| h.rect).collect::<Vec<_>>()
         };
-        let named = drawn(&[place(Some("YouTube Music"), YOUTUBE_MUSIC), place(Some("YouTube"), YOUTUBE)]);
+        let named = drawn(&[place(Some("YouTube Music"), Site::YouTubeMusic.url()), place(Some("YouTube"), Site::YouTube.url())]);
         assert!(named[1].y >= named[0].y + PILL_H && named[0].w == 300.0);
-        let icons = drawn(&[place(None, YOUTUBE_MUSIC), place(None, YOUTUBE)]);
+        let icons = drawn(&[place(None, Site::YouTubeMusic.url()), place(None, Site::YouTube.url())]);
         assert!(icons[1].x >= icons[0].x + PILL_H && icons[0].w == PILL_H && icons[0].y == icons[1].y);
     }
 
     #[test]
     #[ignore = "a picture to look at"]
     fn picture_music_resting() {
-        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target, icon: None }).collect();
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target }).collect();
         let last = Last { title: "Slow Rivers".into(), artist: "Mira Vale".into() };
         for (name, glint) in [("tab-music-resting", None), ("tab-music-resting-glint", Some(0.4))] {
-            crate::ui::painter::shot::tab_as(name, crate::panels::PanelId::Music, |p, area, hits| draw(p, area, Some(&last), glint, &places, &mut Brands::default(), hits));
+            crate::ui::painter::shot::tab_as(name, crate::panels::PanelId::Music, |p, area, hits| {
+                draw(p, area, Some(&last), glint, &places, &mut Brands::default(), hits);
+            });
         }
     }
 
     #[test]
     fn every_place_can_be_clicked() {
-        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target, icon: None }).collect();
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { letter: name.clone(), name: Some(name), target }).collect();
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, None, &places, &mut Brands::default(), &mut hits));
+        crate::ui::painter::shot::take("music-empty", 528, 202, |p| {
+            draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, None, &places, &mut Brands::default(), &mut hits);
+        });
         assert_eq!(hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), [Action::Listen(0), Action::Listen(1), Action::Listen(2)]);
     }
 }

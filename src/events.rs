@@ -72,6 +72,10 @@ pub enum AppEvent {
     AudioDeviceChanged,
     /// The media session to show changed (None: nothing is playing anywhere).
     Media(Option<crate::music::MediaSnapshot>),
+    /// The open players changed, the hidden ones left out; sent before `Media`.
+    Players(Vec<crate::music::Player>),
+    /// Where music can be started was found out, for Listen's start page.
+    MusicPlaces,
     /// Lyrics for (title, artist); empty when none were found.
     Lyrics { key: (String, String), duration_ms: u64, lines: Vec<crate::music::lyrics::LyricLine> },
     /// The weather at `place` (as the user typed it), or why there is none.

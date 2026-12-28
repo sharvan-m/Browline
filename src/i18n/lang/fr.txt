@@ -997,3 +997,10 @@ What a click on the network, sound or battery opens, and Win+A: Browline's own p
 A button to find apps, files and more	Un bouton pour trouver des applications, des fichiers et plus
 Search opens	La recherche ouvre
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	La recherche de Browline, prête à la saisie, ou celle de Windows ; Win+S reste à Windows
+Undo	Annuler
+Stop and hide	Arrêter et masquer
+Never show {} here	Ne jamais afficher {} ici
+Apps hidden in Listen	Applis masquées dans Écouter
+Their sound never shows there; press one to bring it back	Leur son n’y apparaît jamais ; cliquez pour en rétablir une
+Show again	Afficher à nouveau
+None. To hide one, right-click it in Listen.	Aucune. Pour en masquer une, clic droit dans Écouter.
