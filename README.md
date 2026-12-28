@@ -132,7 +132,8 @@ Dynamic Island**.
 Browline can take the place of the Windows taskbar (off at first). Your apps are in
 the left lens, the time and what is on now in the right one, and the glasses
 between them open Start. It hides itself if yours does. Quick settings and a small
-month open out of it. **Show Windows' taskbar** in its right-click menu goes back,
+month open out of it. It also shows how busy the processor and memory are, and the
+battery of connected Bluetooth devices. **Show Windows' taskbar** in its right-click menu goes back,
 and Windows' own returns by itself if Browline ends.
 
 **Alt+Tab** can be Browline's too (off at first): live pictures of your windows,
