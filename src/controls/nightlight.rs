@@ -39,11 +39,23 @@ pub fn is_on(data: &[u8]) -> Option<bool> {
     if data.len() <= STATE_AT || data[..10] != HEAD || data[15..18] != MID {
         return None;
     }
-    match data[STATE_AT] {
-        ON => Some(true),
-        OFF => Some(false),
-        _ => None,
-    }
+    // How long the state itself is, and the state.
+    let state = data.get(STATE_AT + 1..STATE_AT + 1 + usize::from(data[STATE_AT]))?;
+    let rest = state.strip_prefix(&[0x43, 0x42, 0x01, 0x00])?;
+    // This field is only there while it is on.
+    let (on, rest) = match rest.strip_prefix(&[0x10, 0x00]) {
+        Some(r) => (true, r),
+        None => (false, rest),
+    };
+    // Who switched it: there after a hand did, not after the schedule.
+    let rest = match rest {
+        [0xD0, 0x0A, _, r @ ..] => r,
+        r => r,
+    };
+    // Since when, and the end.
+    let when = rest.strip_prefix(&[0xC6, 0x14])?;
+    let last = when.iter().position(|b| b & 0x80 == 0)?;
+    (last < 10 && when[last + 1..] == [0x00]).then_some(on)
 }
 
 /// A state blob saying `on`, stamped `unix_secs` (and `filetime` inside).
@@ -144,6 +156,36 @@ mod tests {
         let never = [0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x2A, 0x00, 0x00, 0x00];
         assert_eq!(is_on(&never), Some(false));
         assert_eq!(is_on(&[1, 2, 3]), None);
+    }
+
+    /// As Windows wrote them on 26H2: the schedule leaves out who did it.
+    #[test]
+    fn what_the_schedule_switched_is_read_too() {
+        let hex = |s: &str| -> Vec<u8> { s.split(' ').map(|b| u8::from_str_radix(b, 16).unwrap()).collect() };
+        let on = hex("43 42 01 00 0a 02 01 00 2a 06 90 ab ca d9 06 2a 2b 0e 12 43 42 01 00 10 00 c6 14 b3 8a c4 fd cd dd e5 ee 01 00 00 00 00");
+        assert_eq!(is_on(&on), Some(true));
+        let mut off = on.clone();
+        off.drain(23..25);
+        off[STATE_AT] = 0x10;
+        assert_eq!(is_on(&off), Some(false));
+        // Something new in it, or cut short: unknown, and left alone.
+        for (at, b) in [(23, 0x11), (25, 0xC7), (36, 0x01), (STATE_AT, 0x11), (STATE_AT, 0xFF)] {
+            let mut odd = on.clone();
+            odd[at] = b;
+            assert_eq!(is_on(&odd), None, "{at}");
+        }
+        assert!((14..36).all(|n| is_on(&on[..n]).is_none()));
+    }
+
+    /// Switches the real one: `BROWLINE_NIGHT` is on or off.
+    #[test]
+    #[ignore = "switches this PC's night light"]
+    fn live_switch() {
+        let on = std::env::var("BROWLINE_NIGHT").unwrap() == "on";
+        println!("was {:?}", read());
+        set(on).unwrap();
+        println!("is {:?}", read());
+        assert_eq!(read(), Some(on));
     }
 
     #[test]
