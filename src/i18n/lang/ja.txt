@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt と Tab の上のキー
 No window by that name	その名前のウィンドウはありません
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	音量やバッテリーのクリックと Win+A で開くもの: Browline のパネル、アイランド、または Windows のもの
 Browline	Browline
+A habit, from now on	これからの習慣
+A little less glass	ガラスを少し控えめに
+Alarm clock	目覚まし時計
+Apps on their own screen	アプリをそれぞれの画面に
+Asks first	先に確認します
+Back	戻る
+Back to usual	いつもの設定に
+Battery in the glasses	メガネにバッテリー
+Bluetooth off	Bluetooth オフ
+Bluetooth on	Bluetooth オン
+Brightness to {}%	明るさを {}% に
+Browline suits this PC already	この PC にはもう合っています
+Browline's taskbar	Browline のタスクバー
+Cancel what was going to happen to the PC	PC に予定していた動作を取り消す
+Clear glass	透明なガラス
+Clear glass takes more of the battery	透明なガラスは電池を多く使います
+Click to undo	クリックで元に戻す
+Close {}	{} を閉じる
+Closed	閉じた状態
+Complete looks	まとめて変える見た目
+Details	詳細
+Did you mean this?	こういう意味ですか?
+Done	完了
+Energy saver off	省エネ機能オフ
+Energy saver on	省エネ機能オン
+Enter goes to the first, the arrow keys choose	Enter で最初の項目へ、矢印キーで選択
+Every day at {}	毎日 {}
+Find a setting	設定を探す
+Found	見つかった項目
+Habits	習慣
+In a minute. Click to stop it	1 分後です。クリックで中止
+It hides itself, as your taskbar does now	今のタスクバーと同じように隠れます
+Keep it	保存する
+Live pictures of your windows, and quick taps switch at once	ウィンドウの動く画像。短く押すとすぐ切り替え
+Look	見た目
+Make it mine	自分に合わせる
+Microphone back on	マイクを再びオン
+Monday to Friday at {}	月曜から金曜の {}
+Mute the microphone	マイクをミュート
+Mute the sound	音をミュート
+Next song	次の曲
+Night light off	夜間モード オフ
+Night light on	夜間モード オン
+Night neon	夜のネオン
+No setting like that	そのような設定はありません
+Not now	今はしない
+Nothing to suggest	提案はありません
+OK	OK
+One click changes the theme, the notch, the clock and the taskbar together	1 回のクリックでテーマ、ノッチ、時計、タスクバーをまとめて変更
+Opening	開き方
+Play or pause the music	音楽を再生または一時停止
+Press Enter again to do it	もう一度 Enter で実行
+Previous song	前の曲
+Put the PC to sleep	PC をスリープにする
+Reading room	読書室
+Remind you {}: {}	{} に通知: {}
+Remove one in Settings first	先に設定で 1 つ削除してください
+Restart the PC	PC を再起動
+Saturday and Sunday at {}	土曜と日曜の {}
+Screen a little brighter	画面を少し明るく
+Screen a little darker	画面を少し暗く
+Shut the PC down	PC をシャットダウン
+Small jobs that Browline does by itself, each time something happens	何かが起こるたびに Browline が自分で行う小さな作業
+Some to try	試してみる例
+Sound back on	音を再びオン
+Starting, updates and the language	起動、更新、言語
+The glasses open Start, and what you see matches the notch	メガネでスタートが開き、見た目がノッチとそろいます
+The light theme	明るいテーマ
+The music's colour	音楽の色
+The notch takes the cover's colour while it plays	再生中、ノッチがジャケットの色になります
+The whole screen for windows	画面全体をウィンドウに
+This always asks first, so it can't be a habit	必ず先に確認するため、習慣にはできません
+This is a laptop: the right lens fills with its battery, the left with memory in use	ノート PC なので、右のレンズは電池、左は使用中のメモリで満ちます
+Timer for {} min	{} 分のタイマー
+Too many habits	習慣が多すぎます
+Try another word for it	別の言葉で試してください
+Type a new one in Find, in plain English	「探す」に簡単な英語で入力して追加
+Undo last change	最後の変更を元に戻す
+Use these {}	この {} 件を使う
+Volume down a little	音量を少し下げる
+Volume to {}%	音量を {}% に
+Volume up a little	音量を少し上げる
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	今この PC にあるものから、合う設定を選びました。何も外に送られず、選んだものだけが変わります。
+When headphones connect	ヘッドホンがつながったとき
+When the battery falls below {}%	バッテリーが {}% を下回ったとき
+When the charger comes out	充電器を抜いたとき
+When the charger goes in	充電器をつないだとき
+Where the notch is, and what it shows	ノッチの場所と表示する内容
+Wi-Fi off	Wi-Fi オフ
+Wi-Fi on	Wi-Fi オン
+Windows in dark colours	Windows を暗い色に
+Windows in light colours	Windows を明るい色に
+Yes, do it	はい、実行
+You have music open. The song's title and artist are sent to LRCLIB to find them	音楽が開いています。歌詞を探すため曲名とアーティスト名が LRCLIB に送られます
+You have {} screens: each taskbar then shows the windows on its own	画面が {} 台あります: 各タスクバーが自分の画面のウィンドウを表示します
+Your apps are in light colours	アプリは明るい色です
+Your habits	あなたの習慣
+Your picture	あなたの画像
+Your screen is low: windows may go under the notch	画面の高さが小さいため、ウィンドウがノッチの下に入れます
+Your {} pinned apps come with you	ピン留めした {} 個のアプリも引き継ぎます
+Your {} pinned apps come with you, and it hides itself as yours does now	ピン留めした {} 個のアプリも引き継ぎ、今と同じように隠れます
+{} at {}	{} {}
+{} in {} min	{} ({} 分後)

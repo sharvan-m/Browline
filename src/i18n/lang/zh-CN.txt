@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt 和 Tab 上方的键
 No window by that name	没有这个名字的窗口
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	点击声音或电池以及 Win+A 打开：Browline 自己的面板、岛，或 Windows 的
 Browline	Browline
+A habit, from now on	从现在起的习惯
+A little less glass	玻璃效果少一点
+Alarm clock	闹钟
+Apps on their own screen	应用显示在各自的屏幕上
+Asks first	会先询问
+Back	返回
+Back to usual	恢复平常设置
+Battery in the glasses	眼镜里的电量
+Bluetooth off	蓝牙关
+Bluetooth on	蓝牙开
+Brightness to {}%	亮度调到 {}%
+Browline suits this PC already	Browline 已经适合这台电脑
+Browline's taskbar	Browline 的任务栏
+Cancel what was going to happen to the PC	取消电脑即将执行的操作
+Clear glass	透明玻璃
+Clear glass takes more of the battery	透明玻璃更耗电
+Click to undo	点击撤销
+Close {}	关闭 {}
+Closed	收起时
+Complete looks	整套外观
+Details	细节
+Did you mean this?	你是这个意思吗？
+Done	完成
+Energy saver off	节能模式关
+Energy saver on	节能模式开
+Enter goes to the first, the arrow keys choose	Enter 前往第一项，方向键选择
+Every day at {}	每天 {}
+Find a setting	查找设置
+Found	找到的设置
+Habits	习惯
+In a minute. Click to stop it	一分钟后。点击停止
+It hides itself, as your taskbar does now	它会自动隐藏，和你现在的任务栏一样
+Keep it	保留
+Live pictures of your windows, and quick taps switch at once	窗口的实时画面，快速按下立即切换
+Look	外观
+Make it mine	为我定制
+Microphone back on	麦克风重新打开
+Monday to Friday at {}	周一到周五 {}
+Mute the microphone	麦克风静音
+Mute the sound	声音静音
+Next song	下一首
+Night light off	夜间模式关
+Night light on	夜间模式开
+Night neon	夜霓虹
+No setting like that	没有这样的设置
+Not now	暂不
+Nothing to suggest	没有可建议的
+OK	确定
+One click changes the theme, the notch, the clock and the taskbar together	点击一次，同时更换主题、刘海、时钟和任务栏
+Opening	打开方式
+Play or pause the music	播放或暂停音乐
+Press Enter again to do it	再按一次 Enter 执行
+Previous song	上一首
+Put the PC to sleep	让电脑睡眠
+Reading room	阅览室
+Remind you {}: {}	{} 提醒你：{}
+Remove one in Settings first	请先在设置中删除一个
+Restart the PC	重启电脑
+Saturday and Sunday at {}	周六和周日 {}
+Screen a little brighter	屏幕稍亮一点
+Screen a little darker	屏幕稍暗一点
+Shut the PC down	关闭电脑
+Small jobs that Browline does by itself, each time something happens	每当有事发生时，Browline 自动完成的小任务
+Some to try	可以试试
+Sound back on	声音重新打开
+Starting, updates and the language	启动、更新和语言
+The glasses open Start, and what you see matches the notch	眼镜打开“开始”，外观与刘海一致
+The light theme	浅色主题
+The music's colour	音乐的颜色
+The notch takes the cover's colour while it plays	播放时刘海变成封面的颜色
+The whole screen for windows	窗口占满整个屏幕
+This always asks first, so it can't be a habit	这项操作总是先询问，所以不能成为习惯
+This is a laptop: the right lens fills with its battery, the left with memory in use	这是笔记本电脑：右镜片显示电量，左镜片显示已用内存
+Timer for {} min	{} 分钟计时器
+Too many habits	习惯太多了
+Try another word for it	换个词试试
+Type a new one in Find, in plain English	在“查找”中用简单英语输入新习惯
+Undo last change	撤销上次更改
+Use these {}	使用这 {} 项
+Volume down a little	音量调低一点
+Volume to {}%	音量调到 {}%
+Volume up a little	音量调高一点
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	根据这台电脑现有的内容给出建议。不会有任何内容离开电脑，只有你勾选的才会更改。
+When headphones connect	耳机连接时
+When the battery falls below {}%	电量低于 {}% 时
+When the charger comes out	拔下充电器时
+When the charger goes in	插上充电器时
+Where the notch is, and what it shows	刘海的位置和显示内容
+Wi-Fi off	Wi-Fi 关
+Wi-Fi on	Wi-Fi 开
+Windows in dark colours	Windows 使用深色
+Windows in light colours	Windows 使用浅色
+Yes, do it	是，执行
+You have music open. The song's title and artist are sent to LRCLIB to find them	你正在播放音乐。歌名和歌手会发送给 LRCLIB 以查找歌词
+You have {} screens: each taskbar then shows the windows on its own	你有 {} 个屏幕：每个任务栏只显示自己屏幕上的窗口
+Your apps are in light colours	你的应用使用浅色
+Your habits	你的习惯
+Your picture	你的图片
+Your screen is low: windows may go under the notch	你的屏幕较矮：窗口可以伸到刘海下面
+Your {} pinned apps come with you	你固定的 {} 个应用会一起带来
+Your {} pinned apps come with you, and it hides itself as yours does now	你固定的 {} 个应用会一起带来，并像现在一样自动隐藏
+{} at {}	{} {}
+{} in {} min	{}，{} 分钟后

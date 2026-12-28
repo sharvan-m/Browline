@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt ve Tab'ın üstündeki tuş
 No window by that name	Bu adda pencere yok
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Sese veya pile tıklamanın ve Win+A'nın açtığı: Browline'ın kendi paneli, ada ya da Windows'unki
 Browline	Browline
+A habit, from now on	Bundan sonra bir alışkanlık
+A little less glass	Biraz daha az cam
+Alarm clock	Çalar saat
+Apps on their own screen	Uygulamalar kendi ekranında
+Asks first	Önce sorar
+Back	Geri
+Back to usual	Her zamanki gibi
+Battery in the glasses	Gözlükte pil
+Bluetooth off	Bluetooth kapalı
+Bluetooth on	Bluetooth açık
+Brightness to {}%	Parlaklık %{}
+Browline suits this PC already	Browline bu PC'ye zaten uygun
+Browline's taskbar	Browline'ın görev çubuğu
+Cancel what was going to happen to the PC	PC'ye olacak olanı iptal et
+Clear glass	Saydam cam
+Clear glass takes more of the battery	Saydam cam daha çok pil harcar
+Click to undo	Geri almak için tıkla
+Close {}	{} uygulamasını kapat
+Closed	Kapalıyken
+Complete looks	Hazır görünümler
+Details	Ayrıntılar
+Did you mean this?	Bunu mu demek istedin?
+Done	Tamam
+Energy saver off	Enerji tasarrufu kapalı
+Energy saver on	Enerji tasarrufu açık
+Enter goes to the first, the arrow keys choose	Enter ilkine gider, ok tuşları seçer
+Every day at {}	Her gün {}
+Find a setting	Ayar bul
+Found	Bulunanlar
+Habits	Alışkanlıklar
+In a minute. Click to stop it	Bir dakika içinde. Durdurmak için tıkla
+It hides itself, as your taskbar does now	Şimdiki görev çubuğun gibi kendini gizler
+Keep it	Sakla
+Live pictures of your windows, and quick taps switch at once	Pencerelerinin canlı resimleri; kısa basış hemen geçer
+Look	Görünüm
+Make it mine	Bana göre yap
+Microphone back on	Mikrofon yeniden açık
+Monday to Friday at {}	Pazartesiden cumaya {}
+Mute the microphone	Mikrofonu sessize al
+Mute the sound	Sesi kapat
+Next song	Sonraki şarkı
+Night light off	Gece ışığı kapalı
+Night light on	Gece ışığı açık
+Night neon	Gece neonu
+No setting like that	Böyle bir ayar yok
+Not now	Şimdi değil
+Nothing to suggest	Önerecek bir şey yok
+OK	Tamam
+One click changes the theme, the notch, the clock and the taskbar together	Tek tık temayı, çentiği, saati ve görev çubuğunu birlikte değiştirir
+Opening	Açılma
+Play or pause the music	Müziği çal veya duraklat
+Press Enter again to do it	Yapmak için yeniden Enter'a bas
+Previous song	Önceki şarkı
+Put the PC to sleep	PC'yi uyut
+Reading room	Okuma odası
+Remind you {}: {}	Hatırlatma {}: {}
+Remove one in Settings first	Önce Ayarlar'dan birini kaldır
+Restart the PC	PC'yi yeniden başlat
+Saturday and Sunday at {}	Cumartesi ve pazar {}
+Screen a little brighter	Ekran biraz daha parlak
+Screen a little darker	Ekran biraz daha koyu
+Shut the PC down	PC'yi kapat
+Small jobs that Browline does by itself, each time something happens	Bir şey olduğunda Browline'ın kendiliğinden yaptığı küçük işler
+Some to try	Denemelik
+Sound back on	Ses yeniden açık
+Starting, updates and the language	Başlangıç, güncellemeler ve dil
+The glasses open Start, and what you see matches the notch	Gözlük Başlat'ı açar ve her şey çentikle uyumlu olur
+The light theme	Açık tema
+The music's colour	Müziğin rengi
+The notch takes the cover's colour while it plays	Çalarken çentik kapağın rengini alır
+The whole screen for windows	Pencerelere tüm ekran
+This always asks first, so it can't be a habit	Bu her zaman önce sorar, bu yüzden alışkanlık olamaz
+This is a laptop: the right lens fills with its battery, the left with memory in use	Bu bir dizüstü: sağ cam pille, sol cam kullanılan bellekle dolar
+Timer for {} min	{} dk zamanlayıcı
+Too many habits	Çok fazla alışkanlık
+Try another word for it	Başka bir kelime dene
+Type a new one in Find, in plain English	Yenisini Bul'a sade İngilizceyle yaz
+Undo last change	Son değişikliği geri al
+Use these {}	Bu {} öneriyi kullan
+Volume down a little	Sesi biraz kıs
+Volume to {}%	Ses %{}
+Volume up a little	Sesi biraz aç
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	Şu an üzerinde olanlara göre bu PC'ye uyanlar. Hiçbir şey dışarı çıkmaz, yalnızca işaretlediklerin değişir.
+When headphones connect	Kulaklık bağlanınca
+When the battery falls below {}%	Pil %{} altına düşünce
+When the charger comes out	Şarj aleti çıkarılınca
+When the charger goes in	Şarj aleti takılınca
+Where the notch is, and what it shows	Çentiğin yeri ve gösterdikleri
+Wi-Fi off	Wi-Fi kapalı
+Wi-Fi on	Wi-Fi açık
+Windows in dark colours	Windows koyu renklerde
+Windows in light colours	Windows açık renklerde
+Yes, do it	Evet, yap
+You have music open. The song's title and artist are sent to LRCLIB to find them	Müziğin açık. Sözleri bulmak için şarkının adı ve sanatçısı LRCLIB'e gönderilir
+You have {} screens: each taskbar then shows the windows on its own	{} ekranın var: her görev çubuğu kendi ekranındaki pencereleri gösterir
+Your apps are in light colours	Uygulamaların açık renklerde
+Your habits	Alışkanlıkların
+Your picture	Senin resmin
+Your screen is low: windows may go under the notch	Ekranın alçak: pencereler çentiğin altına girebilir
+Your {} pinned apps come with you	Sabitlediğin {} uygulama seninle gelir
+Your {} pinned apps come with you, and it hides itself as yours does now	Sabitlediğin {} uygulama seninle gelir ve şimdiki gibi kendini gizler
+{} at {}	{} {}
+{} in {} min	{}, {} dk içinde

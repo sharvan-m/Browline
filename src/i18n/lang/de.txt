@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt und die Taste über Tab
 No window by that name	Kein Fenster mit diesem Namen
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Was ein Klick auf Ton oder Akku und Win+A öffnen: Browlines eigenes Feld, die Insel oder das von Windows
 Browline	Browline
+A habit, from now on	Ab jetzt eine Gewohnheit
+A little less glass	Etwas weniger Glas
+Alarm clock	Wecker
+Apps on their own screen	Apps auf ihrem Bildschirm
+Asks first	Fragt zuerst
+Back	Zurück
+Back to usual	Wie gewohnt
+Battery in the glasses	Akku in der Brille
+Bluetooth off	Bluetooth aus
+Bluetooth on	Bluetooth an
+Brightness to {}%	Helligkeit auf {} %
+Browline suits this PC already	Browline passt schon zu diesem PC
+Browline's taskbar	Taskleiste von Browline
+Cancel what was going to happen to the PC	Abbrechen, was mit dem PC passieren sollte
+Clear glass	Klares Glas
+Clear glass takes more of the battery	Klares Glas braucht mehr Akku
+Click to undo	Zum Rückgängigmachen klicken
+Close {}	{} schließen
+Closed	Geschlossen
+Complete looks	Fertige Looks
+Details	Details
+Did you mean this?	Meinten Sie das?
+Done	Erledigt
+Energy saver off	Energiesparen aus
+Energy saver on	Energiesparen an
+Enter goes to the first, the arrow keys choose	Enter öffnet das erste, die Pfeiltasten wählen
+Every day at {}	Jeden Tag um {}
+Find a setting	Einstellung suchen
+Found	Gefunden
+Habits	Gewohnheiten
+In a minute. Click to stop it	In einer Minute. Zum Anhalten klicken
+It hides itself, as your taskbar does now	Sie blendet sich aus, wie Ihre Taskleiste jetzt
+Keep it	Behalten
+Live pictures of your windows, and quick taps switch at once	Live-Bilder Ihrer Fenster, und kurzes Tippen wechselt sofort
+Look	Aussehen
+Make it mine	Für mich anpassen
+Microphone back on	Mikrofon wieder an
+Monday to Friday at {}	Montag bis Freitag um {}
+Mute the microphone	Mikrofon stummschalten
+Mute the sound	Ton stummschalten
+Next song	Nächster Titel
+Night light off	Nachtmodus aus
+Night light on	Nachtmodus an
+Night neon	Nachtneon
+No setting like that	Keine solche Einstellung
+Not now	Nicht jetzt
+Nothing to suggest	Nichts vorzuschlagen
+OK	OK
+One click changes the theme, the notch, the clock and the taskbar together	Ein Klick ändert Design, Notch, Uhr und Taskleiste zusammen
+Opening	Öffnen
+Play or pause the music	Musik abspielen oder anhalten
+Press Enter again to do it	Zum Ausführen noch einmal Enter drücken
+Previous song	Voriger Titel
+Put the PC to sleep	PC in den Energiesparmodus
+Reading room	Lesezimmer
+Remind you {}: {}	Erinnerung {}: {}
+Remove one in Settings first	Entfernen Sie zuerst eine in den Einstellungen
+Restart the PC	PC neu starten
+Saturday and Sunday at {}	Samstag und Sonntag um {}
+Screen a little brighter	Bildschirm etwas heller
+Screen a little darker	Bildschirm etwas dunkler
+Shut the PC down	PC herunterfahren
+Small jobs that Browline does by itself, each time something happens	Kleine Aufgaben, die Browline von selbst erledigt, jedes Mal wenn etwas geschieht
+Some to try	Zum Ausprobieren
+Sound back on	Ton wieder an
+Starting, updates and the language	Start, Updates und die Sprache
+The glasses open Start, and what you see matches the notch	Die Brille öffnet Start, und alles passt zur Notch
+The light theme	Das helle Design
+The music's colour	Die Farbe der Musik
+The notch takes the cover's colour while it plays	Die Notch nimmt beim Abspielen die Farbe des Covers an
+The whole screen for windows	Der ganze Bildschirm für Fenster
+This always asks first, so it can't be a habit	Das fragt immer zuerst, also kann es keine Gewohnheit sein
+This is a laptop: the right lens fills with its battery, the left with memory in use	Das ist ein Laptop: das rechte Glas füllt sich mit dem Akku, das linke mit dem belegten Speicher
+Timer for {} min	Timer für {} Min.
+Too many habits	Zu viele Gewohnheiten
+Try another word for it	Versuchen Sie ein anderes Wort
+Type a new one in Find, in plain English	Neue in „Finden“ eintippen, in einfachem Englisch
+Undo last change	Letzte Änderung rückgängig
+Use these {}	Diese {} übernehmen
+Volume down a little	Etwas leiser
+Volume to {}%	Lautstärke auf {} %
+Volume up a little	Etwas lauter
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	Was zu diesem PC passt, nach dem, was jetzt darauf ist. Nichts verlässt ihn, und nur was Sie ankreuzen, ändert sich.
+When headphones connect	Wenn sich Kopfhörer verbinden
+When the battery falls below {}%	Wenn der Akku unter {} % fällt
+When the charger comes out	Wenn das Ladegerät abgezogen wird
+When the charger goes in	Wenn das Ladegerät eingesteckt wird
+Where the notch is, and what it shows	Wo die Notch ist und was sie zeigt
+Wi-Fi off	WLAN aus
+Wi-Fi on	WLAN an
+Windows in dark colours	Windows in dunklen Farben
+Windows in light colours	Windows in hellen Farben
+Yes, do it	Ja, ausführen
+You have music open. The song's title and artist are sent to LRCLIB to find them	Bei Ihnen läuft Musik. Titel und Interpret werden zum Suchen an LRCLIB gesendet
+You have {} screens: each taskbar then shows the windows on its own	Sie haben {} Bildschirme: jede Taskleiste zeigt dann ihre eigenen Fenster
+Your apps are in light colours	Ihre Apps sind in hellen Farben
+Your habits	Ihre Gewohnheiten
+Your picture	Ihr Bild
+Your screen is low: windows may go under the notch	Ihr Bildschirm ist niedrig: Fenster dürfen unter die Notch
+Your {} pinned apps come with you	Ihre {} angehefteten Apps kommen mit
+Your {} pinned apps come with you, and it hides itself as yours does now	Ihre {} angehefteten Apps kommen mit, und sie blendet sich aus wie Ihre jetzt
+{} at {}	{} um {}
+{} in {} min	{} in {} Min.

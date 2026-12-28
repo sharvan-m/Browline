@@ -47,6 +47,7 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
+use crate::jobs::{Job as Small, habits};
 use crate::search::command::Do;
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::motion;
@@ -169,6 +170,8 @@ const PBT_APMPOWERSTATUSCHANGE: usize = 0xA;
 /// After the charger went in or out, the battery is read again this often.
 const TIMER_POWER: usize = 23;
 const POWER_MS: u32 = 1500;
+/// Headphones that connect again this soon are the same.
+const PHONES_AGAIN_SECS: u64 = 15;
 const POWER_LOOKS: u32 = 3;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
 const POLL_MS: u32 = 100;
@@ -252,6 +255,8 @@ pub struct App {
     dragging: Option<(RectF, Action)>,
     /// Where charging stops, and whether the charger was in when last asked.
     charge_stop: crate::controls::power::Stop,
+    /// When headphones connected last: many do it twice.
+    phones_at: Option<std::time::Instant>,
     plugged: Option<bool>,
     power_looks: u32,
     /// The mouse button is held since before the pointer came to the island.
@@ -611,6 +616,11 @@ fn app_of_popup(popup: Option<&PopupKind>) -> Option<(&str, &str)> {
     }
 }
 
+/// The popup does something when it is clicked.
+fn takes_clicks(popup: Option<&PopupKind>) -> bool {
+    app_of_popup(popup).is_some() || matches!(popup, Some(PopupKind::Did { undo, .. }) if !undo.is_empty())
+}
+
 fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     // The dock's battery opens Windows' quick settings instead.
     let windows_quick = cfg.taskbar.enabled && cfg.taskbar.battery == crate::config::BatteryOpens::Windows;
@@ -707,6 +717,7 @@ impl App {
             bar_woke: 0,
             dragging: None,
             charge_stop: Default::default(),
+            phones_at: None,
             plugged: None,
             power_looks: 0,
             carrying: false,
@@ -756,7 +767,13 @@ impl App {
         popup::osd::watch();
         app.tell_tabs();
         crate::shelf::drop::accept(hwnd, app.tx.clone());
-        app.plugged = app.charge_stop.read().map(|p| p.plugged);
+        let power = app.charge_stop.read();
+        app.plugged = power.as_ref().map(|p| p.plugged);
+        habits::load(crate::config::data_dir().join("habits.json"), app.tx.clone());
+        if let Some(p) = &power {
+            habits::on_battery(p.percent);
+        }
+        app.update_sources();
         if let Err(e) = crate::clipboard::watch::listen(hwnd) {
             log::debug(&format!("clipboard listener failed: {e}"));
         }
@@ -800,7 +817,7 @@ impl App {
                 sources::unregister_brightness(h);
             }
         }
-        if p.bluetooth || p.bluetooth_gone {
+        if p.bluetooth || p.bluetooth_gone || habits::wants_headphones() {
             if self.bluetooth.is_none() {
                 self.bluetooth = BluetoothWatch::new(self.tx.clone())
                     .inspect_err(|e| log::debug(&format!("bluetooth watch failed: {e}")))
@@ -985,7 +1002,11 @@ impl App {
     /// The battery's state changed: whether the charger went in or out.
     fn on_power(&mut self) {
         let Some(p) = self.charge_stop.read() else { return };
+        self.on_habits(habits::on_battery(p.percent));
         let before = self.plugged.replace(p.plugged);
+        if before.is_some_and(|b| b != p.plugged) {
+            self.on_habits(habits::on_plug(p.plugged));
+        }
         if before.is_none_or(|b| b == p.plugged) || !self.cfg.current.popups.power {
             return;
         }
@@ -1016,8 +1037,59 @@ impl App {
                     log::debug(&format!("locking the PC failed: {e}"));
                 }
             }
+            Do::Jobs(all) => crate::jobs::run::go(all.clone(), None, false, self.tx.clone()),
+            Do::Maybe(j) => crate::jobs::run::go(vec![j.clone()], None, false, self.tx.clone()),
+            Do::Habit(when, all) => {
+                if habits::add(*when, all.clone()) {
+                    self.update_sources();
+                    self.note(when.glyph(), &when.say(), &crate::jobs::say(all));
+                    crate::settings::window::refresh();
+                } else {
+                    self.note(tools::panel::GLYPH_TROUBLE, tr("Too many habits"), tr("Remove one in Settings first"));
+                }
+            }
+            Do::Told => {}
         }
         self.redraw();
+    }
+
+    /// Something happened that habits wait for.
+    fn on_habits(&mut self, due: Vec<habits::Habit>) {
+        for h in due {
+            crate::jobs::run::go(h.jobs, Some(h.when.say()), false, self.tx.clone());
+        }
+    }
+
+    /// Jobs are done: a habit always says so, a typed one when there is
+    /// something to take back or it didn't work.
+    fn on_did(&mut self, did: crate::jobs::run::Did) {
+        if !did.failed.is_empty() {
+            self.note(tools::panel::GLYPH_TROUBLE, tr("That didn't work"), &crate::jobs::say(&did.failed));
+        }
+        let quiet = did.habit.is_none() && did.undo.is_empty() && !did.done.iter().any(|j| matches!(j, Small::Timer(_) | Small::Remind { .. }));
+        let Some(first) = did.done.first().filter(|_| !quiet) else { return };
+        let said = crate::jobs::say(&did.done);
+        let undo = if did.back { Vec::new() } else { did.undo };
+        let click = if undo.is_empty() { None } else { Some(tr("Click to undo")) };
+        let (title, detail) = match (did.habit, click) {
+            (Some(h), Some(c)) => (h, format!("{said}. {c}")),
+            (Some(h), None) => (h, said),
+            (None, c) => (said, c.unwrap_or(tr("Done")).to_string()),
+        };
+        self.push_popup(PopupKind::Did { glyph: first.glyph(), title, detail, undo });
+    }
+
+    /// A job that the island's own parts do.
+    fn on_job(&mut self, j: &Small) {
+        let music = |a| AppEvent::MusicButton(a);
+        match j {
+            Small::Timer(_) | Small::Remind { .. } => self.route_to_panels(&AppEvent::Job(j.clone())),
+            Small::PlayPause => self.on_event(music(crate::music::MusicAction::PlayPause)),
+            Small::Next => self.on_event(music(crate::music::MusicAction::Next)),
+            Small::Previous => self.on_event(music(crate::music::MusicAction::Prev)),
+            Small::Shot => self.on_event(AppEvent::Screenshot(tools::Take::Screen)),
+            _ => {}
+        }
     }
 
     /// News for the Tools tab: what the island itself does about it.
@@ -1402,7 +1474,7 @@ impl App {
         } else if !allow_region {
             true
         } else if self.size.is_popup() {
-            app_of_popup(self.popups.current(Self::now_ms())).is_none()
+            !takes_clicks(self.popups.current(Self::now_ms()))
         } else {
             closed_click_through(self.cfg.current.island.open_on, false, self.idle_hidden())
         };
@@ -2094,6 +2166,10 @@ impl App {
 
     pub fn on_event(&mut self, e: AppEvent) {
         taskbar::on_event(&e);
+        if matches!(e, AppEvent::BluetoothConnected { audio: true, .. }) && self.phones_at.is_none_or(|t| t.elapsed().as_secs() > PHONES_AGAIN_SECS) {
+            self.phones_at = Some(std::time::Instant::now());
+            self.on_habits(habits::on_headphones());
+        }
         // The Quick Controls tab shows these too.
         if matches!(e, AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::Brightness(_)) {
             self.route_to_panels(&e);
@@ -2125,6 +2201,13 @@ impl App {
                 self.route_to_panels(&AppEvent::Shelf(n));
             }
             AppEvent::Do(what) => self.on_do(what),
+            AppEvent::Job(j) => self.on_job(&j),
+            AppEvent::Did(did) => self.on_did(did),
+            AppEvent::Soon(j) => {
+                let detail = tr("In a minute. Click to stop it").to_string();
+                self.push_popup(PopupKind::Did { glyph: j.glyph(), title: j.say(), detail, undo: vec![Small::Cancel] });
+            }
+            AppEvent::HabitTime => self.on_habits(habits::on_time()),
             AppEvent::FocusEnded(run) => {
                 if let Some(m) = crate::focus::ended(run) {
                     unsafe {
@@ -3266,6 +3349,14 @@ impl App {
                         let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
                     }
                     // The app is coming: the island doesn't open under the pointer.
+                    self.dwell.block_until_leave();
+                    self.close_popup();
+                } else if let Some(PopupKind::Did { undo, .. }) = self.popups.current(Self::now_ms()).filter(|p| takes_clicks(Some(p))) {
+                    crate::jobs::run::go(undo.clone(), None, true, self.tx.clone());
+                    self.waiting.extend(self.popups.clear());
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
+                    }
                     self.dwell.block_until_leave();
                     self.close_popup();
                 }

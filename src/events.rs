@@ -84,6 +84,14 @@ pub enum AppEvent {
     FocusEnded(u64),
     /// Something typed into Find that Browline does itself.
     Do(crate::search::command::Do),
+    /// One of the jobs that a tab of the island does itself.
+    Job(crate::jobs::Job),
+    /// Typed jobs, or a habit's, are done.
+    Did(crate::jobs::run::Did),
+    /// Sleep, restart or shutdown comes in a minute.
+    Soon(crate::jobs::Job),
+    /// A habit's time may have come.
+    HabitTime,
     /// A reminder's time has come.
     ReminderDue,
     /// The followed calendars were fetched again.

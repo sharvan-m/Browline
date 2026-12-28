@@ -609,6 +609,11 @@ impl Panel for WidgetsPanel {
                 }
                 true
             }
+            AppEvent::Job(crate::jobs::Job::Timer(m)) => {
+                self.timer = self.timer.start(*m, now_ms());
+                timer::wait(self.timer, ctx.tx.clone(), AppEvent::TimerEnded);
+                true
+            }
             AppEvent::TimerEnded(run) => {
                 let Some(t) = self.timer.ended(*run) else { return false };
                 self.timer = t;

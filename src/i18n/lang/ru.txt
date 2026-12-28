@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt и клавиша над Tab
 No window by that name	Нет окна с таким именем
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Что открывают щелчок по звуку или батарее и Win+A: панель Browline, остров или панель Windows
 Browline	Browline
+A habit, from now on	Привычка, с этого момента
+A little less glass	Чуть меньше стекла
+Alarm clock	Будильник
+Apps on their own screen	Приложения на своём экране
+Asks first	Сначала спросит
+Back	Назад
+Back to usual	Как обычно
+Battery in the glasses	Батарея в очках
+Bluetooth off	Bluetooth выкл.
+Bluetooth on	Bluetooth вкл.
+Brightness to {}%	Яркость {}%
+Browline suits this PC already	Browline уже подходит этому ПК
+Browline's taskbar	Панель задач Browline
+Cancel what was going to happen to the PC	Отменить то, что должно было случиться с ПК
+Clear glass	Прозрачное стекло
+Clear glass takes more of the battery	Прозрачное стекло тратит больше заряда
+Click to undo	Щёлкните, чтобы отменить
+Close {}	Закрыть {}
+Closed	Закрыт
+Complete looks	Готовые образы
+Details	Подробности
+Did you mean this?	Вы имели в виду это?
+Done	Готово
+Energy saver off	Экономия энергии выкл.
+Energy saver on	Экономия энергии вкл.
+Enter goes to the first, the arrow keys choose	Enter ведёт к первому, стрелки выбирают
+Every day at {}	Каждый день в {}
+Find a setting	Найти настройку
+Found	Найдено
+Habits	Привычки
+In a minute. Click to stop it	Через минуту. Щёлкните, чтобы остановить
+It hides itself, as your taskbar does now	Она скрывается, как ваша панель сейчас
+Keep it	Сохранить
+Live pictures of your windows, and quick taps switch at once	Живые картинки окон, короткое нажатие переключает сразу
+Look	Вид
+Make it mine	Под меня
+Microphone back on	Микрофон снова включён
+Monday to Friday at {}	С понедельника по пятницу в {}
+Mute the microphone	Выключить микрофон
+Mute the sound	Выключить звук
+Next song	Следующая песня
+Night light off	Ночной свет выкл.
+Night light on	Ночной свет вкл.
+Night neon	Ночной неон
+No setting like that	Такой настройки нет
+Not now	Не сейчас
+Nothing to suggest	Предложить нечего
+OK	ОК
+One click changes the theme, the notch, the clock and the taskbar together	Один щелчок меняет сразу тему, вырез, часы и панель задач
+Opening	Открытие
+Play or pause the music	Играть или приостановить музыку
+Press Enter again to do it	Нажмите Enter ещё раз, чтобы выполнить
+Previous song	Предыдущая песня
+Put the PC to sleep	Перевести ПК в сон
+Reading room	Читальный зал
+Remind you {}: {}	Напомнить {}: {}
+Remove one in Settings first	Сначала удалите одну в настройках
+Restart the PC	Перезагрузить ПК
+Saturday and Sunday at {}	В субботу и воскресенье в {}
+Screen a little brighter	Экран чуть ярче
+Screen a little darker	Экран чуть темнее
+Shut the PC down	Выключить ПК
+Small jobs that Browline does by itself, each time something happens	Маленькие дела, которые Browline делает сам, когда что-то происходит
+Some to try	Можно попробовать
+Sound back on	Звук снова включён
+Starting, updates and the language	Запуск, обновления и язык
+The glasses open Start, and what you see matches the notch	Очки открывают «Пуск», и всё сочетается с вырезом
+The light theme	Светлая тема
+The music's colour	Цвет музыки
+The notch takes the cover's colour while it plays	Во время игры вырез принимает цвет обложки
+The whole screen for windows	Весь экран для окон
+This always asks first, so it can't be a habit	Об этом всегда спрашивают, поэтому это не может быть привычкой
+This is a laptop: the right lens fills with its battery, the left with memory in use	Это ноутбук: правая линза наполняется зарядом, левая занятой памятью
+Timer for {} min	Таймер на {} мин
+Too many habits	Слишком много привычек
+Try another word for it	Попробуйте другое слово
+Type a new one in Find, in plain English	Введите новую в поиске простым английским
+Undo last change	Отменить последнее изменение
+Use these {}	Применить эти {}
+Volume down a little	Чуть тише
+Volume to {}%	Громкость {}%
+Volume up a little	Чуть громче
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	Что подходит этому ПК, судя по тому, что на нём сейчас. Ничего не уходит с него, и меняется только отмеченное.
+When headphones connect	Когда подключаются наушники
+When the battery falls below {}%	Когда заряд ниже {}%
+When the charger comes out	Когда зарядку отключают
+When the charger goes in	Когда зарядку подключают
+Where the notch is, and what it shows	Где вырез и что он показывает
+Wi-Fi off	Wi-Fi выкл.
+Wi-Fi on	Wi-Fi вкл.
+Windows in dark colours	Windows в тёмных цветах
+Windows in light colours	Windows в светлых цветах
+Yes, do it	Да, выполнить
+You have music open. The song's title and artist are sent to LRCLIB to find them	У вас открыта музыка. Название песни и исполнитель отправляются в LRCLIB для поиска
+You have {} screens: each taskbar then shows the windows on its own	У вас экранов: {}. Каждая панель покажет окна своего
+Your apps are in light colours	Ваши приложения в светлых цветах
+Your habits	Ваши привычки
+Your picture	Ваша картинка
+Your screen is low: windows may go under the notch	Экран невысокий: окна могут заходить под вырез
+Your {} pinned apps come with you	Ваши закреплённые приложения ({}) перейдут с вами
+Your {} pinned apps come with you, and it hides itself as yours does now	Ваши закреплённые приложения ({}) перейдут с вами, и она скрывается, как ваша сейчас
+{} at {}	{} в {}
+{} in {} min	{} через {} мин

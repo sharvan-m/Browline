@@ -1,10 +1,13 @@
 //! What Find does itself when it is typed: "focus 25", "todo pay rent
 //! friday", "note …", "ask …", "shot", "copy text", "lock" (pure).
 
-use super::{Found, Target};
+use super::{AppItem, Found, Target};
 use crate::config::AiCfg;
 use crate::focus;
 use crate::i18n::{tr, trf};
+use crate::jobs::habits::When;
+use crate::jobs::read::Reading;
+use crate::jobs::{self, Job};
 use crate::net::url_encode;
 use crate::tools::Take;
 
@@ -19,6 +22,25 @@ pub enum Do {
     Ask(String),
     Shot(Take),
     Lock,
+    /// Small jobs, one after the other.
+    Jobs(Vec<Job>),
+    /// What was meant may be this.
+    Maybe(Job),
+    /// From now on, each time.
+    Habit(When, Vec<Job>),
+    /// Something to say, and nothing to do.
+    Told,
+}
+
+impl Do {
+    /// Enter once only says what will happen; Enter again does it.
+    pub fn asks(&self) -> bool {
+        match self {
+            Do::Jobs(jobs) => jobs.iter().any(Job::asks),
+            Do::Maybe(_) => true,
+            _ => false,
+        }
+    }
 }
 
 /// What there is to do it with.
@@ -30,6 +52,9 @@ pub struct Can {
     /// The first assistant that takes a question: its name and address.
     pub ask: Option<(&'static str, &'static str)>,
     pub focused: bool,
+    /// The tabs a timer and a reminder live in are switched on.
+    pub timer: bool,
+    pub remind: bool,
 }
 
 /// Assistants whose page takes the question in its address, by id.
@@ -49,6 +74,30 @@ pub fn assistant(cfg: &AiCfg) -> Option<(&'static str, &'static str)> {
 
 fn row(name: String, what: Do) -> Found {
     Found { name, detail: "Browline".into(), target: Target::Do(what) }
+}
+
+/// The jobs `text` means: a sentence of what will happen, or up to two
+/// guesses; none when it is something to look for.
+pub fn jobs(text: &str, apps: &[AppItem], can: &Can, now: i64) -> Vec<Found> {
+    let Some(got) = jobs::read::read(text, apps, now) else { return Vec::new() };
+    let able = |j: &Job| match j {
+        Job::Timer(_) => can.timer,
+        Job::Remind { .. } => can.remind,
+        _ => true,
+    };
+    let found = |name: String, detail: &str, what: Do| Found { name, detail: detail.into(), target: Target::Do(what) };
+    match got {
+        Reading::Sure(all) if all.iter().all(able) => {
+            let asks = all.iter().any(Job::asks);
+            vec![found(jobs::say(&all), if asks { tr("Asks first") } else { "Browline" }, Do::Jobs(all))]
+        }
+        Reading::Maybe(some) => some.into_iter().filter(able).take(2).map(|j| found(j.say(), tr("Did you mean this?"), Do::Maybe(j))).collect(),
+        Reading::Habit(when, all) if all.iter().all(able) => {
+            vec![found(format!("{}: {}", when.say(), jobs::say(&all)), tr("A habit, from now on"), Do::Habit(when, all))]
+        }
+        Reading::AsksFirst(j) => vec![found(j.say(), tr("This always asks first, so it can't be a habit"), Do::Told)],
+        _ => Vec::new(),
+    }
 }
 
 /// The commands `text` means, the likeliest first.
@@ -108,7 +157,7 @@ mod tests {
     use super::*;
 
     fn all() -> Can {
-        Can { task: true, note: true, ask: assistant(&AiCfg::default()), focused: false }
+        Can { task: true, note: true, ask: assistant(&AiCfg::default()), focused: false, timer: true, remind: true }
     }
 
     fn does(text: &str) -> Vec<Do> {
@@ -152,5 +201,21 @@ mod tests {
     fn the_first_assistant_kept_is_the_one_asked() {
         let cfg = AiCfg { order: vec!["gemini".into(), "claude".into()], ..AiCfg::default() };
         assert_eq!(assistant(&cfg).map(|a| a.0), Some("Claude"));
+    }
+
+    #[test]
+    fn jobs_say_what_they_will_do_and_the_grave_ones_ask() {
+        let apps = [AppItem { name: "Brave".into(), id: "b".into() }];
+        let of = |text: &str, can: &Can| jobs(text, &apps, can, 30_000_000);
+        let got = of("open brave and volume 30", &all());
+        assert_eq!((got.len(), got[0].name.as_str()), (1, "Open Brave, Volume to 30%"));
+        let asks = |f: &Found| matches!(&f.target, Target::Do(d) if d.asks());
+        assert!(!asks(&got[0]) && asks(&of("wifi off", &all())[0]) && asks(&of("shutdown", &all())[0]));
+        let two = of("volume", &all());
+        assert!(two.len() == 2 && two.iter().all(asks), "it does neither by itself");
+        assert_eq!(of("at 11 pm shut down", &all())[0].target, Target::Do(Do::Told));
+        assert!(matches!(of("at 10 pm mute", &all())[0].target, Target::Do(Do::Habit(..))));
+        assert!(of("timer 10", &Can::default()).is_empty(), "there is no tab for it");
+        assert!(of("brave", &all()).is_empty());
     }
 }

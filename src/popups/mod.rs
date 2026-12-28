@@ -45,12 +45,16 @@ pub enum PopupKind {
     Shot { copied: bool },
     /// Something the Tools tab has done (or couldn't do).
     Note { glyph: char, title: String, detail: String },
+    /// A job is done, or comes soon; a click does these to take it back.
+    Did { glyph: char, title: String, detail: String, undo: Vec<crate::jobs::Job> },
 }
 
 const ERROR_MS: u64 = 5000;
 const TIMER_MS: u64 = 8000;
 const REMINDER_MS: u64 = 12_000;
 const LONG_MS: u64 = 3000;
+/// Time to read it and to click it.
+const UNDO_MS: u64 = 6000;
 /// Long enough for a battery's numbers, which come a little later.
 const BATTERY_MS: u64 = 4500;
 
@@ -60,6 +64,7 @@ impl PopupKind {
         match self {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } | PopupKind::Focus { .. } => TIMER_MS,
+            PopupKind::Did { undo, .. } => if undo.is_empty() { LONG_MS } else { UNDO_MS },
             PopupKind::Reminder { .. } => REMINDER_MS,
             PopupKind::Bluetooth { .. } | PopupKind::Power(_) => BATTERY_MS,
             PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
@@ -71,7 +76,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) | PopupKind::Copied(_) | PopupKind::Shot { .. } => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::Power(_) | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Focus { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::Power(_) | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Focus { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } | PopupKind::Did { .. } => {
                 SizeClass::Popup
             },
         }
@@ -249,6 +254,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             ('\u{EA8F}', head, line, None)
         }
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
+        PopupKind::Did { glyph, title, detail, .. } => (*glyph, title.clone(), detail.clone(), None),
     };
     let muted = matches!(k, PopupKind::Volume { muted: true, .. });
     PopupContent { glyph, title, detail, level, muted }
@@ -378,6 +384,7 @@ mod tests {
         let kinds = [
             PopupKind::Volume { level: 0.62, muted: false },
             PopupKind::Error("The file could not be read".into()),
+            PopupKind::Did { glyph: '\u{E916}', title: "Every day at 22:00".into(), detail: "Night light on. Click to undo".into(), undo: vec![crate::jobs::Job::NightLight(false)] },
             PopupKind::Note { glyph: '\u{E930}', title: "Saved".into(), detail: "holiday.png is in Pictures".into() },
             PopupKind::Bluetooth { name: "Headphones".into(), battery: Some(72), audio: true },
             PopupKind::Bluetooth { name: "Headphones".into(), battery: None, audio: true },

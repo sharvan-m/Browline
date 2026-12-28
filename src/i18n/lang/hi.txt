@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt और Tab के ऊपर की कुंजी
 No window by that name	इस नाम की कोई विंडो नहीं
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	आवाज़ या बैटरी पर क्लिक और Win+A क्या खोलते हैं: Browline का अपना पैनल, आइलैंड या Windows का
 Browline	Browline
+A habit, from now on	अब से एक आदत
+A little less glass	थोड़ा कम काँच
+Alarm clock	अलार्म घड़ी
+Apps on their own screen	ऐप अपनी-अपनी स्क्रीन पर
+Asks first	पहले पूछता है
+Back	वापस
+Back to usual	पहले जैसा
+Battery in the glasses	चश्मे में बैटरी
+Bluetooth off	Bluetooth बंद
+Bluetooth on	Bluetooth चालू
+Brightness to {}%	चमक {}% पर
+Browline suits this PC already	Browline इस PC के लिए पहले से ठीक है
+Browline's taskbar	Browline का टास्कबार
+Cancel what was going to happen to the PC	PC के साथ जो होने वाला था उसे रद्द करें
+Clear glass	साफ़ काँच
+Clear glass takes more of the battery	साफ़ काँच ज़्यादा बैटरी लेता है
+Click to undo	वापस लेने के लिए क्लिक करें
+Close {}	{} बंद करें
+Closed	बंद
+Complete looks	पूरे लुक
+Details	बारीकियाँ
+Did you mean this?	क्या आपका मतलब यह था?
+Done	हो गया
+Energy saver off	ऊर्जा सेवर बंद
+Energy saver on	ऊर्जा सेवर चालू
+Enter goes to the first, the arrow keys choose	Enter पहले पर ले जाता है, तीर कुंजियाँ चुनती हैं
+Every day at {}	हर दिन {} बजे
+Find a setting	सेटिंग खोजें
+Found	मिला
+Habits	आदतें
+In a minute. Click to stop it	एक मिनट में। रोकने के लिए क्लिक करें
+It hides itself, as your taskbar does now	यह खुद छिप जाता है, जैसे अभी आपका टास्कबार
+Keep it	रख लें
+Live pictures of your windows, and quick taps switch at once	आपकी विंडो की लाइव तस्वीरें, और जल्दी दबाने पर तुरंत बदलाव
+Look	लुक
+Make it mine	मेरे लिए बनाएँ
+Microphone back on	माइक्रोफ़ोन फिर चालू
+Monday to Friday at {}	सोमवार से शुक्रवार {} बजे
+Mute the microphone	माइक्रोफ़ोन म्यूट करें
+Mute the sound	आवाज़ म्यूट करें
+Next song	अगला गाना
+Night light off	नाइट लाइट बंद
+Night light on	नाइट लाइट चालू
+Night neon	रात का नियॉन
+No setting like that	ऐसी कोई सेटिंग नहीं
+Not now	अभी नहीं
+Nothing to suggest	सुझाने को कुछ नहीं
+OK	ठीक है
+One click changes the theme, the notch, the clock and the taskbar together	एक क्लिक थीम, नॉच, घड़ी और टास्कबार साथ में बदल देता है
+Opening	खुलना
+Play or pause the music	संगीत चलाएँ या रोकें
+Press Enter again to do it	करने के लिए फिर Enter दबाएँ
+Previous song	पिछला गाना
+Put the PC to sleep	PC को स्लीप में डालें
+Reading room	पढ़ने का कमरा
+Remind you {}: {}	{} याद दिलाएँ: {}
+Remove one in Settings first	पहले सेटिंग में एक हटाएँ
+Restart the PC	PC फिर से शुरू करें
+Saturday and Sunday at {}	शनिवार और रविवार {} बजे
+Screen a little brighter	स्क्रीन थोड़ी और चमकीली
+Screen a little darker	स्क्रीन थोड़ी और गहरी
+Shut the PC down	PC बंद करें
+Small jobs that Browline does by itself, each time something happens	छोटे काम जो Browline खुद करता है, हर बार जब कुछ होता है
+Some to try	आज़माने के लिए
+Sound back on	आवाज़ फिर चालू
+Starting, updates and the language	शुरू होना, अपडेट और भाषा
+The glasses open Start, and what you see matches the notch	चश्मा Start खोलता है, और सब नॉच से मेल खाता है
+The light theme	हल्की थीम
+The music's colour	संगीत का रंग
+The notch takes the cover's colour while it plays	बजते समय नॉच कवर का रंग ले लेता है
+The whole screen for windows	विंडो के लिए पूरी स्क्रीन
+This always asks first, so it can't be a habit	यह हमेशा पहले पूछता है, इसलिए आदत नहीं बन सकता
+This is a laptop: the right lens fills with its battery, the left with memory in use	यह लैपटॉप है: दायाँ लेंस बैटरी से भरता है, बायाँ इस्तेमाल हो रही मेमोरी से
+Timer for {} min	{} मिनट का टाइमर
+Too many habits	बहुत ज़्यादा आदतें
+Try another word for it	कोई दूसरा शब्द आज़माएँ
+Type a new one in Find, in plain English	Find में नई आदत सरल अंग्रेज़ी में लिखें
+Undo last change	पिछला बदलाव वापस लें
+Use these {}	ये {} इस्तेमाल करें
+Volume down a little	आवाज़ थोड़ी कम
+Volume to {}%	आवाज़ {}% पर
+Volume up a little	आवाज़ थोड़ी ज़्यादा
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	इस PC के लिए क्या ठीक है, जो अभी इस पर है उससे। कुछ भी बाहर नहीं जाता, और वही बदलता है जिस पर आप निशान लगाएँ।
+When headphones connect	जब हेडफ़ोन जुड़ें
+When the battery falls below {}%	जब बैटरी {}% से नीचे जाए
+When the charger comes out	जब चार्जर निकले
+When the charger goes in	जब चार्जर लगे
+Where the notch is, and what it shows	नॉच कहाँ है और क्या दिखाता है
+Wi-Fi off	Wi-Fi बंद
+Wi-Fi on	Wi-Fi चालू
+Windows in dark colours	Windows गहरे रंगों में
+Windows in light colours	Windows हल्के रंगों में
+Yes, do it	हाँ, करें
+You have music open. The song's title and artist are sent to LRCLIB to find them	आपका संगीत खुला है। बोल खोजने के लिए गाने का नाम और कलाकार LRCLIB को भेजे जाते हैं
+You have {} screens: each taskbar then shows the windows on its own	आपके पास {} स्क्रीन हैं: तब हर टास्कबार अपनी विंडो दिखाता है
+Your apps are in light colours	आपके ऐप हल्के रंगों में हैं
+Your habits	आपकी आदतें
+Your picture	आपकी तस्वीर
+Your screen is low: windows may go under the notch	आपकी स्क्रीन छोटी है: विंडो नॉच के नीचे जा सकती हैं
+Your {} pinned apps come with you	आपके {} पिन किए ऐप साथ आते हैं
+Your {} pinned apps come with you, and it hides itself as yours does now	आपके {} पिन किए ऐप साथ आते हैं, और यह अभी वाले की तरह खुद छिपता है
+{} at {}	{} {} बजे
+{} in {} min	{}, {} मिनट में

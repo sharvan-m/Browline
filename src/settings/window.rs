@@ -43,6 +43,7 @@ use super::model::{Control, Page, Row, cards, chosen_language, languages, groups
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, white, ground, faint, lit};
 use crate::backup;
 use crate::config::{self, Config, Nav, Rgba};
+use crate::jobs::habits;
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::update::Status;
@@ -128,6 +129,9 @@ enum Hit {
     Panel(&'static str, bool),
     Theme(String),
     Unmute(String),
+    /// One habit rests, or works again; or goes.
+    PauseHabit(usize, bool),
+    RemoveHabit(usize),
     /// Keep the clipboard copies of this app again.
     Unskip(String),
     OpenData,
@@ -933,6 +937,14 @@ impl Win {
                 let list: Vec<String> = self.view.cfg.clipboard.skip_apps.iter().filter(|a| **a != app).cloned().collect();
                 self.write("clipboard", "skip_apps", &toml_array(&list));
             }
+            Hit::PauseHabit(i, on) => {
+                habits::pause(i, on);
+                self.redraw();
+            }
+            Hit::RemoveHabit(i) => {
+                habits::remove(i);
+                self.redraw();
+            }
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
             Hit::Export | Hit::ChooseBackup => {
@@ -1494,6 +1506,7 @@ impl View {
                 let hint = tr("None. Use the button on a clipboard item to skip its app.");
                 self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
             }
+            Control::Habits => draw_habits(p, ptr, r, &habits::all(), hits),
             Control::DataFolder => draw_data(p, ptr, r, hits),
             Control::Backup => draw_backup(p, ptr, r, &backup::state(), hits),
             Control::Updates => draw_updates(p, ptr, r, &crate::update::status(), hits),
@@ -1752,6 +1765,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
+        Control::Habits => habits_height(habits::all().len()),
         Control::DataFolder => 150.0,
         // As high with one line as with three: nothing jumps when they come.
         Control::ClaudeUsage => if cfg.island.claude_usage { 152.0 } else { ROW_H },
@@ -1773,6 +1787,48 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
 /// The words of a choice's options, in the current language.
 fn labels(options: &[(&'static str, &'static str)]) -> Vec<&'static str> {
     options.iter().map(|(_, l)| tr(l)).collect()
+}
+
+/// Sentences to start from; Find reads English only, so they stay English.
+const HABIT_IDEAS: [&str; 4] = [
+    "at 10 pm turn on night light",
+    "when headphones connect, open spotify",
+    "when battery is below 20, brightness 30",
+    "every weekday at 9 open brave",
+];
+const HABIT_H: f32 = 56.0;
+
+fn habits_height(n: usize) -> f32 {
+    62.0 + n as f32 * HABIT_H + if n == 0 { 0.0 } else { 16.0 } + 24.0 + HABIT_IDEAS.len() as f32 * 24.0
+}
+
+fn draw_habits(p: &mut Painter, ptr: &Pointer, r: RectF, list: &[habits::Habit], hits: &mut Vec<(RectF, Hit)>) {
+    let mut y = r.y + 58.0;
+    for (i, h) in list.iter().enumerate() {
+        let line = RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: HABIT_H };
+        let (strong, soft) = if h.paused { (faint(0x80), faint(0x60)) } else { (white(), faint(0xA8)) };
+        p.icon(h.when.glyph(), RectF { w: 24.0, ..line }, 16.0, strong);
+        let words = RectF { x: line.x + 36.0, w: line.w - 36.0 - 92.0, ..line };
+        p.text(&h.when.say(), RectF { y: y + 8.0, h: 20.0, ..words }, &TextStyle { size: 15.0, color: strong, ..TextStyle::default() });
+        p.text(&crate::jobs::say(&h.jobs), RectF { y: y + 29.0, h: 18.0, ..words }, &TextStyle { size: 13.0, color: soft, ..TextStyle::default() });
+        let off = RectF { x: line.x + line.w - 28.0, w: 28.0, y: y + 14.0, h: 28.0 };
+        let right = off.x - 12.0;
+        let turn = RectF { x: right - widgets::SWITCH_W - 8.0, w: widgets::SWITCH_W + 16.0, ..line };
+        widgets::switch_as(p, right, y + HABIT_H / 2.0, !h.paused, ptr.look(turn));
+        hits.push((turn, Hit::PauseHabit(i, !h.paused)));
+        widgets::cross(p, ptr, off, 10.0);
+        hits.push((off, Hit::RemoveHabit(i)));
+        y += HABIT_H;
+    }
+    if !list.is_empty() {
+        y += 16.0;
+    }
+    let st = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
+    p.text(tr("Some to try"), RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
+    for (i, idea) in HABIT_IDEAS.iter().enumerate() {
+        let at = RectF { x: r.x + INSET, y: y + 24.0 + i as f32 * 24.0, w: r.w - 2.0 * INSET, h: 20.0 };
+        p.text(idea, at, &TextStyle { size: 13.0, color: white(), ..TextStyle::default() });
+    }
 }
 
 fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
@@ -2080,7 +2136,7 @@ mod tests {
         for g in groups() {
             for (_, title) in View::heads(&g) {
                 let hits = drawn("settings-any", &view(title, Pointer::default()));
-                assert!(!beside(&hits).is_empty(), "{title}");
+                assert!(!beside(&hits).is_empty() || title == "Habits", "{title}");
                 for (r, h) in &hits {
                     assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{title}: {h:?} at {r:?}");
                 }
@@ -2296,5 +2352,25 @@ mod tests {
         assert_eq!(under(&hits, Some((10.0, 20.0))), Some(a));
         assert_eq!(under(&hits, Some((10.0, 50.0))), None);
         assert_eq!(under(&hits, None), None);
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_habits() {
+        use crate::jobs::Job;
+        use habits::{Days, Habit, When};
+        let list = [
+            Habit { when: When::At { minute: 1320, days: Days::Every }, jobs: vec![Job::NightLight(true)], paused: false },
+            Habit { when: When::Headphones, jobs: vec![Job::Open { id: String::new(), name: "YouTube Music".into() }, Job::Volume(30)], paused: false },
+            Habit { when: When::BatteryBelow(20), jobs: vec![Job::Brightness(30)], paused: true },
+        ];
+        for (name, list) in [("habits-a", &list[..]), ("habits-b", &[])] {
+            let h = habits_height(list.len());
+            crate::ui::painter::shot::clear(name, 760, h as u32, |p| {
+                p.block(RectF { x: 0.0, y: 0.0, w: 760.0, h }, widgets::ground());
+                let ptr = Pointer::default();
+                draw_habits(p, &ptr, RectF { x: 0.0, y: 0.0, w: 760.0, h }, list, &mut Vec::new());
+            });
+        }
     }
 }

@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt và phím phía trên Tab
 No window by that name	Không có cửa sổ nào tên như vậy
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Nhấp vào âm thanh hoặc pin và Win+A sẽ mở: bảng của Browline, đảo, hoặc của Windows
 Browline	Browline
+A habit, from now on	Một thói quen, từ bây giờ
+A little less glass	Bớt kính một chút
+Alarm clock	Đồng hồ báo thức
+Apps on their own screen	Ứng dụng trên màn hình của chúng
+Asks first	Hỏi trước
+Back	Quay lại
+Back to usual	Như bình thường
+Battery in the glasses	Pin trong cặp kính
+Bluetooth off	Tắt Bluetooth
+Bluetooth on	Bật Bluetooth
+Brightness to {}%	Độ sáng {}%
+Browline suits this PC already	Browline đã hợp với PC này
+Browline's taskbar	Thanh tác vụ của Browline
+Cancel what was going to happen to the PC	Hủy việc sắp xảy ra với PC
+Clear glass	Kính trong
+Clear glass takes more of the battery	Kính trong tốn pin hơn
+Click to undo	Nhấp để hoàn tác
+Close {}	Đóng {}
+Closed	Khi đóng
+Complete looks	Kiểu trọn bộ
+Details	Chi tiết
+Did you mean this?	Ý bạn là thế này?
+Done	Xong
+Energy saver off	Tắt tiết kiệm năng lượng
+Energy saver on	Bật tiết kiệm năng lượng
+Enter goes to the first, the arrow keys choose	Enter đến mục đầu, phím mũi tên để chọn
+Every day at {}	Mỗi ngày lúc {}
+Find a setting	Tìm cài đặt
+Found	Đã tìm thấy
+Habits	Thói quen
+In a minute. Click to stop it	Sau một phút. Nhấp để dừng
+It hides itself, as your taskbar does now	Nó tự ẩn, như thanh tác vụ của bạn hiện nay
+Keep it	Giữ lại
+Live pictures of your windows, and quick taps switch at once	Hình trực tiếp của các cửa sổ, nhấn nhanh để chuyển ngay
+Look	Giao diện
+Make it mine	Hợp với tôi
+Microphone back on	Bật lại micrô
+Monday to Friday at {}	Thứ Hai đến thứ Sáu lúc {}
+Mute the microphone	Tắt tiếng micrô
+Mute the sound	Tắt tiếng
+Next song	Bài tiếp theo
+Night light off	Tắt ánh sáng đêm
+Night light on	Bật ánh sáng đêm
+Night neon	Neon đêm
+No setting like that	Không có cài đặt như vậy
+Not now	Để sau
+Nothing to suggest	Không có gì để gợi ý
+OK	OK
+One click changes the theme, the notch, the clock and the taskbar together	Một lần nhấp đổi cùng lúc chủ đề, notch, đồng hồ và thanh tác vụ
+Opening	Khi mở
+Play or pause the music	Phát hoặc tạm dừng nhạc
+Press Enter again to do it	Nhấn Enter lần nữa để làm
+Previous song	Bài trước
+Put the PC to sleep	Cho PC ngủ
+Reading room	Phòng đọc
+Remind you {}: {}	Nhắc bạn {}: {}
+Remove one in Settings first	Hãy gỡ bớt một cái trong Cài đặt trước
+Restart the PC	Khởi động lại PC
+Saturday and Sunday at {}	Thứ Bảy và Chủ nhật lúc {}
+Screen a little brighter	Màn hình sáng hơn một chút
+Screen a little darker	Màn hình tối hơn một chút
+Shut the PC down	Tắt máy
+Small jobs that Browline does by itself, each time something happens	Những việc nhỏ Browline tự làm mỗi khi có điều gì xảy ra
+Some to try	Để thử
+Sound back on	Bật lại âm thanh
+Starting, updates and the language	Khởi động, cập nhật và ngôn ngữ
+The glasses open Start, and what you see matches the notch	Cặp kính mở Start, và mọi thứ hợp với notch
+The light theme	Chủ đề sáng
+The music's colour	Màu của âm nhạc
+The notch takes the cover's colour while it plays	Notch lấy màu bìa đĩa khi đang phát
+The whole screen for windows	Cả màn hình cho cửa sổ
+This always asks first, so it can't be a habit	Việc này luôn hỏi trước, nên không thể là thói quen
+This is a laptop: the right lens fills with its battery, the left with memory in use	Đây là laptop: tròng phải đầy theo pin, tròng trái theo bộ nhớ đang dùng
+Timer for {} min	Hẹn giờ {} phút
+Too many habits	Quá nhiều thói quen
+Try another word for it	Hãy thử từ khác
+Type a new one in Find, in plain English	Gõ thói quen mới trong Tìm, bằng tiếng Anh đơn giản
+Undo last change	Hoàn tác thay đổi cuối
+Use these {}	Dùng {} mục này
+Volume down a little	Giảm âm lượng một chút
+Volume to {}%	Âm lượng {}%
+Volume up a little	Tăng âm lượng một chút
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	Những gì hợp với PC này, theo những gì đang có trên nó. Không gì rời khỏi máy, và chỉ mục bạn chọn mới thay đổi.
+When headphones connect	Khi tai nghe kết nối
+When the battery falls below {}%	Khi pin xuống dưới {}%
+When the charger comes out	Khi rút sạc
+When the charger goes in	Khi cắm sạc
+Where the notch is, and what it shows	Notch ở đâu và hiển thị gì
+Wi-Fi off	Tắt Wi-Fi
+Wi-Fi on	Bật Wi-Fi
+Windows in dark colours	Windows màu tối
+Windows in light colours	Windows màu sáng
+Yes, do it	Có, làm đi
+You have music open. The song's title and artist are sent to LRCLIB to find them	Bạn đang mở nhạc. Tên bài và nghệ sĩ được gửi đến LRCLIB để tìm lời
+You have {} screens: each taskbar then shows the windows on its own	Bạn có {} màn hình: mỗi thanh tác vụ sẽ hiện cửa sổ của màn hình đó
+Your apps are in light colours	Ứng dụng của bạn có màu sáng
+Your habits	Thói quen của bạn
+Your picture	Hình của bạn
+Your screen is low: windows may go under the notch	Màn hình của bạn thấp: cửa sổ có thể nằm dưới notch
+Your {} pinned apps come with you	{} ứng dụng đã ghim đi cùng bạn
+Your {} pinned apps come with you, and it hides itself as yours does now	{} ứng dụng đã ghim đi cùng bạn, và nó tự ẩn như thanh hiện nay
+{} at {}	{} lúc {}
+{} in {} min	{} sau {} phút

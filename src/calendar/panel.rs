@@ -525,6 +525,7 @@ impl Panel for CalendarPanel {
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
         match e {
             AppEvent::ReminderDue => self.say_due(remind::now()),
+            AppEvent::Job(crate::jobs::Job::Remind { at, what }) => self.reminders.add(what, *at),
             AppEvent::CalendarsChanged => true,
             AppEvent::EventSoon { what, at } => {
                 self.popups.push(PopupKind::Reminder { what: what.clone(), when: when_text(*at, remind::now()) });

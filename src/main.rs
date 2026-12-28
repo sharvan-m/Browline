@@ -5,6 +5,7 @@
 #[macro_use]
 mod i18n;
 mod app;
+mod jobs;
 mod autostart;
 mod backup;
 mod calendar;

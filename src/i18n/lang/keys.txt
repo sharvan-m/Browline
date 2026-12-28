@@ -5,6 +5,7 @@
 5-hour limit: {}% used
 5-hour limit: {}% used, resets {}
 7 days
+A habit, from now on
 A little less glass
 A note before events
 A round pill that floats below the top edge, instead of the notch
@@ -47,6 +48,7 @@ Apps, settings, files, sums and commands
 Area
 Ask {}
 Ask {}: {}
+Asks first
 Auto
 Auto-hide
 Automatic
@@ -119,6 +121,7 @@ Clear sky
 Clear unpinned?
 Clear?
 Click
+Click to undo
 Clicking an item also pastes it where you were typing
 Clipboard
 Clipboard history
@@ -186,6 +189,7 @@ Desktop PCs only
 Desktop Window Manager
 Details
 Device Manager
+Did you mean this?
 Digital
 Disconnect
 Disconnected
@@ -195,6 +199,7 @@ Display
 Do
 Do it
 Does the thinking. Very busy for long makes the laptop warm and slow.
+Done
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -218,6 +223,7 @@ Energy saver on
 Enter goes to the first, the arrow keys choose
 Environment variables
 Events from the calendars you use
+Every day at {}
 Every screen
 Export
 Extend
@@ -271,6 +277,7 @@ Google Calendar, Outlook or Todoist, by their secret link
 Graphics
 Graphite
 Group Policy
+Habits
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.
@@ -299,6 +306,7 @@ Icons on a side dock
 Image
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
+In a minute. Click to stop it
 In {} days
 Install
 Install and restart
@@ -324,6 +332,7 @@ Its settings and history are gone too.
 Its settings are kept for the next time.
 Jot
 Keep
+Keep it
 Keep on the shelf
 Keep password copies
 Keep room for the island
@@ -382,6 +391,7 @@ Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
 Mobile hotspot isn't available on this connection
+Monday to Friday at {}
 Mono
 Mono audio
 More
@@ -483,6 +493,7 @@ Notifications need your permission
 Notifications: not set up yet: see Catch up
 Notifications: set up
 Now
+OK
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -554,6 +565,7 @@ Popup time
 Popups
 Power and battery
 Power plans
+Press Enter again to do it
 Press Enter to save
 Press Enter twice to look it up on Google
 Preview files with Space
@@ -584,6 +596,7 @@ Remote Desktop
 Remove
 Remove Browline
 Remove Browline from this PC?
+Remove one in Settings first
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. Everything else is in its Settings, such as starting with Windows.
 Restart
@@ -594,6 +607,7 @@ Right
 Rose
 Runs AI features without tiring the processor.
 Same as Windows
+Saturday and Sunday at {}
 Saved
 Saved and copied
 Saved as {}
@@ -647,11 +661,13 @@ Sign-in options
 Simple
 Size
 Slide away
+Small jobs that Browline does by itself, each time something happens
 Snow
 Snow likely around {}
 Solid when closed
 Some
 Some files are still in use: {}
+Some to try
 Something copied
 Song title on the closed island
 Sound
@@ -746,6 +762,7 @@ Thin
 Thin line
 Thin line thickness
 Thin line while music plays
+This always asks first, so it can't be a habit
 This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted
@@ -767,6 +784,7 @@ Today
 Today {} to {}
 Today's
 Tomorrow
+Too many habits
 Top
 Touchpad
 Town or city
@@ -784,6 +802,7 @@ Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Two lenses joined by the glasses, one that hangs from the edge, or one that floats
+Type a new one in Find, in plain English
 Type your town to see it here
 Typing
 UV index
@@ -840,9 +859,13 @@ What you copy, kept for later
 Whatever you start shows up here
 When a network connects or disconnects
 When a window is open
+When headphones connect
 When it goes in or out, with the battery
 When nothing is playing
 When several apps have music, the island shows this one
+When the battery falls below {}%
+When the charger comes out
+When the charger goes in
 Where Browline goes
 Where the notch is, and what it shows
 Where things are kept, and the version
@@ -905,12 +928,14 @@ Working on it…
 Write something down…
 Write the note “{}”
 W{}
+Yes, do it
 Yesterday
 You have music open. The song's title and artist are sent to LRCLIB to find them
 You have {} screens: each taskbar then shows the windows on its own
 You're all caught up
 Your apps are in light colours
 Your calendars
+Your habits
 Your info
 Your picture
 Your screen is low: windows may go under the notch
@@ -929,6 +954,7 @@ until full
 until {}%
 {} PDFs
 {} a day
+{} at {}
 {} bytes
 {} days ago
 {} documents

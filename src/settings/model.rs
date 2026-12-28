@@ -46,6 +46,8 @@ pub enum Control {
     /// The languages as chips (`general.language`).
     Language,
     /// The complete looks to click (`super::looks`).
+    /// What Browline does by itself: each can be paused, or taken off.
+    Habits,
     Looks,
 }
 
@@ -126,6 +128,7 @@ impl Control {
                 | Control::Language
                 | Control::Player
                 | Control::Looks
+                | Control::Habits
         )
     }
 }
@@ -778,6 +781,11 @@ pub fn groups() -> Vec<Page> {
     let opening = section(k!("Opening"), opening.subtitle, opening.rows);
     let notch = join(vec![section(k!("Closed"), k!("Where the notch is, and what it shows"), closed), opening, whole(take("Popups")), whole(take("Tabs"))]);
     let recent = whole(take("Recent apps"));
+    let habits = section(
+        k!("Habits"),
+        k!("Small jobs that Browline does by itself, each time something happens"),
+        vec![row(k!("Your habits"), k!("Type a new one in Find, in plain English"), Control::Habits)],
+    );
     let more = join(vec![
         section(general.title, k!("Starting, updates and the language"), general.rows),
         whole(take("Music")),
@@ -792,6 +800,7 @@ pub fn groups() -> Vec<Page> {
         group(k!("Notch"), '\u{E7F4}', notch),
         group(bar.title, bar.glyph, whole(bar)),
         group(k!("Recent apps"), '\u{E7C4}', recent),
+        group(k!("Habits"), '\u{E8EE}', habits),
         group(k!("More"), '\u{E712}', more),
     ]
 }
@@ -932,7 +941,7 @@ mod tests {
     fn every_setting_is_in_one_group_and_every_section_has_a_name() {
         let groups = groups();
         let keys = |all: &[Page]| {
-            let mut v: Vec<String> = all.iter().flat_map(|p| &p.rows).map(|r| format!("{} {:?}", r.label, r.control.key())).filter(|k| k != " None").collect();
+            let mut v: Vec<String> = all.iter().flat_map(|p| &p.rows).map(|r| format!("{} {:?}", r.label, r.control.key())).filter(|k| k != " None" && k != "Your habits None").collect();
             v.sort();
             v
         };

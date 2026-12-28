@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt와 Tab 위의 키
 No window by that name	그 이름의 창이 없습니다
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	소리나 배터리 클릭과 Win+A로 여는 것: Browline 패널, 아일랜드 또는 Windows의 것
 Browline	Browline
+A habit, from now on	이제부터 습관
+A little less glass	유리를 조금 줄이기
+Alarm clock	알람 시계
+Apps on their own screen	앱을 각자의 화면에
+Asks first	먼저 물어봅니다
+Back	뒤로
+Back to usual	평소대로
+Battery in the glasses	안경 속 배터리
+Bluetooth off	Bluetooth 끄기
+Bluetooth on	Bluetooth 켜기
+Brightness to {}%	밝기 {}%로
+Browline suits this PC already	Browline이 이미 이 PC에 맞습니다
+Browline's taskbar	Browline 작업 표시줄
+Cancel what was going to happen to the PC	PC에 예정된 동작 취소
+Clear glass	투명 유리
+Clear glass takes more of the battery	투명 유리는 배터리를 더 씁니다
+Click to undo	클릭하면 되돌립니다
+Close {}	{} 닫기
+Closed	닫혔을 때
+Complete looks	완성된 모양
+Details	세부 설정
+Did you mean this?	이런 뜻인가요?
+Done	완료
+Energy saver off	에너지 절약 끄기
+Energy saver on	에너지 절약 켜기
+Enter goes to the first, the arrow keys choose	Enter는 첫 항목으로, 화살표 키로 선택
+Every day at {}	매일 {}
+Find a setting	설정 찾기
+Found	찾은 항목
+Habits	습관
+In a minute. Click to stop it	1분 후입니다. 클릭하면 멈춥니다
+It hides itself, as your taskbar does now	지금 작업 표시줄처럼 스스로 숨습니다
+Keep it	유지하기
+Live pictures of your windows, and quick taps switch at once	창의 실시간 그림, 짧게 누르면 바로 전환
+Look	모양
+Make it mine	나에게 맞추기
+Microphone back on	마이크 다시 켜기
+Monday to Friday at {}	월요일~금요일 {}
+Mute the microphone	마이크 음소거
+Mute the sound	소리 음소거
+Next song	다음 곡
+Night light off	야간 모드 끄기
+Night light on	야간 모드 켜기
+Night neon	밤의 네온
+No setting like that	그런 설정이 없습니다
+Not now	나중에
+Nothing to suggest	제안할 것이 없습니다
+OK	확인
+One click changes the theme, the notch, the clock and the taskbar together	한 번 클릭으로 테마, 노치, 시계, 작업 표시줄을 함께 바꿉니다
+Opening	열기
+Play or pause the music	음악 재생 또는 일시 중지
+Press Enter again to do it	실행하려면 Enter를 다시 누르세요
+Previous song	이전 곡
+Put the PC to sleep	PC를 절전 모드로
+Reading room	독서실
+Remind you {}: {}	{}에 알림: {}
+Remove one in Settings first	먼저 설정에서 하나를 지우세요
+Restart the PC	PC 다시 시작
+Saturday and Sunday at {}	토요일과 일요일 {}
+Screen a little brighter	화면 조금 밝게
+Screen a little darker	화면 조금 어둡게
+Shut the PC down	PC 종료
+Small jobs that Browline does by itself, each time something happens	어떤 일이 있을 때마다 Browline이 스스로 하는 작은 일
+Some to try	해 볼 만한 것
+Sound back on	소리 다시 켜기
+Starting, updates and the language	시작, 업데이트, 언어
+The glasses open Start, and what you see matches the notch	안경이 시작 메뉴를 열고 모두 노치와 어울립니다
+The light theme	밝은 테마
+The music's colour	음악의 색
+The notch takes the cover's colour while it plays	재생하는 동안 노치가 앨범 표지 색을 띱니다
+The whole screen for windows	창에 화면 전체를
+This always asks first, so it can't be a habit	항상 먼저 물어보므로 습관이 될 수 없습니다
+This is a laptop: the right lens fills with its battery, the left with memory in use	노트북입니다: 오른쪽 렌즈는 배터리, 왼쪽은 사용 중인 메모리로 찹니다
+Timer for {} min	{}분 타이머
+Too many habits	습관이 너무 많습니다
+Try another word for it	다른 말로 찾아보세요
+Type a new one in Find, in plain English	찾기에 쉬운 영어로 새 습관을 입력하세요
+Undo last change	마지막 변경 취소
+Use these {}	이 {}개 사용
+Volume down a little	소리 조금 작게
+Volume to {}%	소리 {}%로
+Volume up a little	소리 조금 크게
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	지금 이 PC에 있는 것에 맞춘 제안입니다. 아무것도 밖으로 나가지 않고, 선택한 것만 바뀝니다.
+When headphones connect	헤드폰이 연결되면
+When the battery falls below {}%	배터리가 {}% 아래로 내려가면
+When the charger comes out	충전기를 뽑으면
+When the charger goes in	충전기를 꽂으면
+Where the notch is, and what it shows	노치의 위치와 보여 주는 것
+Wi-Fi off	Wi-Fi 끄기
+Wi-Fi on	Wi-Fi 켜기
+Windows in dark colours	Windows를 어두운 색으로
+Windows in light colours	Windows를 밝은 색으로
+Yes, do it	네, 실행
+You have music open. The song's title and artist are sent to LRCLIB to find them	음악이 열려 있습니다. 가사를 찾기 위해 곡 제목과 가수가 LRCLIB로 전송됩니다
+You have {} screens: each taskbar then shows the windows on its own	화면이 {}개입니다: 작업 표시줄마다 자기 화면의 창을 보여 줍니다
+Your apps are in light colours	앱이 밝은 색입니다
+Your habits	내 습관
+Your picture	내 그림
+Your screen is low: windows may go under the notch	화면이 낮습니다: 창이 노치 아래로 들어갈 수 있습니다
+Your {} pinned apps come with you	고정한 앱 {}개가 함께 옵니다
+Your {} pinned apps come with you, and it hides itself as yours does now	고정한 앱 {}개가 함께 오고, 지금처럼 스스로 숨습니다
+{} at {}	{} {}
+{} in {} min	{}, {}분 후

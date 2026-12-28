@@ -121,6 +121,8 @@ pub struct SearchPanel {
     /// it looks chosen.
     gone_to: bool,
     /// The web row was gone to on purpose: Enter may send the words there.
+    /// The one that asks first and was asked: Enter again does it.
+    sure: Option<Do>,
     web_meant: bool,
     /// The selected result couldn't be opened.
     failed: bool,
@@ -233,6 +235,10 @@ fn glyph_of(t: &Target) -> char {
             Do::Shot(Take::Text) => GLYPH_TEXT,
             Do::Shot(_) => GLYPH_SHOT,
             Do::Lock => GLYPH_LOCK,
+            Do::Jobs(all) => all.first().map_or(GLYPH_FOCUS, crate::jobs::Job::glyph),
+            Do::Maybe(j) => j.glyph(),
+            Do::Habit(when, _) => when.glyph(),
+            Do::Told => '\u{E946}',
         },
     }
 }
@@ -305,7 +311,7 @@ impl SearchPanel {
         let text = self.field.text.clone();
         self.files.retain(|p| super::score(super::split_path(p).0, &text).is_some());
         self.selected = 0;
-        (self.web_meant, self.gone_to) = (false, false);
+        (self.web_meant, self.gone_to, self.sure) = (false, false, None);
         self.refresh();
     }
 
@@ -318,6 +324,10 @@ impl SearchPanel {
             self.recent.list().to_vec()
         } else {
             let mut found = command::read(&self.field.text, &self.can);
+            // "timer 10" is a timer now; focus is offered after it.
+            if found.is_empty() || self.field.text.trim_start().to_lowercase().starts_with("timer") {
+                found.splice(0..0, command::jobs(&self.field.text, &self.apps, &self.can, crate::calendar::remind::now()));
+            }
             found.extend(with_windows(rank(&self.apps, &self.files, &self.field.text), &self.windows));
             found
         };
@@ -380,6 +390,12 @@ impl SearchPanel {
                 true
             }
             Target::Answer(answer) => copy_answer(answer, ctx.hwnd),
+            Target::Do(Do::Told) => return,
+            // The first Enter only turns it into a question.
+            Target::Do(what) if what.asks() && self.sure.as_ref() != Some(what) => {
+                (self.sure, self.selected) = (Some(what.clone()), i);
+                return;
+            }
             Target::Do(what) => {
                 self.field.let_go();
                 // Closed first: what follows may show on the closed island.
@@ -413,6 +429,11 @@ impl SearchPanel {
         } else {
             self.run(self.selected, show, ctx);
         }
+    }
+
+    /// Enter was pressed once on something that asks first.
+    fn is_sure(&self, f: &Found) -> bool {
+        matches!(&f.target, Target::Do(d) if self.sure.as_ref() == Some(d))
     }
 
     /// The web row is selected only for want of others.
@@ -494,30 +515,37 @@ impl SearchPanel {
         let Some(f) = self.found.get(self.selected) else { return };
         p.card(r);
         let inner = RectF { x: r.x + CARD_PAD, y: r.y + CARD_PAD, w: r.w - 2.0 * CARD_PAD, h: r.h - 2.0 * CARD_PAD };
-        let icon = RectF { w: CARD_ICON, h: CARD_ICON, ..inner };
+        // What a sentence was understood as is read in full before Enter.
+        let sentence = matches!(&f.target, Target::Do(Do::Jobs(_) | Do::Habit(..)));
+        let side = if sentence { 24.0 } else { CARD_ICON };
+        let icon = RectF { w: side, h: side, ..inner };
         match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
             Some(bmp) => p.scaled_image(bmp, icon),
             None if matches!(f.target, Target::App(_)) => p.app_letter(icon, f.shown_name()),
             None => {
-                p.round_rect(icon, 10.0, faint(theme.accent, 0x2A));
-                p.icon(glyph_of(&f.target), icon, 20.0, theme.accent);
+                p.round_rect(icon, side / 4.0, faint(theme.accent, 0x2A));
+                p.icon(glyph_of(&f.target), icon, side / 2.0, theme.accent);
             }
         }
         let foot = RectF { y: inner.y + inner.h - BUTTON_H, h: BUTTON_H, ..inner };
         // The name on as many lines as there is room for, up to three.
-        let big = TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() };
-        let top = icon.y + CARD_ICON + 10.0;
+        let big = TextStyle { size: if sentence { 13.0 } else { 15.0 }, weight: 600, color: theme.text, ..TextStyle::default() };
+        let top = icon.y + side + if sentence { 6.0 } else { 10.0 };
         let detail = if self.failed {
             tr("Couldn't be opened")
+        } else if self.is_sure(f) {
+            tr("Press Enter again to do it")
         } else if self.waits_for_word() {
             tr("Press Enter twice to look it up on Google")
+        } else if matches!(&f.target, Target::Do(d @ (Do::Jobs(_) | Do::Habit(..))) if !d.asks()) {
+            ""
         } else {
             f.shown_detail()
         };
         let said = if detail.is_empty() { 0.0 } else { 18.0 };
         let room = (foot.y - 10.0 - said - top).max(0.0);
-        let line = 20.0;
-        let lines = ((room / line).floor()).min(3.0);
+        let line = if sentence { 17.0 } else { 20.0 };
+        let lines = ((room / line).floor()).min(if sentence { 5.0 } else { 3.0 });
         let mut y = top;
         if lines >= 1.0 {
             if let Some(l) = p.lines(f.shown_name(), inner.w, &big) {
@@ -542,6 +570,9 @@ impl SearchPanel {
         }
         let first = match &f.target {
             Target::Answer(_) => tr("Copy"),
+            Target::Do(Do::Told) => tr("OK"),
+            Target::Do(_) if self.is_sure(f) => tr("Yes, do it"),
+            Target::Do(Do::Habit(..)) => tr("Keep it"),
             Target::Do(_) => tr("Do it"),
             _ => tr("Open"),
         };
@@ -639,7 +670,8 @@ impl Panel for SearchPanel {
         shell.apps();
         self.many = ctx.cfg.search.new_window.clone();
         let has = |id: PanelId| ctx.cfg.panels.iter().any(|p| p == id.config_name());
-        self.can = Can { task: has(PanelId::Todo), note: has(PanelId::Notes), ask: command::assistant(&ctx.cfg.ai), focused: false };
+        self.can = Can { task: has(PanelId::Todo), note: has(PanelId::Notes), ask: command::assistant(&ctx.cfg.ai), focused: false, timer: has(PanelId::Widgets), remind: has(PanelId::Calendar) };
+        self.sure = None;
         self.forget_windows();
         self.index.get_or_insert_with(|| Files::start(ctx.tx.clone()));
         if !self.recent.is_loaded() {
@@ -921,10 +953,45 @@ mod tests {
     }
 
     #[test]
+    fn what_asks_first_waits_for_a_second_yes() {
+        let mut s = SearchPanel::new();
+        s.field.text = "restart".into();
+        s.look();
+        let Target::Do(what) = s.found[0].target.clone() else { panic!("{:?}", s.found[0]) };
+        assert!(what.asks() && !s.is_sure(&s.found[0]));
+        s.sure = Some(what);
+        assert!(s.is_sure(&s.found[0]));
+        s.look();
+        assert!(!s.is_sure(&s.found[0]), "typing takes it back");
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_jobs() {
+        let mut s = SearchPanel::new();
+        s.apps = ["Brave", "YouTube Music", "Notepad"].map(|n| AppItem { name: n.into(), id: n.into() }).to_vec();
+        s.can = Can { timer: true, remind: true, ..Can::default() };
+        for (name, text, yes) in [
+            ("jobs-a", "open brave and youtube music, volume 30", false),
+            ("jobs-b", "wifi off", true),
+            ("jobs-c", "brigtness", false),
+            ("jobs-d", "at 10 pm turn on night light", false),
+            ("jobs-e", "every day at 11 pm shut down", false),
+        ] {
+            s.field.text = text.into();
+            s.look();
+            if let (true, Some(Found { target: Target::Do(d), .. })) = (yes, s.found.first()) {
+                s.sure = Some(d.clone());
+            }
+            crate::ui::painter::shot::tab_as(name, PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        }
+    }
+
+    #[test]
     fn only_what_there_is_a_tab_for_is_offered() {
         let mut s = SearchPanel::new();
         assert!(s.starts().iter().all(|t| !t.typed.starts_with("todo") && !t.typed.starts_with("ask")));
-        s.can = Can { task: true, note: true, ask: Some(("Claude", "https://claude.ai/new?q=")), focused: false };
+        s.can = Can { task: true, note: true, ask: Some(("Claude", "https://claude.ai/new?q=")), ..Can::default() };
         assert_eq!(s.starts().iter().filter(|t| t.does.is_none()).count(), 4);
     }
 

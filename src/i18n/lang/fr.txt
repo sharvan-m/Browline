@@ -891,3 +891,106 @@ Alt and the key above Tab	Alt et la touche au-dessus de Tab
 No window by that name	Aucune fenêtre de ce nom
 What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Ce qu'ouvrent un clic sur le son ou la batterie et Win+A : le panneau de Browline, l'île ou celui de Windows
 Browline	Browline
+A habit, from now on	Une habitude, dès maintenant
+A little less glass	Un peu moins de verre
+Alarm clock	Réveil
+Apps on their own screen	Applis sur leur propre écran
+Asks first	Demande d'abord
+Back	Retour
+Back to usual	Comme d'habitude
+Battery in the glasses	Batterie dans les lunettes
+Bluetooth off	Bluetooth désactivé
+Bluetooth on	Bluetooth activé
+Brightness to {}%	Luminosité à {} %
+Browline suits this PC already	Browline convient déjà à ce PC
+Browline's taskbar	Barre des tâches de Browline
+Cancel what was going to happen to the PC	Annuler ce qui allait arriver au PC
+Clear glass	Verre clair
+Clear glass takes more of the battery	Le verre clair consomme plus de batterie
+Click to undo	Cliquez pour annuler
+Close {}	Fermer {}
+Closed	Fermé
+Complete looks	Looks complets
+Details	Détails
+Did you mean this?	Vouliez-vous dire ceci ?
+Done	Fait
+Energy saver off	Économiseur d'énergie désactivé
+Energy saver on	Économiseur d'énergie activé
+Enter goes to the first, the arrow keys choose	Entrée va au premier, les flèches choisissent
+Every day at {}	Chaque jour à {}
+Find a setting	Trouver un réglage
+Found	Trouvé
+Habits	Habitudes
+In a minute. Click to stop it	Dans une minute. Cliquez pour l'arrêter
+It hides itself, as your taskbar does now	Elle se masque, comme votre barre actuelle
+Keep it	Garder
+Live pictures of your windows, and quick taps switch at once	Images en direct de vos fenêtres, et un appui bref change aussitôt
+Look	Apparence
+Make it mine	À mon goût
+Microphone back on	Micro réactivé
+Monday to Friday at {}	Du lundi au vendredi à {}
+Mute the microphone	Couper le micro
+Mute the sound	Couper le son
+Next song	Titre suivant
+Night light off	Éclairage nocturne désactivé
+Night light on	Éclairage nocturne activé
+Night neon	Néon de nuit
+No setting like that	Aucun réglage de ce genre
+Not now	Pas maintenant
+Nothing to suggest	Rien à proposer
+OK	OK
+One click changes the theme, the notch, the clock and the taskbar together	Un clic change ensemble le thème, l'encoche, l'horloge et la barre des tâches
+Opening	Ouverture
+Play or pause the music	Lire ou mettre en pause la musique
+Press Enter again to do it	Appuyez encore sur Entrée pour le faire
+Previous song	Titre précédent
+Put the PC to sleep	Mettre le PC en veille
+Reading room	Salle de lecture
+Remind you {}: {}	Vous rappeler {} : {}
+Remove one in Settings first	Retirez-en d'abord une dans les réglages
+Restart the PC	Redémarrer le PC
+Saturday and Sunday at {}	Samedi et dimanche à {}
+Screen a little brighter	Écran un peu plus clair
+Screen a little darker	Écran un peu plus sombre
+Shut the PC down	Éteindre le PC
+Small jobs that Browline does by itself, each time something happens	Petites tâches que Browline fait seul, chaque fois que quelque chose arrive
+Some to try	À essayer
+Sound back on	Son réactivé
+Starting, updates and the language	Démarrage, mises à jour et langue
+The glasses open Start, and what you see matches the notch	Les lunettes ouvrent Démarrer, et tout s'accorde avec l'encoche
+The light theme	Le thème clair
+The music's colour	La couleur de la musique
+The notch takes the cover's colour while it plays	L'encoche prend la couleur de la pochette pendant la lecture
+The whole screen for windows	Tout l'écran pour les fenêtres
+This always asks first, so it can't be a habit	Cela demande toujours d'abord, ce ne peut donc pas être une habitude
+This is a laptop: the right lens fills with its battery, the left with memory in use	C'est un portable : le verre droit se remplit avec la batterie, le gauche avec la mémoire utilisée
+Timer for {} min	Minuteur de {} min
+Too many habits	Trop d'habitudes
+Try another word for it	Essayez un autre mot
+Type a new one in Find, in plain English	Tapez-en une nouvelle dans Chercher, en anglais simple
+Undo last change	Annuler le dernier changement
+Use these {}	Utiliser ces {}
+Volume down a little	Baisser un peu le volume
+Volume to {}%	Volume à {} %
+Volume up a little	Monter un peu le volume
+What suits this PC, from what is on it now. Nothing leaves it, and only what you tick changes.	Ce qui convient à ce PC, d'après ce qui s'y trouve. Rien n'en sort, et seul ce que vous cochez change.
+When headphones connect	Quand un casque se connecte
+When the battery falls below {}%	Quand la batterie passe sous {} %
+When the charger comes out	Quand le chargeur est débranché
+When the charger goes in	Quand le chargeur est branché
+Where the notch is, and what it shows	Où est l'encoche et ce qu'elle montre
+Wi-Fi off	Wi-Fi désactivé
+Wi-Fi on	Wi-Fi activé
+Windows in dark colours	Windows en couleurs sombres
+Windows in light colours	Windows en couleurs claires
+Yes, do it	Oui, faites-le
+You have music open. The song's title and artist are sent to LRCLIB to find them	Vous écoutez de la musique. Le titre et l'artiste sont envoyés à LRCLIB pour les trouver
+You have {} screens: each taskbar then shows the windows on its own	Vous avez {} écrans : chaque barre montre alors les fenêtres du sien
+Your apps are in light colours	Vos applis sont en couleurs claires
+Your habits	Vos habitudes
+Your picture	Votre image
+Your screen is low: windows may go under the notch	Votre écran est bas : les fenêtres peuvent passer sous l'encoche
+Your {} pinned apps come with you	Vos {} applis épinglées vous suivent
+Your {} pinned apps come with you, and it hides itself as yours does now	Vos {} applis épinglées vous suivent, et elle se masque comme la vôtre
+{} at {}	{} à {}
+{} in {} min	{} dans {} min
