@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice ने बहुत समय लिया
 Light	हल्का
 Links	लिंक
 Live captions	लाइव कैप्शन
-Loading controls…	नियंत्रण लोड हो रहे हैं…
 Location	स्थान
 Lock screen	लॉक स्क्रीन
 Looking outside…	बाहर का मौसम देखा जा रहा है…
@@ -229,7 +228,6 @@ Magnifier	आवर्धक
 Main screen	मुख्य स्क्रीन
 Make it…	इसे बनाएँ…
 Make them… (one PDF for all)	इन्हें बनाएँ… (सभी का एक PDF)
-Measuring…	मापा जा रहा है…
 Memory	मेमोरी
 Microphone	माइक्रोफ़ोन
 Microphone in use	माइक्रोफ़ोन उपयोग में है

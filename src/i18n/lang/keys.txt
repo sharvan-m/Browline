@@ -359,7 +359,6 @@ Links
 Listen
 Live captions
 Live pictures of your windows, and quick taps switch at once
-Loading controls…
 Local Security Policy
 Location
 Lock screen
@@ -379,7 +378,6 @@ Make it mine
 Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
-Measuring…
 Memory
 Memory is {}% full
 Memory nearly full

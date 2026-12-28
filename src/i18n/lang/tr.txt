@@ -230,7 +230,6 @@ Light	Açık
 Line on Show desktop	“Masaüstünü göster” çizgisi
 Links	Bağlantılar
 Live captions	Canlı altyazılar
-Loading controls…	Denetimler yükleniyor…
 Location	Konum
 Lock screen	Kilit ekranı
 Looking outside…	Hava durumu alınıyor…
@@ -242,7 +241,6 @@ Main screen	Ana ekran
 Make it…	Dönüştür…
 Make them… (one PDF for all)	Dönüştür… (hepsi tek PDF)
 Maximised and snapped windows stop below it	Büyütülmüş ve kenara yaslanmış pencereler adanın altında başlar
-Measuring…	Ölçülüyor…
 Memory	Bellek
 Microphone	Mikrofon
 Microphone in use	Mikrofon kullanımda

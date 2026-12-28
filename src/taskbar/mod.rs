@@ -1567,6 +1567,10 @@ impl Host {
         }
         self.hover = new;
         self.tip.hide();
+        if part.is_some_and(|h| h == BarHit::Clock || now::opens_quick(h)) {
+            // About to open quick settings: have them read by then.
+            crate::controls::lanes::Shared::global().first_look(&self.tx);
+        }
         if new.is_some() {
             // Hover tracking ends with each hover: armed again per part.
             track_leave(self.bars[i].hwnd, TME_HOVER | TME_LEAVE);

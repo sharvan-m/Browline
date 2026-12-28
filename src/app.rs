@@ -757,6 +757,10 @@ impl App {
         app.resize_content()?;
         taskbar::sync(&app.cfg.current, &app.dev, &app.tx);
         crate::lineup::sync(&app.cfg.current, &app.dev);
+        // Adjust and the dock's quick settings open filled in.
+        if app.cfg.current.taskbar.enabled || app.panels.iter().any(|p| p.id() == PanelId::Controls) {
+            crate::controls::lanes::Shared::global().first_look_later(&app.tx);
+        }
         app.update_foreground_watch();
         app.presence = app.compute_presence();
         app.place(app.rest_size(), false)?;

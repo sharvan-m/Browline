@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice の処理に時間がかかりすぎまし
 Light	ライト
 Links	リンク
 Live captions	ライブ キャプション
-Loading controls…	コントロールを読み込み中…
 Location	位置情報
 Lock screen	ロック画面
 Looking outside…	天気を取得中…
@@ -229,7 +228,6 @@ Magnifier	拡大鏡
 Main screen	メイン画面
 Make it…	変換先…
 Make them… (one PDF for all)	変換先…（PDF は 1 つにまとめます）
-Measuring…	測定中…
 Memory	メモリ
 Microphone	マイク
 Microphone in use	マイク使用中

@@ -1,14 +1,18 @@
 //! The Adjust tab: two thick sliders with their names inside them, every
 //! switch at once as round buttons, and the sound's device, the battery and
 //! Windows' settings underneath. The work
-//! runs on a service thread that exists only while the tab is open.
+//! runs in lanes (`lanes`) that exist only while the tab is open. A control
+//! whose lane has not answered yet stands in its place, still and pale.
+
+use std::sync::Arc;
 
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::access::AccessItem;
 use super::bluetooth;
+use super::lanes::{Lane, Service, Shared};
 use super::project::{self, ProjectMode};
-use super::service::{ControlAction, ControlsState, DetailKind, Service};
+use super::service::{ControlAction, ControlsState, DetailKind};
 use super::system::KEYS_CAST;
 use crate::i18n::{tr, trf};
 use crate::config::{Rgba, Theme};
@@ -254,12 +258,14 @@ fn detail_kind_of(id: TileId) -> Option<DetailKind> {
     })
 }
 
-/// How a tile looks: on (accent), off, or not on this PC (greyed).
+/// How a tile looks: on (accent), off, not on this PC (greyed), or not
+/// known yet (in its place, but pale).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TileState {
     On,
     Off,
     Missing,
+    Waiting,
 }
 
 /// What clicking a tile does.
@@ -370,10 +376,11 @@ pub fn merged(mut incoming: ControlsState, dragging: Option<(Slider, f32)>) -> C
     incoming
 }
 
-fn switch(v: Option<bool>) -> TileState {
+fn switch(v: Option<bool>, waiting: bool) -> TileState {
     match v {
         Some(true) => TileState::On,
         Some(false) => TileState::Off,
+        None if waiting => TileState::Waiting,
         None => TileState::Missing,
     }
 }
@@ -384,23 +391,21 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
     let named = st.bt_connected.as_ref().map(|(name, _)| (name.clone(), None));
     let t = |id, glyph, label: &str, state, kind| TileSpec { id, glyph, label: label.to_string(), state, kind };
     let wifi_label = st.wifi_name.as_deref().filter(|_| st.wifi == Some(true)).unwrap_or(tr("Wi-Fi"));
-    let mic = match st.mic_muted {
-        Some(m) => switch(Some(!m)),
-        None => TileState::Missing,
-    };
+    let switch = |v, lane| switch(v, st.waiting.has(lane));
+    let captions = Some(st.live_captions).filter(|_| !st.waiting.has(Lane::Switches));
     vec![
-        t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
-        t(TileId::Bluetooth, '\u{E702}', &bluetooth::tile_label(st.bluetooth, named.as_ref(), tr("Bluetooth")), switch(st.bluetooth), TileKind::Split),
-        t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
+        t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi, Lane::Radios), TileKind::Split),
+        t(TileId::Bluetooth, '\u{E702}', &bluetooth::tile_label(st.bluetooth, named.as_ref(), tr("Bluetooth")), switch(st.bluetooth, Lane::Radios), TileKind::Split),
+        t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane, Lane::Radios), TileKind::Switch),
         t(TileId::Accessibility, '\u{E776}', tr("Accessibility"), TileState::Off, TileKind::Open(true)),
-        t(TileId::EnergySaver, '\u{EC0A}', tr("Energy saver"), switch(st.energy_saver), TileKind::Switch),
-        t(TileId::LiveCaptions, '\u{ED1E}', tr("Live captions"), switch(Some(st.live_captions)), TileKind::Switch),
-        t(TileId::NightLight, '\u{E708}', tr("Night light"), switch(st.night_light), TileKind::Switch),
-        t(TileId::Hotspot, '\u{E704}', tr("Mobile hotspot"), switch(st.hotspot), TileKind::Switch),
-        t(TileId::Nearby, '\u{E72D}', tr("Nearby sharing"), switch(st.nearby), TileKind::Switch),
+        t(TileId::EnergySaver, '\u{EC0A}', tr("Energy saver"), switch(st.energy_saver, Lane::Switches), TileKind::Switch),
+        t(TileId::LiveCaptions, '\u{ED1E}', tr("Live captions"), switch(captions, Lane::Switches), TileKind::Switch),
+        t(TileId::NightLight, '\u{E708}', tr("Night light"), switch(st.night_light, Lane::Switches), TileKind::Switch),
+        t(TileId::Hotspot, '\u{E704}', tr("Mobile hotspot"), switch(st.hotspot, Lane::Hotspot), TileKind::Switch),
+        t(TileId::Nearby, '\u{E72D}', tr("Nearby sharing"), switch(st.nearby, Lane::Switches), TileKind::Switch),
         t(TileId::Cast, '\u{EC15}', tr("Cast"), TileState::Off, TileKind::Open(true)),
         t(TileId::Project, '\u{EBC6}', tr("Project"), TileState::Off, TileKind::Open(true)),
-        t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, tr("Microphone"), mic, TileKind::Switch),
+        t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, tr("Microphone"), switch(st.mic_muted.map(|m| !m), Lane::Sound), TileKind::Switch),
     ]
 }
 
@@ -410,7 +415,8 @@ fn present_first(mut all: Vec<TileSpec>) -> Vec<TileSpec> {
     all
 }
 
-/// The service call for flipping a tile, and the new value to show.
+/// The service call for flipping a tile, and the new value to show. None:
+/// the PC doesn't have it, or its value isn't known yet.
 fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
     fn toggle(v: &mut Option<bool>) -> Option<bool> {
         let on = !(*v)?;
@@ -426,6 +432,7 @@ fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
         TileId::Nearby => ControlAction::Nearby(toggle(&mut st.nearby)?),
         TileId::EnergySaver => ControlAction::EnergySaver(toggle(&mut st.energy_saver)?),
         TileId::Mic => ControlAction::MicMute(toggle(&mut st.mic_muted)?),
+        TileId::LiveCaptions if st.waiting.has(Lane::Switches) => return None,
         TileId::LiveCaptions => {
             st.live_captions = !st.live_captions;
             ControlAction::LiveCaptions(st.live_captions)
@@ -478,9 +485,14 @@ fn fade(c: Rgba, a: u8) -> Rgba {
 }
 
 pub struct ControlsPanel {
+    shared: Arc<Shared>,
     service: Option<Service>,
     open: bool,
-    state: Option<ControlsState>,
+    state: ControlsState,
+    /// It opened before everything was known: what turns out to be missing
+    /// stays in its place until the next time, rather than making the
+    /// others jump.
+    still: bool,
     dragging: Option<(Slider, f32)>,
     last_send: Option<u64>,
     outputs_open: bool,
@@ -495,10 +507,16 @@ pub struct ControlsPanel {
 
 impl ControlsPanel {
     pub fn new() -> Self {
+        Self::with(Shared::global())
+    }
+
+    pub fn with(shared: Arc<Shared>) -> Self {
         ControlsPanel {
+            shared,
             service: None,
             open: false,
-            state: None,
+            state: ControlsState::unknown(),
+            still: false,
             dragging: None,
             last_send: None,
             outputs_open: false,
@@ -518,7 +536,7 @@ impl ControlsPanel {
     }
 
     fn slide(&mut self, s: Slider, f: f32, done: bool) -> bool {
-        let Some(st) = &mut self.state else { return false };
+        let st = &mut self.state;
         let action = match s {
             Slider::Volume => match st.volume {
                 Some((_, muted)) => {
@@ -549,7 +567,7 @@ impl ControlsPanel {
 
     fn pick_output(&mut self, i: usize) -> bool {
         self.outputs_open = false;
-        let Some(st) = &mut self.state else { return true };
+        let st = &mut self.state;
         let Some(id) = st.outputs.get(i).map(|o| o.id.clone()) else { return true };
         for (n, o) in st.outputs.iter_mut().enumerate() {
             o.default = n == i;
@@ -561,7 +579,11 @@ impl ControlsPanel {
     fn draw_volume(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let (level, muted) = st.volume.unwrap_or((0.0, false));
         let has = st.volume.is_some();
-        let words = Pill { glyph: volume_glyph(level, muted), name: tr("Volume"), more: None, value: has.then(|| percent(level)) };
+        // Not known yet: no value, but its room is kept.
+        let waiting = !has && st.waiting.has(Lane::Sound);
+        let glyph = if waiting { GLYPH_VOLUME[3] } else { volume_glyph(level, muted) };
+        let value = if waiting { Some(String::new()) } else { has.then(|| percent(level)) };
+        let words = Pill { glyph, name: tr("Volume"), more: None, value };
         draw_pill(p, r, level, has && !muted, &words);
         if has {
             slider_hit(r, Slider::Volume, hits);
@@ -574,8 +596,9 @@ impl ControlsPanel {
         // With more than one screen it names the one it changes; a click on
         // that goes on to the next.
         let screen = st.screen.filter(|_| st.screens > 1).map(screen_name);
-        let name = if has { tr("Brightness") } else { tr("Not adjustable on this screen") };
-        let words = Pill { glyph: GLYPH_SUN, name, more: screen.as_deref(), value: st.brightness.map(percent) };
+        let waiting = !has && st.waiting.has(Lane::Screen);
+        let name = if has || waiting { tr("Brightness") } else { tr("Not adjustable on this screen") };
+        let words = Pill { glyph: GLYPH_SUN, name, more: screen.as_deref(), value: if waiting { Some(String::new()) } else { st.brightness.map(percent) } };
         draw_pill(p, r, st.brightness.unwrap_or(0.0), true, &words);
         if has {
             slider_hit(r, Slider::Brightness, hits);
@@ -631,7 +654,7 @@ impl ControlsPanel {
         p.text(tr("Volume per app"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
         hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowApps), drag: false });
         let body = RectF { x: r.x + 14.0, y: head.y + head.h + 4.0, w: r.w - 28.0, h: (r.h - head.h - 14.0).max(0.0) };
-        if st.apps.is_empty() {
+        if st.apps.is_empty() && !st.waiting.has(Lane::Sound) {
             let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
             return p.text(tr("No app is playing sound"), RectF { h: ROW_H, ..body }, &t);
         }
@@ -662,11 +685,14 @@ impl ControlsPanel {
     fn draw_footer(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let ground = fade(theme.text, 0x14);
-        let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
+        let none = if st.waiting.has(Lane::Sound) { "" } else { tr("No output device") };
+        let name = st.outputs.iter().find(|o| o.default).map_or(none, |o| o.name.as_str());
         let t = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
         let more = st.outputs.len() > 1;
         let side = 36.0 + if more { 26.0 } else { 14.0 };
-        let out = RectF { w: (p.text_width(name, &t).ceil() + side).min(OUTPUT_W), ..r };
+        // Drawn before the name was known, it keeps its width.
+        let w = if self.still { OUTPUT_W } else { (p.text_width(name, &t).ceil() + side).min(OUTPUT_W) };
+        let out = RectF { w, ..r };
         p.round_rect(out, r.h / 2.0, ground);
         p.icon(GLYPH_SPEAKERS, RectF { x: out.x + 10.0, w: 20.0, ..out }, 13.0, theme.subtext);
         p.text(name, RectF { x: out.x + 36.0, w: out.w - side, ..out }, &t);
@@ -686,7 +712,7 @@ impl ControlsPanel {
         let mut end = gear.x - TILE_GAP;
         // Batteries as rings: the PC's, and the connected device's.
         let mine = st.battery.map(|(pct, plugged)| (if plugged { GLYPH_BOLT } else { GLYPH_LAPTOP }, pct, plugged));
-        let theirs = st.bt_connected.as_ref().and_then(|(_, pct)| *pct).map(|pct| (GLYPH_BLUETOOTH, pct, false));
+        let theirs = st.bt_connected.as_ref().filter(|_| st.bluetooth == Some(true)).and_then(|(_, pct)| *pct).map(|pct| (GLYPH_BLUETOOTH, pct, false));
         for (glyph, pct, plugged) in [mine, theirs].into_iter().flatten() {
             let words = format!("{pct}%");
             let w = p.text_width(&words, &t).ceil() + 2.0;
@@ -720,7 +746,7 @@ impl ControlsPanel {
     }
 
     fn toggle_app_mute(&mut self, i: usize) -> bool {
-        let Some(st) = &mut self.state else { return false };
+        let st = &mut self.state;
         let Some(app) = st.apps.get_mut(i) else { return false };
         app.muted = !app.muted;
         let a = ControlAction::AppMute(app.key.clone(), app.muted);
@@ -730,7 +756,7 @@ impl ControlsPanel {
 
     /// A row click on an in-island page.
     fn row_action(&mut self, a: &CtlAction) -> bool {
-        let Some(st) = &mut self.state else { return false };
+        let st = &mut self.state;
         let out = match a {
             CtlAction::WifiRow(i) => st.networks.get(*i).map(|n| {
                 self.pending = Some(n.ssid.clone());
@@ -849,7 +875,10 @@ impl ControlsPanel {
 
     /// The height it needs now: an open list only that of its rows.
     pub fn tall(&self) -> f32 {
-        let Some(st) = self.state.as_ref().filter(|_| self.detail.is_none()) else { return Self::TALL };
+        if self.detail.is_some() {
+            return Self::TALL;
+        }
+        let st = &self.state;
         let list = if self.apps_open {
             40.0 + if st.apps.is_empty() { ROW_H } else { st.apps.len() as f32 * APP_ROW_H + 6.0 }
         } else if self.outputs_open {
@@ -862,9 +891,10 @@ impl ControlsPanel {
 
     /// The same as the tab, for a narrow panel.
     pub fn draw_tall(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
-        let Some(st) = self.state.clone().filter(|_| self.detail.is_none() && !self.apps_open && !self.outputs_open) else {
+        if self.detail.is_some() || self.apps_open || self.outputs_open {
             return self.draw_all(p, area, hits);
-        };
+        }
+        let st = self.state.clone();
         let volume = RectF { h: PILL_H, ..area };
         let brightness = RectF { y: volume.y + PILL_H + GAP, ..volume };
         self.draw_volume(p, volume, &st, hits);
@@ -879,12 +909,14 @@ impl ControlsPanel {
     pub fn start(&mut self, tx: &crate::events::EventSender) {
         self.open = true;
         if self.service.is_none() {
-            self.service = Some(Service::start(tx.clone()));
+            self.state = self.shared.state();
+            self.still = self.state.waiting.any();
+            self.service = Some(Service::start(&self.shared, tx));
         }
     }
 
     fn draw_tiles(&self, p: &mut Painter, r: RectF, st: &ControlsState, columns: usize, hits: &mut Vec<HitRegion>) {
-        let all = present_first(tiles(st));
+        let all = if self.still { tiles(st) } else { present_first(tiles(st)) };
         for (t, cell) in all.iter().zip(tile_cells(r, all.len(), columns)) {
             draw_tile(p, cell, t, hits);
         }
@@ -1057,7 +1089,7 @@ fn draw_pill(p: &mut Painter, r: RectF, value: f32, live: bool, words: &Pill) {
             p.text(v, RectF { x: r.x + r.w - PERCENT_W, w: PERCENT_W - 12.0, ..r }, &TextStyle { size: 12.5, weight: 600, color: ink, align: Align::Right, ..TextStyle::default() });
         }
     };
-    let off = if words.value.is_some() { theme.text } else { theme.subtext };
+    let off = if words.value.as_ref().is_some_and(|v| !v.is_empty()) { theme.text } else { theme.subtext };
     let split = (r.w * value.clamp(0.0, 1.0)).round();
     p.push_clip(RectF { x: r.x + split, w: r.w - split, ..r });
     write(p, off);
@@ -1092,9 +1124,10 @@ fn draw_slider(p: &mut Painter, bar: RectF, value: f32, live: bool, which: Slide
 /// button switches and the name opens the page.
 fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
-    let live = t.state != TileState::Missing;
+    let live = matches!(t.state, TileState::On | TileState::Off);
     const ARROW: f32 = 11.0;
-    let arrow = live && matches!(t.kind, TileKind::Split | TileKind::Open(true));
+    // Its arrow comes with it, so that the name keeps its place.
+    let arrow = t.state != TileState::Missing && matches!(t.kind, TileKind::Split | TileKind::Open(true));
     let st = TextStyle { size: 11.0, weight: if t.state == TileState::On { 600 } else { 400 }, ..TextStyle::default() };
     let room = cell.w - 4.0 - if arrow { ARROW } else { 0.0 };
     // A long name goes on in a second line where there is height for one.
@@ -1107,6 +1140,7 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
     let (bg, fg) = match t.state {
         TileState::On => (theme.accent, p.ink_on(theme.accent)),
         TileState::Off => (fade(theme.text, 0x1C), theme.text),
+        TileState::Waiting => (fade(theme.text, 0x14), fade(theme.subtext, 0x80)),
         TileState::Missing => (fade(theme.text, 0x0A), fade(theme.subtext, 0x60)),
     };
     p.round_rect(face, TILE_ROUND / 2.0, bg);
@@ -1117,6 +1151,7 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
     let color = match t.state {
         TileState::On => theme.text,
         TileState::Off => theme.subtext,
+        TileState::Waiting => fade(theme.subtext, 0xA0),
         TileState::Missing => fade(theme.subtext, 0x70),
     };
     let longest = match rest {
@@ -1154,10 +1189,7 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
 
 impl ControlsPanel {
     fn draw_all(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
-        let Some(st) = self.state.clone() else {
-            let t = TextStyle { size: 12.5, color: p.theme.subtext, align: Align::Center, ..TextStyle::default() };
-            return p.text(tr("Loading controls…"), area, &t);
-        };
+        let st = self.state.clone();
         if let Some(kind) = self.detail {
             return self.draw_detail(p, area, kind, &st, hits);
         }
@@ -1188,7 +1220,7 @@ impl ControlsPanel {
                 self.outputs_open = !self.outputs_open;
                 if self.outputs_open {
                     // Bring a default device far down the list into view immediately.
-                    let idx = self.state.as_ref().and_then(|s| s.outputs.iter().position(|o| o.default)).unwrap_or(0);
+                    let idx = self.state.outputs.iter().position(|o| o.default).unwrap_or(0);
                     let step = OUTPUT_ROW_H + OUTPUT_GAP;
                     self.outputs_scroll = if idx >= 5 { (idx.saturating_sub(3)) as f32 * step } else { 0.0 };
                 }
@@ -1207,7 +1239,7 @@ impl ControlsPanel {
                 false
             }
             CtlAction::SpeakerMute => {
-                let Some(st) = &mut self.state else { return false };
+                let st = &mut self.state;
                 let Some(v) = st.volume.as_mut() else { return false };
                 v.1 = !v.1;
                 let a = ControlAction::SpeakerMute(v.1);
@@ -1215,7 +1247,7 @@ impl ControlsPanel {
                 true
             }
             CtlAction::Toggle(id) => {
-                let Some(st) = &mut self.state else { return false };
+                let st = &mut self.state;
                 let Some(a) = flip(st, *id) else { return false };
                 self.act(a);
                 true
@@ -1238,7 +1270,7 @@ impl ControlsPanel {
                 false
             }
             CtlAction::Help => {
-                let help = self.detail.zip(self.state.as_ref()).and_then(|(kind, st)| detail_help(kind, st));
+                let help = self.detail.and_then(|kind| detail_help(kind, &self.state));
                 if let Some((_, page)) = help {
                     self.act(ControlAction::Open(page));
                 }
@@ -1275,33 +1307,37 @@ impl ControlsPanel {
     pub fn take(&mut self, e: &AppEvent) -> bool {
         match e {
             AppEvent::Controls(s) => {
-                if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
-                    return false;
+                let before = (self.state.clone(), self.pending.is_some());
+                let mut new = self.state.clone();
+                for l in Lane::ALL {
+                    if !self.service.as_ref().is_some_and(|v| v.is_old(s, l)) {
+                        new.take_lane(l, s.clone());
+                        if l == Lane::Pages {
+                            self.pending = None;
+                        }
+                    }
                 }
-                self.pending = None;
-                self.state = Some(merged(s.clone(), self.dragging));
-                if !self.open {
-                    // That was only the first look (`on_near`).
-                    self.service = None;
-                }
-                self.open
+                new.error = s.error.clone();
+                self.state = merged(new, self.dragging);
+                self.open && before != (self.state.clone(), self.pending.is_some())
             }
             AppEvent::Volume { level, muted, .. } => {
-                let Some(st) = &mut self.state else { return false };
+                self.shared.note(|st| st.volume = Some((*level, *muted)));
                 if !matches!(self.dragging, Some((Slider::Volume, _))) {
-                    st.volume = Some((*level, *muted));
+                    self.state.volume = Some((*level, *muted));
                 }
                 true
             }
             AppEvent::MicMuted(m) => {
-                let Some(st) = &mut self.state else { return false };
-                st.mic_muted = Some(*m);
+                self.shared.note(|st| st.mic_muted = Some(*m));
+                self.state.mic_muted = Some(*m);
                 true
             }
             AppEvent::Brightness(b) => {
-                let Some(st) = &mut self.state else { return false };
+                let level = f32::from(*b) / 100.0;
+                self.shared.note(|st| st.brightness = Some(level));
                 if !matches!(self.dragging, Some((Slider::Brightness, _))) {
-                    st.brightness = Some(f32::from(*b) / 100.0);
+                    self.state.brightness = Some(level);
                 }
                 true
             }
@@ -1317,15 +1353,13 @@ impl Panel for ControlsPanel {
 
     #[cfg(test)]
     fn waits(&self) -> bool {
-        self.state.is_none()
+        self.state.waiting.any()
     }
 
-    /// The first look at the devices takes a while; later openings show what
-    /// was there last until the new one comes.
+    /// The first look, if it hasn't been taken yet; openings show what was
+    /// there last until something new comes.
     fn on_near(&mut self, ctx: &mut Ctx) {
-        if self.state.is_none() && self.service.is_none() {
-            self.service = Some(Service::start(ctx.tx.clone()));
-        }
+        self.shared.first_look(ctx.tx);
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
@@ -1333,9 +1367,10 @@ impl Panel for ControlsPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
-        // Dropping the service ends its thread.
+        // Dropping the service ends its lanes.
         self.service = None;
         self.open = false;
+        self.still = false;
         self.dragging = None;
         self.last_send = None;
         self.outputs_open = false;
@@ -1386,10 +1421,14 @@ fn app_row_rects(body: RectF, y: f32) -> (RectF, RectF) {
 
 #[cfg(test)]
 impl ControlsPanel {
+    pub fn now(&self) -> &ControlsState {
+        &self.state
+    }
+
     /// With made-up devices, for the pictures.
     pub fn made_up() -> Self {
         let mut c = ControlsPanel::new();
-        c.state = Some(ControlsState {
+        c.state = ControlsState {
             volume: Some((0.62, false)),
             brightness: Some(0.8),
             bluetooth: Some(true),
@@ -1406,7 +1445,7 @@ impl ControlsPanel {
             wifi_name: Some("Home".into()),
             apps: [("Browser", 0.8), ("Music", 0.55), ("Chat", 0.3)].map(|(n, l)| crate::controls::audio::AppVolume { key: n.into(), name: n.into(), level: l, muted: false, active: true }).to_vec(),
             ..ControlsState::default()
-        });
+        };
         c
     }
 }
@@ -1610,11 +1649,10 @@ mod tests {
     fn picture_controls() {
         let mut c = ControlsPanel::made_up();
         crate::ui::painter::shot::tab(PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
-        if let Some(st) = &mut c.state {
-            (st.volume, st.brightness, st.screens) = (Some((0.3, true)), Some(0.12), 2);
-            (st.battery, st.bt_connected) = (Some((58, true)), Some(("Headphones".into(), Some(15))));
-            (st.screen, st.hotspot) = (Some(crate::controls::display::Screen::BuiltIn), None);
-        }
+        let st = &mut c.state;
+        (st.volume, st.brightness, st.screens) = (Some((0.3, true)), Some(0.12), 2);
+        (st.battery, st.bt_connected) = (Some((58, true)), Some(("Headphones".into(), Some(15))));
+        (st.screen, st.hotspot) = (Some(crate::controls::display::Screen::BuiltIn), None);
         crate::ui::painter::shot::tab_as("tab-controls-two", PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
         crate::i18n::set(crate::i18n::Lang::De);
         crate::ui::painter::shot::tab_as("tab-controls-de", PanelId::Controls, |p, area, hits| c.draw(p, area, hits));
@@ -1625,7 +1663,7 @@ mod tests {
     #[test]
     fn a_pc_without_any_of_it_shows_grey_tiles_that_do_nothing() {
         let mut c = ControlsPanel::new();
-        c.state = Some(ControlsState { volume: Some((0.4, false)), ..ControlsState::default() });
+        c.state = ControlsState { volume: Some((0.4, false)), ..ControlsState::default() };
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("controls-bare", 528, 268, |p| c.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 268.0 }, &mut hits));
         let has = |a: CtlAction| hits.iter().any(|h| matches!(&h.action, Action::Ctl(b) if *b == a));
@@ -1634,7 +1672,7 @@ mod tests {
         }
         assert!(has(CtlAction::Toggle(TileId::LiveCaptions)));
         // What there is fills the first places.
-        let order = present_first(tiles(c.state.as_ref().unwrap()));
+        let order = present_first(tiles(&c.state));
         let ids: Vec<TileId> = order.iter().take(5).map(|t| t.id).collect();
         assert_eq!(ids, [TileId::Accessibility, TileId::LiveCaptions, TileId::Cast, TileId::Project, TileId::Wifi]);
     }
@@ -1644,7 +1682,7 @@ mod tests {
         let (v, b) = top_pills(RectF { x: 0.0, y: 0.0, w: 482.0, h: PILL_H });
         assert_eq!((v.h, v.w, b.x - v.x - v.w), (b.h, b.w, GAP));
         let mut c = ControlsPanel::new();
-        c.state = Some(state());
+        c.state = state();
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("controls-hits", 500, 218, |p| c.draw(p, RectF { x: 0.0, y: 0.0, w: 500.0, h: 218.0 }, &mut hits));
         let at = |x, y| crate::ui::hit::hit_test(&hits, x, y).map(|h| h.action.clone());
@@ -1674,11 +1712,11 @@ mod tests {
         let mut hits = Vec::new();
         let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 268.0 };
         let switch = |hits: &Vec<HitRegion>| hits.iter().any(|h| matches!(&h.action, Action::Ctl(CtlAction::SwitchScreen)));
-        c.state = Some(ControlsState { brightness: Some(0.5), screen: Some(Screen::BuiltIn), screens: 1, ..state() });
+        c.state = ControlsState { brightness: Some(0.5), screen: Some(Screen::BuiltIn), screens: 1, ..state() };
         crate::ui::painter::shot::take("controls-one-screen", 528, 268, |p| c.draw(p, area, &mut hits));
         assert!(!switch(&hits));
         hits.clear();
-        c.state = Some(ControlsState { brightness: Some(0.5), screen: Some(Screen::External(0)), screens: 2, ..state() });
+        c.state = ControlsState { brightness: Some(0.5), screen: Some(Screen::External(0)), screens: 2, ..state() };
         crate::ui::painter::shot::take("controls-two-screens", 528, 268, |p| c.draw(p, area, &mut hits));
         assert!(switch(&hits));
         assert_eq!(screen_name(Screen::External(1)), "Screen 2");
@@ -1695,7 +1733,7 @@ mod tests {
     fn five_outputs_fit_at_once_and_more_scroll_into_reach() {
         let out = |i| crate::controls::audio::Output { id: format!("id-{i}"), name: format!("Device {i}"), default: i == 6 };
         let mut c = ControlsPanel::new();
-        c.state = Some(ControlsState { outputs: (0..7).map(out).collect(), ..state() });
+        c.state = ControlsState { outputs: (0..7).map(out).collect(), ..state() };
         c.outputs_open = true;
         let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 268.0 };
         let mut hits = Vec::new();
@@ -1729,7 +1767,7 @@ mod tests {
             active: false,
         };
         let mut c = ControlsPanel::new();
-        c.state = Some(ControlsState { apps: vec![app("a.exe", "Alpha", false), app("b.exe", "Beta", true)], ..state() });
+        c.state = ControlsState { apps: vec![app("a.exe", "Alpha", false), app("b.exe", "Beta", true)], ..state() };
         c.apps_open = true;
         let area = RectF { x: 0.0, y: 0.0, w: crate::layout::OPEN_WIDTH_MIN, h: 268.0 };
         let mut hits = Vec::new();
@@ -1739,9 +1777,9 @@ mod tests {
 
         // Toggle muting optimistically and safely ignore out-of-bounds indices.
         assert!(c.toggle_app_mute(0));
-        assert!(c.state.as_ref().unwrap().apps[0].muted);
+        assert!(c.state.apps[0].muted);
         assert!(c.toggle_app_mute(1));
-        assert!(!c.state.as_ref().unwrap().apps[1].muted);
+        assert!(!c.state.apps[1].muted);
         assert!(!c.toggle_app_mute(99));
     }
 }

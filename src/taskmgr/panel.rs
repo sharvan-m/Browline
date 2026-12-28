@@ -495,6 +495,25 @@ impl TaskPanel {
         tiles
     }
 
+    /// Before the first measuring: everything in its place, without numbers.
+    fn draw_waiting(&self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        let quiet = faint(p.theme.text, 0x0E);
+        let meters = [Meter::Processor, Meter::Memory, Meter::Graphics, Meter::Disk, Meter::Internet];
+        let n = meters.len() as f32;
+        let w = (area.w - GAP * (n - 1.0)) / n;
+        for (i, meter) in meters.into_iter().enumerate() {
+            let r = RectF { x: area.x + i as f32 * (w + GAP), w, h: METER_H, ..area };
+            draw_tile(p, r, &Tile { meter, value: String::new(), more: String::new(), percent: None }, false);
+        }
+        let head = RectF { y: area.y + METER_H + 12.0, h: LIST_HEAD_H, ..area };
+        self.draw_list_head(p, head, hits);
+        let mut y = head.y + LIST_HEAD_H + 6.0;
+        while y + ROW_H <= area.y + area.h {
+            p.round_rect(RectF { y: y + 2.0, h: ROW_H - 4.0, ..area }, 8.0, quiet);
+            y += ROW_H;
+        }
+    }
+
     /// One meter's last minutes, in place of the apps.
     fn draw_look(&self, p: &mut Painter, r: RectF, t: &Tile, s: &SystemSample) {
         let theme = p.theme.clone();
@@ -706,11 +725,7 @@ impl Panel for TaskPanel {
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let Some(s) = self.sample.clone() else {
-            let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr("Measuring…"), area, &st);
-            return;
-        };
+        let Some(s) = self.sample.clone() else { return self.draw_waiting(p, area, hits) };
         let tiles = self.tiles(&s);
         let n = tiles.len() as f32;
         let w = (area.w - GAP * (n - 1.0)) / n;

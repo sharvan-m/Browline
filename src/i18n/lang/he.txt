@@ -232,7 +232,6 @@ Light	בהיר
 Line on Show desktop	קו ב"הצג את שולחן העבודה"
 Links	קישורים
 Live captions	כתוביות חיות
-Loading controls…	טוען פקדים…
 Local Security Policy	מדיניות אבטחה מקומית
 Location	מיקום
 Lock screen	מסך נעילה
@@ -245,7 +244,6 @@ Main screen	המסך הראשי
 Make it…	המר ל…
 Make them… (one PDF for all)	המר ל… (PDF אחד לכולם)
 Maximised and snapped windows stop below it	חלונות מוגדלים ומוצמדים נעצרים מתחתיו
-Measuring…	מודד…
 Memory	זיכרון
 Microphone	מיקרופון
 Microphone in use	המיקרופון בשימוש

@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice 耗时过长
 Light	浅色
 Links	链接
 Live captions	实时辅助字幕
-Loading controls…	正在加载控件…
 Location	位置
 Lock screen	锁屏界面
 Looking outside…	正在获取天气…
@@ -229,7 +228,6 @@ Magnifier	放大镜
 Main screen	主屏幕
 Make it…	转换为…
 Make them… (one PDF for all)	转换为…（全部合成一个 PDF）
-Measuring…	正在测量…
 Memory	内存
 Microphone	麦克风
 Microphone in use	麦克风正在使用

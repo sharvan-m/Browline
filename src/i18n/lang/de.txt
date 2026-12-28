@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice hat zu lange gebraucht
 Light	Hell
 Links	Links
 Live captions	Liveuntertitel
-Loading controls…	Steuerelemente werden geladen…
 Location	Standort
 Lock screen	Sperrbildschirm
 Looking outside…	Blick nach draußen…
@@ -229,7 +228,6 @@ Magnifier	Bildschirmlupe
 Main screen	Hauptbildschirm
 Make it…	Umwandeln in…
 Make them… (one PDF for all)	Umwandeln in… (ein PDF für alle)
-Measuring…	Wird gemessen…
 Memory	Speicher
 Microphone	Mikrofon
 Microphone in use	Mikrofon wird verwendet

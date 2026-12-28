@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice가 너무 오래 걸렸습니다
 Light	밝게
 Links	링크
 Live captions	실시간 자막
-Loading controls…	컨트롤 불러오는 중…
 Location	위치
 Lock screen	잠금 화면
 Looking outside…	바깥 날씨 확인 중…
@@ -229,7 +228,6 @@ Magnifier	돋보기
 Main screen	기본 화면
 Make it…	변환 형식…
 Make them… (one PDF for all)	변환 형식… (모두 PDF 하나로)
-Measuring…	측정 중…
 Memory	메모리
 Microphone	마이크
 Microphone in use	마이크 사용 중

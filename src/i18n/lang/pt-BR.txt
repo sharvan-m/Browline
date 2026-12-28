@@ -218,7 +218,6 @@ LibreOffice took too long	O LibreOffice demorou demais
 Light	Claro
 Links	Links
 Live captions	Legenda ao vivo
-Loading controls…	Carregando controles…
 Location	Localização
 Lock screen	Tela de bloqueio
 Looking outside…	Olhando lá fora…
@@ -229,7 +228,6 @@ Magnifier	Lupa
 Main screen	Tela principal
 Make it…	Converter em…
 Make them… (one PDF for all)	Converter em… (um PDF para todas)
-Measuring…	Medindo…
 Memory	Memória
 Microphone	Microfone
 Microphone in use	Microfone em uso

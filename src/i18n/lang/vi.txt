@@ -221,7 +221,6 @@ Light	Sáng
 Line on Show desktop	Đường kẻ khi Hiện màn hình nền
 Links	Liên kết
 Live captions	Phụ đề trực tiếp
-Loading controls…	Đang tải các điều khiển…
 Location	Vị trí
 Lock screen	Màn hình khóa
 Looking outside…	Đang tải thông tin thời tiết…
@@ -232,7 +231,6 @@ Magnifier	Kính lúp
 Main screen	Màn hình chính
 Make it…	Chuyển sang…
 Make them… (one PDF for all)	Chuyển sang… (gộp thành một tệp PDF)
-Measuring…	Đang đo…
 Memory	Bộ nhớ
 Microphone	Micrô
 Microphone in use	Micrô đang được dùng

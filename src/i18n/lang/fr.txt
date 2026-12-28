@@ -218,7 +218,6 @@ LibreOffice took too long	LibreOffice a mis trop de temps
 Light	Clair
 Links	Liens
 Live captions	Sous-titres en direct
-Loading controls…	Chargement des contrôles…
 Location	Localisation
 Lock screen	Écran de verrouillage
 Looking outside…	Coup d'œil dehors…
@@ -229,7 +228,6 @@ Magnifier	Loupe
 Main screen	Écran principal
 Make it…	Convertir en…
 Make them… (one PDF for all)	Convertir en… (un seul PDF)
-Measuring…	Mesure…
 Memory	Mémoire
 Microphone	Microphone
 Microphone in use	Microphone utilisé
