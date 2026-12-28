@@ -216,6 +216,8 @@ enum Deferred {
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
     Number(usize, bool),
+    /// Win+A, for the dock's own quick settings.
+    WinA,
     /// What plays now, for the quick settings.
     Song(Option<now::Song>),
     /// The devices' state, the volume or the brightness, for them too.
@@ -433,7 +435,7 @@ fn run(job: Deferred) {
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
-        Deferred::Number(now::WIN_A, _) => slot.iter_mut().for_each(Host::on_win_a),
+        Deferred::WinA => slot.iter_mut().for_each(Host::on_win_a),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
         Deferred::Song(s) => slot.iter_mut().for_each(|h| h.on_song(s.clone())),
         Deferred::Controls(e) => slot.iter_mut().for_each(|h| h.on_controls(&e)),
@@ -529,6 +531,11 @@ pub fn on_song(live: Option<crate::panels::Live>) {
 /// A connected Bluetooth device's battery changed.
 pub fn on_devices() {
     run(Deferred::Devices);
+}
+
+/// Win+A was pressed, and the dock's own quick settings are to answer.
+pub fn on_win_a() {
+    run(Deferred::WinA);
 }
 
 /// The foreground window changed.
@@ -1237,7 +1244,6 @@ impl Host {
 
     /// Win+1 to 9 are reported to the first bar too.
     fn watch_numbers(&mut self) {
-        numkeys::take_win_a(self.mode == Mode::Real && self.own_now());
         let Some(b) = self.bars.first().filter(|_| self.mode == Mode::Real) else { return };
         match &self.number_keys {
             Some(k) => k.report_to(b.hwnd),
@@ -1457,7 +1463,6 @@ impl Host {
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_FRAME => self.bars[i].on_frame(&self.dev, &self.text, &self.theme, self.cfg.speed.pace()),
-            WM_APP_NUMBER if wp.0 == now::WIN_A => self.on_win_a(),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
             WM_APP_NET => self.on_net_news(wp.0),

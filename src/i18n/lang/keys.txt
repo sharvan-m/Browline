@@ -511,6 +511,7 @@ OK
 Ocean
 Of the words in the island, the dock and Settings
 Off
+Off: Win+A opens Windows' quick settings again
 Off: the Windows key still opens Start
 Off: white, as the other words
 Office couldn't be started
@@ -874,7 +875,7 @@ Weekday
 Weekly limit: {}% used
 Weekly limit: {}% used, resets {}
 Wet for the next hours
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'
 What comes in and what goes out, right now.
 What drops down from the island
 What is playing
@@ -906,6 +907,7 @@ Wi-Fi off
 Wi-Fi on
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
+Win+A opens Adjust
 Wind
 Windows
 Windows Security

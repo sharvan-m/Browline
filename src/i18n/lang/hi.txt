@@ -994,7 +994,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	आप�
 Once	एक बार
 Today at {}	आज {} बजे
 Tomorrow at {}	कल {} बजे
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	नेटवर्क, आवाज़ या बैटरी पर क्लिक और Win+A क्या खोलते हैं: Browline का अपना पैनल, आइलैंड या Windows का
 A button to find apps, files and more	ऐप, फ़ाइलें और बहुत कुछ खोजने का बटन
 Search opens	खोज खोलती है
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline की अपनी खोज, टाइप करने के लिए तैयार, या Windows की खोज; Win+S Windows का ही रहता है
@@ -1023,3 +1022,6 @@ How busy each is; a click opens Watch	दोनों कितने व्य�
 Both	दोनों
 Connected devices	कनेक्ट किए गए डिवाइस
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Bluetooth हेडफ़ोन, माउस और कीबोर्ड की बैटरी का घेरा, जो अपना स्तर बताते हैं
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	नेटवर्क, आवाज़ या बैटरी पर क्लिक क्या खोलता है: Browline का अपना पैनल, आइलैंड या Windows का
+Win+A opens Adjust	Win+A से “समायोजित करें” खुलता है
+Off: Win+A opens Windows' quick settings again	बंद: Win+A फिर से Windows की त्वरित सेटिंग खोलता है

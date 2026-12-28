@@ -994,7 +994,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	你固�
 Once	一次
 Today at {}	今天 {}
 Tomorrow at {}	明天 {}
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	点击网络、声音或电池以及 Win+A 打开：Browline 自己的面板、岛，或 Windows 的
 A button to find apps, files and more	用于查找应用、文件等的按钮
 Search opens	搜索打开
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline 自己的搜索，可直接输入，或 Windows 搜索；Win+S 仍归 Windows
@@ -1023,3 +1022,6 @@ How busy each is; a click opens Watch	各自的占用情况；点击打开“观
 Both	两者
 Connected devices	已连接的设备
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	用圆环显示会报告电量的蓝牙耳机、鼠标和键盘的电池
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	点击网络、声音或电池打开：Browline 自己的面板、岛，或 Windows 的
+Win+A opens Adjust	Win+A 打开“调节”
+Off: Win+A opens Windows' quick settings again	关闭：Win+A 重新打开 Windows 的快速设置

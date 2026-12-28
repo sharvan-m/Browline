@@ -995,7 +995,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	{} הא
 Once	פעם אחת
 Today at {}	היום ב-{}
 Tomorrow at {}	מחר ב-{}
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	מה פותחים לחיצה על הרשת, הקול או הסוללה ו-Win+A: הלוח של Browline, האי או זה של Windows
 A button to find apps, files and more	לחצן למציאת אפליקציות, קבצים ועוד
 Search opens	החיפוש פותח
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	החיפוש של Browline, מוכן להקלדה, או החיפוש של Windows; ‏Win+S נשאר של Windows
@@ -1024,3 +1023,6 @@ How busy each is; a click opens Watch	כמה כל אחד עמוס; לחיצה פ
 Both	שניהם
 Connected devices	התקנים מחוברים
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	טבעת לסוללה של אוזניות, עכברים ומקלדות Bluetooth שמדווחים על מצבם
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	מה פותחת לחיצה על הרשת, הקול או הסוללה: הלוח של Browline, האי או זה של Windows
+Win+A opens Adjust	Win+A פותח את ״כוונון״
+Off: Win+A opens Windows' quick settings again	כבוי: Win+A פותח שוב את ההגדרות המהירות של Windows

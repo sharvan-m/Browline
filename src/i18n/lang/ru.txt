@@ -994,7 +994,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	Ваш�
 Once	Один раз
 Today at {}	Сегодня в {}
 Tomorrow at {}	Завтра в {}
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Что открывают щелчок по сети, звуку или батарее и Win+A: панель Browline, остров или панель Windows
 A button to find apps, files and more	Кнопка для поиска приложений, файлов и другого
 Search opens	Поиск открывает
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Поиск Browline, готовый к вводу, или поиск Windows; Win+S остаётся за Windows
@@ -1023,3 +1022,6 @@ How busy each is; a click opens Watch	Насколько они загружен
 Both	Оба
 Connected devices	Подключённые устройства
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Кольцо заряда наушников, мышей и клавиатур Bluetooth, которые его сообщают
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	Что открывает щелчок по сети, звуку или батарее: панель Browline, остров или панель Windows
+Win+A opens Adjust	Win+A открывает «Настроить»
+Off: Win+A opens Windows' quick settings again	Выкл.: Win+A снова открывает быстрые настройки Windows

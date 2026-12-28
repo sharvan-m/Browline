@@ -215,6 +215,8 @@ pub struct IslandCfg {
     pub shape: Shape,
     /// The switch in Settings for a floating pill. Not there: as `shape` says.
     pub dynamic_island: Option<bool>,
+    /// Win+A opens Adjust instead of Windows' quick settings.
+    pub win_a: bool,
     pub collapsed_w: f32,
     pub collapsed_h: f32,
     pub expanded_w: f32,
@@ -285,6 +287,7 @@ impl Default for IslandCfg {
         Self {
             shape: Shape::Hanging,
             dynamic_island: None,
+            win_a: true,
             collapsed_w: 216.0,
             collapsed_h: 36.0,
             expanded_w: crate::layout::OPEN_WIDTH_MIN,

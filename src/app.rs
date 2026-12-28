@@ -280,6 +280,8 @@ pub struct App {
     press: Option<(f32, f32, Action)>,
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
+    /// Win+A is ours while this is there.
+    win_a: Option<taskbar::numkeys::WinA>,
     swipe: crate::ui::tabs::Swipe,
     tab_slide: TabSlide,
     /// Where the open tab's page was last drawn.
@@ -743,6 +745,7 @@ impl App {
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
+            win_a: None,
             swipe: Default::default(),
             tab_slide: TabSlide::default(),
             page_area: RectF::default(),
@@ -1000,9 +1003,14 @@ impl App {
     /// closes it when it was open as the button was pressed. Whether it is
     /// open now.
     fn turn_to(&mut self, id: PanelId, c: Click) -> bool {
+        self.turn(id, c, crate::ui::press::double_click_ms())
+    }
+
+    /// The same, with presses closer together than `double` counted as one.
+    fn turn(&mut self, id: PanelId, c: Click, double: u64) -> bool {
         let (began, late) = (std::time::Instant::now(), Self::now_ms().saturating_sub(c.at));
         let open = self.open_tab();
-        let want = self.turns.wants_open(id, open, c.at, crate::ui::press::double_click_ms());
+        let want = self.turns.wants_open(id, open, c.at, double);
         self.turns.acted(id, c.at, want);
         match (want, open == Some(id)) {
             (true, false) if !self.show_tab(id) => return false,
@@ -2072,6 +2080,41 @@ impl App {
         }
     }
 
+    /// Whether the dock's own quick settings are what Win+A opens.
+    fn docks_own(&self) -> bool {
+        self.cfg.current.taskbar.battery == config::BatteryOpens::Panel && taskbar::enabled()
+    }
+
+    fn can_adjust(&self) -> bool {
+        self.panels.iter().any(|p| p.id() == PanelId::Controls) && allows_island_action(self.paused, self.presence)
+    }
+
+    /// Win+A: Adjust, or close it. Each press counts, also a quick second one.
+    fn on_win_a(&mut self, at: u64) {
+        if self.picker.is_some() {
+            return;
+        }
+        if self.docks_own() {
+            taskbar::on_win_a();
+        } else if !self.can_adjust() {
+            // An app went fullscreen just now.
+            taskbar::numkeys::windows_win_a();
+        } else if self.turn(PanelId::Controls, Click { at, ..Click::default() }, 0) && !self.panels[self.active].holds_open() {
+            self.hold = Some(Hold::by_key(Self::now_ms()));
+        }
+    }
+
+    /// Takes Win+A, or leaves it to Windows: switched off, paused, or with
+    /// nothing of ours that could open.
+    fn update_win_a(&mut self) {
+        let want = self.cfg.current.island.win_a && !cfg!(test) && (self.can_adjust() || self.docks_own() && !self.paused);
+        if !want {
+            self.win_a = None;
+        } else if self.win_a.is_none() {
+            self.win_a = taskbar::numkeys::WinA::start(self.tx.clone()).inspect_err(|e| log::debug(&format!("Win+A: {e}"))).ok();
+        }
+    }
+
     /// Show the calendar instead of an empty Music tab.
     fn pick_first_tab(&mut self) {
         let at = |id| self.panels.iter().position(|p| p.id() == id);
@@ -2280,6 +2323,7 @@ impl App {
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls(c) => self.open_controls(c),
+            AppEvent::WinA(at) => self.on_win_a(at),
             AppEvent::OpenSearch(c) => self.open_search(c),
             AppEvent::OpenWatch(c) => self.open_watch(c),
             AppEvent::Batteries => taskbar::on_devices(),
@@ -2571,6 +2615,7 @@ impl App {
         let show = !self.paused && self.presence != Presence::Hidden;
         self.sync_closed_input(!self.shrinking);
         self.update_volume_keys();
+        self.update_win_a();
         let _ = self.visual.set_visible(show);
         unsafe {
             let _ = ShowWindow(self.hwnd(), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });

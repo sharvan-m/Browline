@@ -29,8 +29,6 @@ use crate::ui::hit::{Action, HitRegion, drag_action, hit_test};
 use crate::ui::lens;
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-/// What `WM_APP_NUMBER` says for Win+A: no app has this number.
-pub const WIN_A: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NowKind {
@@ -219,7 +217,7 @@ impl Host {
     pub(super) fn on_win_a(&mut self) {
         let opened = self.main_bar().is_some_and(|i| self.toggle_now(i, NowKind::Quick, None));
         if !opened {
-            send_keys(&[VK_LWIN.0, u16::from(b'A')]);
+            super::numkeys::windows_win_a();
         }
     }
 

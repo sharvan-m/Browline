@@ -585,7 +585,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("IME mode"), k!("Whether a Chinese, Japanese or Korean keyboard types its own letters or English"), toggle("taskbar", "ime", |c| c.taskbar.ime)),
                 row(
                     k!("Quick settings"),
-                    k!("What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'"),
+                    k!("What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'"),
                     Control::Choice {
                         table: "taskbar",
                         key: "battery",
@@ -668,6 +668,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SEARCH_KEYS, c.search.key),
                         },
                     ).apart(),
+                    row(k!("Win+A opens Adjust"), k!("Off: Win+A opens Windows' quick settings again"), toggle("island", "win_a", |c| c.island.win_a)),
                     row(
                         k!("Screenshot key"),
                         k!("Pick an area or a window, from any app"),

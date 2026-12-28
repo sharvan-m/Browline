@@ -125,6 +125,8 @@ pub enum AppEvent {
     Run(crate::window::tray::TrayCommand),
     /// The dock's battery was clicked: open the notch's Quick Controls.
     OpenControls(Click),
+    /// Win+A was pressed (ms since boot): Adjust, or close it.
+    WinA(u64),
     /// The dock's search button was clicked: open the notch's Find, or close
     /// it; Windows' own search when the notch can't show it.
     OpenSearch(Click),

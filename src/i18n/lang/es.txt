@@ -994,7 +994,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	Tus {} 
 Once	Una vez
 Today at {}	Hoy a las {}
 Tomorrow at {}	Mañana a las {}
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Lo que abren un clic en la red, el sonido o la batería y Win+A: el panel de Browline, la isla o el de Windows
 A button to find apps, files and more	Un botón para encontrar aplicaciones, archivos y más
 Search opens	La búsqueda abre
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	La búsqueda de Browline, lista para escribir, o la de Windows; Win+S sigue siendo de Windows
@@ -1023,3 +1022,6 @@ How busy each is; a click opens Watch	Lo ocupados que están; un clic abre «Vig
 Both	Ambos
 Connected devices	Dispositivos conectados
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Un anillo para la batería de auriculares, ratones y teclados Bluetooth que indican su nivel
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	Lo que abre un clic en la red, el sonido o la batería: el panel de Browline, la isla o el de Windows
+Win+A opens Adjust	Win+A abre «Ajustar»
+Off: Win+A opens Windows' quick settings again	Desactivado: Win+A vuelve a abrir los ajustes rápidos de Windows

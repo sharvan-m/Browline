@@ -994,7 +994,6 @@ Your {} pinned apps come with you, and it hides itself as yours does now	ピン�
 Once	1 回だけ
 Today at {}	今日 {}
 Tomorrow at {}	明日 {}
-What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	ネットワーク、音量、バッテリーのクリックと Win+A で開くもの: Browline のパネル、アイランド、または Windows のもの
 A button to find apps, files and more	アプリやファイルなどを探すボタン
 Search opens	検索で開くもの
 Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	すぐ入力できる Browline の検索、または Windows の検索。Win+S は Windows のままです
@@ -1023,3 +1022,6 @@ How busy each is; a click opens Watch	それぞれの使用率。クリックで
 Both	両方
 Connected devices	接続中のデバイス
 A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	残量を知らせる Bluetooth ヘッドホン、マウス、キーボードのバッテリーをリングで表示
+What a click on the network, sound or battery opens: Browline's own panel, the island, or Windows'	ネットワーク、音量、バッテリーのクリックで開くもの: Browline のパネル、アイランド、または Windows のもの
+Win+A opens Adjust	Win+A で「調整」を開く
+Off: Win+A opens Windows' quick settings again	オフ: Win+A は再び Windows のクイック設定を開きます

@@ -166,10 +166,12 @@ too. Choose one in **Settings, Look**.
 |---|---|
 | Alt+Space | Find |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc cancels |
+| Win+A | Adjust, instead of Windows' quick settings |
 | Space on a file in Explorer | Preview |
 | Alt+Tab, and Alt with the key above Tab | Your windows, and those of one app (when switched on) |
 
-You can change or switch off the Find and screenshot keys in Settings.
+You can change or switch off the Find and screenshot keys in Settings, and give Win+A
+back to Windows.
 
 ## Claude usage on the notch
 
