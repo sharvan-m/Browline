@@ -363,7 +363,6 @@ Open network	רשת פתוחה
 Open width	רוחב במצב פתוח
 Open {}	פתח את {}
 Opens or closes the island from any app	פותח או סוגר את האי מכל אפליקציה
-Opens Windows' search	פותח את החיפוש של Windows
 Over maximised windows	מעל חלונות מוגדלים
 When a window is open	כשיש חלון פתוח
 PC screen only	מסך המחשב בלבד
@@ -998,3 +997,6 @@ Once	פעם אחת
 Today at {}	היום ב-{}
 Tomorrow at {}	מחר ב-{}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	מה פותחים לחיצה על הרשת, הקול או הסוללה ו-Win+A: הלוח של Browline, האי או זה של Windows
+A button to find apps, files and more	לחצן למציאת אפליקציות, קבצים ועוד
+Search opens	החיפוש פותח
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	החיפוש של Browline, מוכן להקלדה, או החיפוש של Windows; ‏Win+S נשאר של Windows

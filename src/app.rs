@@ -960,6 +960,26 @@ impl App {
         }
     }
 
+    /// The dock's search button: opens the Search tab ready to type, and
+    /// closes it on a second click; Windows' own search when the notch can't
+    /// show its own.
+    fn open_search(&mut self) {
+        let tab = self.panels.iter().position(|p| p.id() == PanelId::Search);
+        let can = tab.is_some() && allows_island_action(self.paused, self.presence);
+        let shown = self.size == SizeClass::Expanded && tab == Some(self.active);
+        match search_click(can, shown) {
+            SearchClick::Close => return self.collapse(),
+            SearchClick::Open if self.show_tab(PanelId::Search) => {
+                self.panel_action(&Action::Search(SearchAction::Focus));
+                if !self.panels[self.active].holds_open() {
+                    // The pointer is down at the dock.
+                    self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+                }
+            }
+            SearchClick::Open | SearchClick::Windows => taskbar::winwatch::open_search(),
+        }
+    }
+
     /// The screenshot key, or the Tools tab once the island has closed.
     fn take_shot(&mut self, what: tools::Take) {
         self.shot_for = what;
@@ -2184,6 +2204,7 @@ impl App {
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
+            AppEvent::OpenSearch => self.open_search(),
             AppEvent::MusicButton(a) => {
                 let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd: self.tx.hwnd(), dev: &self.dev };
                 if let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Music) {
@@ -3045,6 +3066,7 @@ impl App {
                     }
                 }
                 self.on_foreground();
+                taskbar::look_if_gone();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SETTLE => {
@@ -3601,6 +3623,24 @@ enum ControlsAction {
     WindowsQuickSettings,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SearchClick {
+    Open,
+    Close,
+    Windows,
+}
+
+/// A click on the dock's search button. `notch_can`: the notch has its Search
+/// tab and can open now; `shown`: it is open on it. The dock's press leaves
+/// the keyboard where it is, so what was open still is when the click comes.
+fn search_click(notch_can: bool, shown: bool) -> SearchClick {
+    match (notch_can, shown) {
+        (_, true) => SearchClick::Close,
+        (true, false) => SearchClick::Open,
+        (false, false) => SearchClick::Windows,
+    }
+}
+
 /// `notch_can`: the notch has its Quick Controls tab and can open now.
 fn controls_action(notch_can: bool) -> ControlsAction {
     if notch_can { ControlsAction::Notch } else { ControlsAction::WindowsQuickSettings }
@@ -4047,6 +4087,15 @@ mod tests {
         assert_eq!(app_of_popup(Some(&notice(""))), None, "nothing known to open");
         assert_eq!(app_of_popup(Some(&PopupKind::Error("x".into()))), None);
         assert_eq!(app_of_popup(None), None);
+    }
+
+    #[test]
+    fn the_docks_search_opens_then_closes_and_falls_back_to_windows() {
+        assert_eq!(search_click(true, false), SearchClick::Open);
+        assert_eq!(search_click(true, true), SearchClick::Close);
+        // Find switched off, paused, or a fullscreen app has the screen.
+        assert_eq!(search_click(false, false), SearchClick::Windows);
+        assert!(!allows_island_action(false, Presence::Hidden) && !allows_island_action(true, Presence::Normal));
     }
 
     #[test]

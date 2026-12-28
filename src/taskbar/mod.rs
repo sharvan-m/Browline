@@ -72,7 +72,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use windows::core::w;
 
-use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
+use crate::config::{BatteryOpens, Config, SearchOpens, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
 use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS, WM_APP_FRAME};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
@@ -174,6 +174,8 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
 enum Deferred {
     Sync(Box<Config>, RenderDevice, EventSender),
     Foreground,
+    /// Is a dock that has gone for a fullscreen app still to stay away?
+    Gone,
     Displays,
     Shutdown,
     Clock,
@@ -387,6 +389,7 @@ fn run(job: Deferred) {
     enter(|slot| match job {
         Deferred::Sync(cfg, dev, tx) => sync_slot(slot, &cfg, &dev, &tx),
         Deferred::Foreground => slot.iter_mut().for_each(Host::on_foreground),
+        Deferred::Gone => slot.iter_mut().for_each(Host::look_if_gone),
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
@@ -510,6 +513,12 @@ pub fn on_song(live: Option<crate::panels::Live>) {
 /// The foreground window changed.
 pub fn on_foreground() {
     run(Deferred::Foreground);
+}
+
+/// A moment after the windows changed: some leave fullscreen late, and tell
+/// nobody.
+pub fn look_if_gone() {
+    run(Deferred::Gone);
 }
 
 /// Monitors were added, removed, moved or rescaled.
@@ -1451,6 +1460,7 @@ impl Host {
                 self.keep_space();
             }
             WM_TIMER if wp.0 == tuck::TIMER_EDGE => self.on_edge_timer(i),
+            WM_TIMER if wp.0 == tuck::TIMER_REST => self.on_rest_timer(i),
             WM_TIMER if wp.0 == tuck::TIMER_AWAY => self.on_away_timer(i),
             WM_MOUSEMOVE if self.bars[i].hiding.place() != Place::Out => self.on_edge_touch(i),
             // Clicks on the edge aren't clicks on the tucked dock's buttons.
@@ -1503,7 +1513,7 @@ impl Host {
                     }
                     Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
-                    Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open, quick::toggle),
+                    Some(h) => click(h, &self.tx, self.cfg.search_opens, self.cfg.battery, self.quick_was_open, quick::toggle),
                     None => {}
                 }
             }
@@ -1625,10 +1635,11 @@ fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
     (!known(w)).then_some(w)
 }
 
-fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool, toggle_quick: impl FnOnce(bool)) {
+fn click(h: BarHit, tx: &EventSender, search: SearchOpens, battery: BatteryOpens, quick_was_open: bool, toggle_quick: impl FnOnce(bool)) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => winwatch::open_start(),
+        BarHit::Search if search == SearchOpens::Browline => tx.send(AppEvent::OpenSearch),
         BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
@@ -1691,13 +1702,13 @@ mod tests {
             assert!(now::opens_quick(h), "{h:?}: a second click knows it was open");
             // The island: the Adjust tab, which a second click closes.
             let (tx, rx) = EventSender::new(HWND::default());
-            click(h, &tx, BatteryOpens::Island, false, |_| panic!("Windows' own"));
+            click(h, &tx, SearchOpens::Browline, BatteryOpens::Island, false, |_| panic!("Windows' own"));
             assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenControls)), "{h:?}");
             assert!(now::kind_of(h, BatteryOpens::Island).is_none());
             // Windows' own, opened or closed.
             for open in [false, true] {
                 let mut told = None;
-                click(h, &tx, BatteryOpens::Windows, open, |o| told = Some(o));
+                click(h, &tx, SearchOpens::Browline, BatteryOpens::Windows, open, |o| told = Some(o));
                 assert_eq!(told, Some(open), "{h:?}");
             }
             assert!(rx.try_recv().is_err());
@@ -1706,6 +1717,14 @@ mod tests {
             assert!(matches!(now::kind_of(h, BatteryOpens::Panel), Some(now::NowKind::Quick)), "{h:?}");
         }
         assert!(now::kind_of(BarHit::Start, BatteryOpens::Panel).is_none());
+    }
+
+    #[test]
+    fn a_click_on_search_asks_the_notch_for_its_own() {
+        let (tx, rx) = EventSender::new(HWND::default());
+        click(BarHit::Search, &tx, SearchOpens::default(), BatteryOpens::Island, false, |_| panic!("not the quick settings"));
+        assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenSearch)));
+        assert!(rx.try_recv().is_err(), "once");
     }
 
     /// A preview dock goes from edge to edge in every shape. A crash
@@ -1750,7 +1769,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, tuck::TIMER_EDGE, tuck::TIMER_AWAY, tuck::TIMER_REST];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows,

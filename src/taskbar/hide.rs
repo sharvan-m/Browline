@@ -47,15 +47,20 @@ pub struct Seen {
     pub class: String,
 }
 
+/// Whether `w` has the whole `screen`, as a video or a game does. A maximised
+/// window only wants room, even one that is exactly the screen (apps drawing
+/// their own title bar are, over a tucked dock); one with no frame at all
+/// that is exactly the screen is a borderless game, and so is any that covers
+/// it while Windows says a game has it.
+pub fn fills(w: &Seen, screen: RectI, game: bool) -> bool {
+    is_fullscreen(w.rect, screen, &w.class) && (!w.maximised || (!w.framed && w.rect == screen) || game)
+}
+
 /// What covers a screen showing `windows` (front one first) whose dock
 /// lies on `dock`; `game` when Windows says a Direct3D game holds the
 /// screen exclusively.
 pub fn cover_of(windows: &[Seen], screen: RectI, dock: RectI, mode: BarHide, game: bool) -> Cover {
-    // A maximised window only wants room, even one that is exactly the
-    // screen (apps drawing their own title bar are, over a tucked dock);
-    // one with no frame at all that is exactly the screen is a borderless
-    // game, and so is any that covers it while Windows says a game has it.
-    let fills = |w: &Seen| is_fullscreen(w.rect, screen, &w.class) && (!w.maximised || (!w.framed && w.rect == screen) || game);
+    let fills = |w: &Seen| fills(w, screen, game);
     // What is behind the desktop can't be seen.
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
     if windows.first().is_some_and(fills) {
@@ -144,6 +149,61 @@ impl Hiding {
         let away = if busy || self.hold > 0 { 0 } else { self.away + 1 };
         Hiding { away, hold: self.hold.saturating_sub(1), called: self.called && away < AWAY_LOOKS, ..self }
     }
+}
+
+/// How long a push that has begun counts (ms). Should its timer be lost, the
+/// next push starts afresh instead of being taken for the same one for good.
+const PUSH_MS: u64 = 1000;
+
+/// Whether a push that began at `since` is still going on.
+pub fn pushing(since: Option<u64>, now: u64) -> bool {
+    since.is_some_and(|t| now.saturating_sub(t) < PUSH_MS)
+}
+
+/// What lies on a dock's edge, under a pointer that rests there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Over {
+    /// The dock's own strip.
+    Strip,
+    /// Windows' own taskbar, shown again by Explorer.
+    Taskbar,
+    /// A menu, or another window of ours.
+    Menu,
+    /// Something that has the whole screen.
+    Screen,
+    /// Any other window.
+    Window,
+}
+
+/// What to do for a pointer that rests on the edge of a dock that hasn't come.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rest {
+    /// The dock comes, its strip in front again. Says what was wrong.
+    Come(&'static str),
+    /// It stays away. Says why.
+    Stay(&'static str),
+}
+
+/// Asked only once the windows have been looked at afresh, so that a screen
+/// still taken by a fullscreen app really is.
+pub fn at_rest(place: Place, over: Over, game: bool) -> Rest {
+    match (place, over) {
+        (Place::Out, _) => Rest::Stay("it is out already"),
+        (Place::Gone, _) => Rest::Stay("a fullscreen app has the screen"),
+        (Place::Tucked, _) if game => Rest::Stay("a game holds the screen"),
+        (Place::Tucked, Over::Menu) => Rest::Stay("a menu is open there"),
+        (Place::Tucked, Over::Screen) => Rest::Stay("something covers the whole screen"),
+        (Place::Tucked, Over::Strip) => Rest::Come("the push wasn't heard"),
+        (Place::Tucked, Over::Taskbar) => Rest::Come("Windows' taskbar lay over the edge"),
+        (Place::Tucked, Over::Window) => Rest::Come("a window lay over the edge"),
+    }
+}
+
+/// Whether look number `looks` of a resting pointer is one to act on: the
+/// second, as a push that is heard has brought the dock long before; then
+/// every two seconds, for a pointer left there under a video.
+pub fn acts_on(looks: u32) -> bool {
+    looks >= 2 && (looks - 2) % 8 == 0
 }
 
 /// Once open, keep the dock out across the entire gap to its calling
@@ -246,6 +306,58 @@ mod tests {
         // With another window in front of it, the person is using that one.
         assert_eq!(cover(&[small.clone(), full.clone()], BarHide::Off), Cover::Clear);
         assert_eq!(cover(&[small, full], BarHide::Maximized), Cover::Window);
+    }
+
+    #[test]
+    fn a_push_whose_timer_was_lost_does_not_block_the_next_ones() {
+        assert!(!pushing(None, 5000));
+        assert!(pushing(Some(5000), 5070));
+        // Never cleared: a second later the edge listens again.
+        assert!(!pushing(Some(5000), 6000));
+    }
+
+    #[test]
+    fn a_fullscreen_look_that_went_stale_ends_with_the_next_push() {
+        // A video had the screen, and its end was never heard of.
+        let h = Hiding::default().set_cover(Cover::Fullscreen, false);
+        assert_eq!(at_rest(h.place(), Over::Window, false), Rest::Stay("a fullscreen app has the screen"));
+        // The push looks at the real windows: only a maximised browser.
+        let browser = win(RectI { left: -9, top: -9, right: 1929, bottom: 1089 }, true, false);
+        let h = h.set_cover(cover(&[browser], BarHide::Always), false);
+        assert_eq!(h.place(), Place::Tucked);
+        assert!(matches!(at_rest(h.place(), Over::Window, false), Rest::Come(_)));
+        assert_eq!(h.call().place(), Place::Out);
+    }
+
+    #[test]
+    fn a_real_video_or_game_keeps_the_dock_away_however_long_one_pushes() {
+        let mut h = Hiding::default().set_cover(Cover::Fullscreen, false);
+        for _ in 0..10 {
+            h = h.set_cover(cover(&[win(SCREEN, false, false)], BarHide::Always), false);
+            for over in [Over::Strip, Over::Taskbar, Over::Window, Over::Screen] {
+                assert!(matches!(at_rest(h.place(), over, false), Rest::Stay(_)), "{over:?}");
+            }
+        }
+        // One Windows alone knows of, and one without a button on the dock.
+        assert!(matches!(at_rest(Place::Tucked, Over::Window, true), Rest::Stay(_)));
+        assert!(matches!(at_rest(Place::Tucked, Over::Screen, false), Rest::Stay(_)));
+    }
+
+    #[test]
+    fn whatever_lies_over_the_strip_the_dock_still_comes() {
+        for over in [Over::Taskbar, Over::Window, Over::Strip] {
+            assert!(matches!(at_rest(Place::Tucked, over, false), Rest::Come(_)), "{over:?}");
+        }
+        // Not from under an open menu.
+        assert!(matches!(at_rest(Place::Tucked, Over::Menu, false), Rest::Stay(_)));
+    }
+
+    #[test]
+    fn a_pointer_passing_the_edge_is_nothing_and_one_left_there_costs_little() {
+        assert!(!acts_on(0) && !acts_on(1));
+        assert!(acts_on(2));
+        // A minute under a video.
+        assert!((1..=240).filter(|l| acts_on(*l)).count() <= 30);
     }
 
     #[test]

@@ -332,7 +332,6 @@ Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
-Opens Windows' search	Открывает поиск Windows
 Over maximised windows	Над развернутыми окнами
 When a window is open	Когда открыто окно
 PC screen only	Только экран компьютера
@@ -997,3 +996,6 @@ Once	Один раз
 Today at {}	Сегодня в {}
 Tomorrow at {}	Завтра в {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Что открывают щелчок по сети, звуку или батарее и Win+A: панель Browline, остров или панель Windows
+A button to find apps, files and more	Кнопка для поиска приложений, файлов и другого
+Search opens	Поиск открывает
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Поиск Browline, готовый к вводу, или поиск Windows; Win+S остаётся за Windows

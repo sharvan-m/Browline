@@ -641,6 +641,17 @@ pub enum BatteryOpens {
     Windows,
 }
 
+/// What the search button on the dock opens.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SearchOpens {
+    /// The island's Find tab, ready to type.
+    #[default]
+    Browline,
+    /// Windows' own search.
+    Windows,
+}
+
 /// How long the dock is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -802,8 +813,10 @@ pub struct TaskbarCfg {
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
     pub desktop_line: bool,
-    /// The button for Windows' search, after Start.
+    /// The button for searching, after Start.
     pub search: bool,
+    /// What a click on it opens.
+    pub search_opens: SearchOpens,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
     /// The network's button; a click shows its speed.
@@ -870,6 +883,7 @@ impl Default for TaskbarCfg {
             desktop: false,
             desktop_line: true,
             search: true,
+            search_opens: SearchOpens::Browline,
             mic: true,
             network: true,
             net_speed: false,
@@ -1439,6 +1453,8 @@ speed = \"quick\"
 
     #[test]
     fn the_battery_opens_the_island_unless_windows_is_chosen() {
+        assert_eq!(parse("").unwrap().taskbar.search_opens, SearchOpens::Browline);
+        assert_eq!(parse("[taskbar]\nsearch_opens = \"windows\"").unwrap().taskbar.search_opens, SearchOpens::Windows);
         assert_eq!(parse("").unwrap().taskbar.battery, BatteryOpens::Island);
         assert_eq!(parse("[taskbar]\nbattery = \"windows\"").unwrap().taskbar.battery, BatteryOpens::Windows);
     }

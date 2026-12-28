@@ -332,7 +332,6 @@ Open data folder	데이터 폴더 열기
 Open height	열림 상태 높이
 Open width	열림 상태 너비
 Open {}	{} 열기
-Opens Windows' search	Windows 검색을 엽니다
 Over maximised windows	최대화된 창 위에서
 When a window is open	창이 열려 있을 때
 PC screen only	PC 화면만
@@ -997,3 +996,6 @@ Once	한 번
 Today at {}	오늘 {}
 Tomorrow at {}	내일 {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	네트워크, 소리, 배터리 클릭과 Win+A로 여는 것: Browline 패널, 아일랜드 또는 Windows의 것
+A button to find apps, files and more	앱, 파일 등을 찾는 버튼
+Search opens	검색이 여는 것
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	바로 입력할 수 있는 Browline 검색 또는 Windows 검색. Win+S는 그대로 Windows가 씁니다

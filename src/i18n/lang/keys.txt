@@ -5,6 +5,7 @@
 5-hour limit: {}% used
 5-hour limit: {}% used, resets {}
 7 days
+A button to find apps, files and more
 A habit, from now on
 A little less glass
 A note before events
@@ -82,6 +83,7 @@ Browline needs Windows 11, or Windows 10 version 2004 or later.
 Browline suits this PC already
 Browline's Alt+Tab
 Browline's glasses, or the Windows logo
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'
 Browline's own dock
 Browline's taskbar
 Built-in screen
@@ -534,7 +536,6 @@ Open width
 Open {}
 Opening
 Opens Find from any app
-Opens Windows' search
 Opens and saves your files. Busy for a while is normal.
 Opens or closes the island from any app
 Other screen
@@ -630,6 +631,7 @@ Scroll over the dock to turn the volume
 Search
 Search key
 Search on the dock
+Search opens
 Search the web for “{}”
 Second screen only
 Secured

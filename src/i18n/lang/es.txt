@@ -332,7 +332,6 @@ Open data folder	Abrir carpeta de datos
 Open height	Alto (abierta)
 Open width	Ancho (abierta)
 Open {}	Abrir {}
-Opens Windows' search	Abre la búsqueda de Windows
 Over maximised windows	Sobre ventanas maximizadas
 When a window is open	Con una ventana abierta
 PC screen only	Solo pantalla de PC
@@ -997,3 +996,6 @@ Once	Una vez
 Today at {}	Hoy a las {}
 Tomorrow at {}	Mañana a las {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Lo que abren un clic en la red, el sonido o la batería y Win+A: el panel de Browline, la isla o el de Windows
+A button to find apps, files and more	Un botón para encontrar aplicaciones, archivos y más
+Search opens	La búsqueda abre
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	La búsqueda de Browline, lista para escribir, o la de Windows; Win+S sigue siendo de Windows

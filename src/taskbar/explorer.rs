@@ -183,7 +183,7 @@ pub fn rehide() {
 }
 
 /// Whether a window of that class is a taskbar of Windows'.
-fn is_tray_class(class: &str) -> bool {
+pub fn is_tray_class(class: &str) -> bool {
     matches!(class, "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
 }
 

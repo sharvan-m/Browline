@@ -45,14 +45,23 @@ pub fn class_of(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
+/// Really on the screen: neither hidden nor on another virtual desktop.
+pub fn is_shown(hwnd: HWND) -> bool {
+    unsafe { IsWindowVisible(hwnd) }.as_bool() && !is_cloaked(hwnd)
+}
+
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    let read = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&mut cloaked as *mut u32).cast(), size_of::<u32>() as u32) };
+    read.is_ok() && cloaked != 0
+}
+
 pub fn facts(hwnd: HWND) -> WinFacts {
     unsafe {
-        let mut cloaked = 0u32;
-        let cloaked_ok = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&mut cloaked as *mut u32).cast(), size_of::<u32>() as u32);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         WinFacts {
             visible: IsWindowVisible(hwnd).as_bool(),
-            cloaked: cloaked_ok.is_ok() && cloaked != 0,
+            cloaked: is_cloaked(hwnd),
             owned: GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid()),
             tool: ex & WS_EX_TOOLWINDOW.0 != 0,
             app_window: ex & WS_EX_APPWINDOW.0 != 0,

@@ -6,15 +6,17 @@ use std::collections::HashSet;
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, GWL_STYLE, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
-    IsWindowArranged, IsWindowVisible, IsZoomed, KillTimer, SM_CXSCREEN, SM_CYSCREEN, SetTimer, WS_CAPTION, WS_POPUP, WS_THICKFRAME,
+    EnumWindows, FindWindowExW, GWL_STYLE, GA_ROOT, GetAncestor, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
+    IsWindowArranged, IsWindowVisible, IsZoomed, KillTimer, SM_CXSCREEN, SM_CYSCREEN, SetTimer, WS_CAPTION, WS_POPUP, WS_THICKFRAME, WindowFromPoint,
 };
 use windows::core::{BOOL, w};
 
-use super::hide::{Hiding, Place, Seen, cover_of};
-use super::{Host, winwatch};
+use super::hide::{self, Hiding, Over, Place, Rest, Seen, cover_of};
+use super::{Host, Mode, explorer, winwatch};
 use crate::config::BarWidth;
 use crate::layout::RectI;
 use crate::{log, monitors};
@@ -27,6 +29,11 @@ pub(super) const TIMER_AWAY: usize = 4;
 /// passing along the edge doesn't call it).
 const EDGE_MS: u32 = 70;
 const AWAY_MS: u32 = 140;
+/// While a dock is away, looks whether the pointer rests on its edge all the
+/// same: something lies over the strip, or a fullscreen app has long gone.
+/// One question to Windows each time, and no more unless it does.
+pub(super) const TIMER_REST: usize = 19;
+const REST_MS: u32 = 250;
 
 /// The desktop (there are small helper windows of its class too).
 fn is_whole_desktop(hwnd: HWND) -> bool {
@@ -83,10 +90,33 @@ pub(super) fn menu_against(dock: RectI, screen: RectI) -> bool {
     pid != unsafe { GetCurrentProcessId() } && popup && near(front)
 }
 
-fn pointer_in(r: RectI) -> bool {
+fn pointer() -> Option<POINT> {
     let mut p = POINT::default();
-    let ok = unsafe { GetCursorPos(&mut p) }.is_ok();
-    ok && p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
+    unsafe { GetCursorPos(&mut p) }.ok().map(|_| p)
+}
+
+fn pointer_in(r: RectI) -> bool {
+    pointer().is_some_and(|p| r.contains(p.x, p.y))
+}
+
+/// What lies at `p`, on the strip of the dock `bar` on `screen`.
+fn over_strip(p: POINT, bar: HWND, screen: RectI, game: bool) -> Over {
+    let top = unsafe { GetAncestor(WindowFromPoint(p), GA_ROOT) };
+    if top == bar {
+        return Over::Strip;
+    }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(top, Some(&mut pid)) };
+    let class = winwatch::class_of(top);
+    if explorer::is_tray_class(&class) {
+        Over::Taskbar
+    } else if class == "#32768" || pid == unsafe { GetCurrentProcessId() } {
+        Over::Menu
+    } else if see(top).is_some_and(|(_, w)| hide::fills(&w, screen, game)) {
+        Over::Screen
+    } else {
+        Over::Window
+    }
 }
 
 /// `wanted` windows that are on screen and the desktop, the front one first.
@@ -95,7 +125,8 @@ fn in_front_order(wanted: &HashSet<isize>) -> Vec<HWND> {
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
         // SAFETY: lp is the &mut Walk passed below, alive for the call.
         let walk = unsafe { &mut *(lp.0 as *mut Walk) };
-        let on_screen = if walk.0.contains(&(hwnd.0 as isize)) { !unsafe { IsIconic(hwnd) }.as_bool() } else { is_whole_desktop(hwnd) };
+        // One that is hidden, or on another desktop, keeps its place and size.
+        let on_screen = if walk.0.contains(&(hwnd.0 as isize)) { !unsafe { IsIconic(hwnd) }.as_bool() && winwatch::is_shown(hwnd) } else { is_whole_desktop(hwnd) };
         if on_screen {
             walk.1.push(hwnd);
         }
@@ -176,6 +207,13 @@ impl Host {
         }
     }
 
+    /// The same, only while a dock has gone for a fullscreen app.
+    pub(super) fn look_if_gone(&mut self) {
+        if self.bars.iter().any(|b| b.hiding.place() == Place::Gone) {
+            self.refresh_hiding();
+        }
+    }
+
     /// Where the windows on screen are now. Minimised ones stay with the
     /// screen they were last on.
     fn note_screens(&mut self, now: Vec<(isize, String)>) {
@@ -218,6 +256,15 @@ impl Host {
             return;
         }
         self.raise_later();
+        self.bars[i].rest_looks = 0;
+        let hwnd = Some(self.bars[i].hwnd);
+        unsafe {
+            if next.place() == Place::Out {
+                let _ = KillTimer(hwnd, TIMER_REST);
+            } else {
+                SetTimer(hwnd, TIMER_REST, REST_MS, None);
+            }
+        }
         let done = if next.place() == Place::Out {
             // Drawn before it slides in: it may be out of date.
             let ready = self.bars[i].open_up();
@@ -242,8 +289,51 @@ impl Host {
     /// every move would keep the dock away for as long as it pushes.
     pub(super) fn on_edge_touch(&mut self, i: usize) {
         let b = &mut self.bars[i];
-        if !b.edge_touched && b.hiding.place() == Place::Tucked && pointer_in(b.strip()) {
-            b.edge_touched = unsafe { SetTimer(Some(b.hwnd), TIMER_EDGE, EDGE_MS, None) } != 0;
+        let now = unsafe { GetTickCount64() };
+        if !hide::pushing(b.edge_touched, now) && b.hiding.place() == Place::Tucked && pointer_in(b.strip()) {
+            b.edge_touched = (unsafe { SetTimer(Some(b.hwnd), TIMER_EDGE, EDGE_MS, None) } != 0).then_some(now);
+        }
+    }
+
+    /// A look at a pointer resting on the edge of a dock that is away. A push
+    /// the strip hears brings the dock in `EDGE_MS`, so one still there at the
+    /// second look wasn't heard: the windows are looked at afresh, and the
+    /// dock comes unless a fullscreen app really has the screen.
+    pub(super) fn on_rest_timer(&mut self, i: usize) {
+        let strip = self.bars[i].strip();
+        // Something being dragged to the edge doesn't call it.
+        let held = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } < 0;
+        let Some(p) = pointer().filter(|p| strip.contains(p.x, p.y) && !held) else {
+            self.bars[i].rest_looks = 0;
+            return;
+        };
+        self.bars[i].rest_looks += 1;
+        let looks = self.bars[i].rest_looks;
+        if !hide::acts_on(looks) {
+            return;
+        }
+        let was = self.bars[i].hiding.place();
+        self.refresh_hiding();
+        let (b, game) = (&self.bars[i], monitors::game_holds_screen());
+        let over = over_strip(p, b.hwnd, b.monitor.rect, game);
+        let place = b.hiding.place();
+        match hide::at_rest(place, over, game) {
+            Rest::Come(why) => {
+                if over == Over::Taskbar && self.mode == Mode::Real {
+                    explorer::rehide();
+                }
+                self.bars[i].edge_touched = None;
+                self.bars[i].raise();
+                self.call_out(i);
+                log::keep(&format!("edge push helped: was {was:?}, {why}"));
+            }
+            Rest::Stay(why) => {
+                self.bars[i].rest_looks = looks;
+                // Once for each time the pointer comes to rest there.
+                if looks == 2 && place != Place::Out {
+                    log::keep(&format!("edge push ignored: was {was:?}, is {place:?}, {why} ({over:?})"));
+                }
+            }
         }
     }
 
@@ -252,7 +342,7 @@ impl Host {
         unsafe {
             let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_EDGE);
         }
-        self.bars[i].edge_touched = false;
+        self.bars[i].edge_touched = None;
         if pointer_in(self.bars[i].strip()) {
             self.call_out(i);
         }

@@ -660,7 +660,6 @@ When several apps have music, the island shows this one	Birden çok uygulamada m
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Search on the dock	Görev çubuğunda arama
-Opens Windows' search	Windows aramasını açar
 Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 {} done	{} tamamlandı
@@ -997,3 +996,6 @@ Once	Bir kez
 Today at {}	Bugün {}
 Tomorrow at {}	Yarın {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Ağa, sese veya pile tıklamanın ve Win+A'nın açtığı: Browline'ın kendi paneli, ada ya da Windows'unki
+A button to find apps, files and more	Uygulama, dosya ve daha fazlasını bulmak için bir düğme
+Search opens	Aramanın açtığı
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Browline'ın yazmaya hazır kendi araması ya da Windows araması; Win+S Windows'ta kalır

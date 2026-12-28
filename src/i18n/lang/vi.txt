@@ -660,7 +660,6 @@ When several apps have music, the island shows this one	Khi nhiều ứng dụng
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Turn off an app's banners in Windows to see it only here	Tắt biểu ngữ của một ứng dụng trong Windows để chỉ thấy nó ở đây
 Search on the dock	Tìm kiếm trên thanh dock
-Opens Windows' search	Mở tìm kiếm của Windows
 Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 {} done	Đã xong {}
@@ -997,3 +996,6 @@ Once	Một lần
 Today at {}	Hôm nay lúc {}
 Tomorrow at {}	Ngày mai lúc {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Nhấp vào mạng, âm thanh hoặc pin và Win+A sẽ mở: bảng của Browline, đảo, hoặc của Windows
+A button to find apps, files and more	Nút để tìm ứng dụng, tệp và nhiều thứ khác
+Search opens	Tìm kiếm sẽ mở
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	Tìm kiếm của Browline, sẵn sàng để gõ, hoặc của Windows; Win+S vẫn thuộc về Windows

@@ -332,7 +332,6 @@ Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
 Open width	開いたときの幅
 Open {}	{} を開く
-Opens Windows' search	Windows の検索を開きます
 Over maximised windows	ウィンドウ最大化時
 When a window is open	ウィンドウを開いているとき
 PC screen only	PC 画面のみ
@@ -997,3 +996,6 @@ Once	1 回だけ
 Today at {}	今日 {}
 Tomorrow at {}	明日 {}
 What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	ネットワーク、音量、バッテリーのクリックと Win+A で開くもの: Browline のパネル、アイランド、または Windows のもの
+A button to find apps, files and more	アプリやファイルなどを探すボタン
+Search opens	検索で開くもの
+Browline's own Find, ready to type, or Windows' search; Win+S stays Windows'	すぐ入力できる Browline の検索、または Windows の検索。Win+S は Windows のままです

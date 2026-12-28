@@ -205,7 +205,7 @@ pub struct BarScene {
     pub clock: Option<(String, String)>,
     pub accent: Rgba,
     pub hover: Option<BarHit>,
-    /// With the button for Windows' search.
+    /// With the button for searching.
     pub search: bool,
     /// `None` on a PC without one, or when its button is off.
     pub mic: Option<Mic>,
@@ -323,7 +323,9 @@ pub struct Bar {
     /// Sliding into its edge; the window becomes a strip when it ends.
     tucking: bool,
     /// The pointer is pushing against its edge; `TIMER_EDGE` runs.
-    pub edge_touched: bool,
+    pub edge_touched: Option<u64>,
+    /// Looks in a row that found the pointer resting on the edge while away.
+    pub rest_looks: u32,
     pub side: Side,
     /// Thickness and gap from the screen edge (DIP).
     thick: f32,
@@ -510,7 +512,8 @@ impl Bar {
             clipped: None,
             hiding: Hiding::default(),
             tucking: false,
-            edge_touched: false,
+            edge_touched: None,
+            rest_looks: 0,
             side,
             thick,
             icons: icon_scale(cfg.icon_scale(), thick),
