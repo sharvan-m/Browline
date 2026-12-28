@@ -126,6 +126,10 @@ pub enum AppEvent {
     OpenSearch(Click),
     /// A button of the song in the dock's quick settings.
     MusicButton(crate::music::MusicAction),
+    /// How loud the speakers and each app are was read, for Music.
+    Sounds,
+    /// How full the drives are was read.
+    Drives,
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
     /// A file was loaded for the preview.

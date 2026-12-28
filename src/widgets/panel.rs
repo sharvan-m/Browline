@@ -13,6 +13,7 @@ use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
+use crate::lookup::Lookup;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::popups::PopupKind;
 use crate::taskbar::clock::{hour_of, time_of};
@@ -97,6 +98,8 @@ pub struct WidgetsPanel {
     by_day: bool,
     from: usize,
     drives: Vec<Drive>,
+    /// A disk that sleeps takes seconds to say how full it is.
+    ask_drives: Option<Lookup<Vec<Drive>>>,
     timer: Timer,
     popups: Vec<PopupKind>,
 }
@@ -518,7 +521,12 @@ impl Panel for WidgetsPanel {
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.follow(ctx);
         self.ask(ctx);
-        self.drives = drives::read();
+        self.prepare(ctx);
+    }
+
+    fn prepare(&mut self, ctx: &mut Ctx) {
+        let tx = ctx.tx.clone();
+        self.ask_drives.get_or_insert_with(|| Lookup::start("drives", drives::read, move || tx.send(AppEvent::Drives))).ask();
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
@@ -588,6 +596,12 @@ impl Panel for WidgetsPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
+            AppEvent::Drives => {
+                let now = self.ask_drives.as_ref().and_then(Lookup::known).unwrap_or_default();
+                let changed = now != self.drives;
+                self.drives = now;
+                changed
+            }
             AppEvent::Places { asked, names } if self.finding.as_ref() == Some(asked) => {
                 self.finding = None;
                 if names.len() > 1 {

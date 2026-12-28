@@ -16,6 +16,8 @@ const KEPT: usize = 8 * 1024;
 /// taskbar did and why, never what a window is called or holds.
 pub fn keep(msg: &str) {
     debug(msg);
+    #[cfg(test)]
+    println!("{msg}");
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     let line = format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02} {msg}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     let file = crate::config::data_dir().join("taskbar-log.txt");

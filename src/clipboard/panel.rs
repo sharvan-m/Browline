@@ -522,6 +522,8 @@ impl Panel for ClipPanel {
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.search.release();
         self.clear_armed = None;
+    }
+    fn put_away(&mut self) {
         self.save(true);
     }
 

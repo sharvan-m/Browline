@@ -13,7 +13,7 @@ use crate::config::{Rgba, SortBy};
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
-use crate::taskbar::icons::app_icon;
+use crate::ui::app_icons;
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -242,6 +242,7 @@ pub struct TaskPanel {
     sample: Option<SystemSample>,
     hist: Histories,
     sort: Option<SortBy>,
+    #[cfg(test)]
     icons: HashMap<String, Option<ID2D1Bitmap1>>,
     end: EndState,
     end_procs: Vec<ProcId>,
@@ -288,6 +289,7 @@ impl TaskPanel {
             sample: None,
             hist: Histories::default(),
             sort: None,
+            #[cfg(test)]
             icons: HashMap::new(),
             end: EndState::Idle,
             end_procs: Vec::new(),
@@ -309,13 +311,22 @@ impl TaskPanel {
 
     fn take_sample(&mut self, s: &SystemSample, ctx: &Ctx) {
         self.hist.record(s);
+        // Read on a thread of their own, each once: dozens of apps' icons
+        // take seconds after a start, and nothing may wait for them.
+        app_icons::start(ctx.tx.clone());
         for path in s.apps.iter().chain(&s.system).filter_map(|r| r.exe_path.as_ref()) {
-            if !self.icons.contains_key(path) {
-                self.icons.insert(path.clone(), app_icon(ctx.dev, path, 32).ok());
-            }
+            let _ = app_icons::get(path);
         }
         self.sample = Some(s.clone());
         self.advance_end();
+    }
+
+    fn icon(&self, path: &str) -> Option<ID2D1Bitmap1> {
+        #[cfg(test)]
+        if let Some(i) = self.icons.get(path) {
+            return i.clone();
+        }
+        app_icons::get(path)
     }
 
     /// Moves End task along once per sample: finished, or time to offer force.
@@ -627,8 +638,8 @@ impl TaskPanel {
         if ending {
             p.round_rect(r, 8.0, faint(C_DANGER, 0x26));
         }
-        match row.exe_path.as_ref().and_then(|p| self.icons.get(p)).and_then(Option::as_ref) {
-            Some(bmp) => p.image(bmp, icon, 3.0),
+        match row.exe_path.as_ref().and_then(|p| self.icon(p)) {
+            Some(bmp) => p.image(&bmp, icon, 3.0),
             None => p.app_letter(icon, &row.display),
         }
         p.text(&row.display, name(32.0), &st);

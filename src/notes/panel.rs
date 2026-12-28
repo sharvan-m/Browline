@@ -207,11 +207,16 @@ impl Panel for NotesPanel {
     fn on_open(&mut self, _ctx: &mut Ctx) {
         self.load_once();
     }
+    fn prepare(&mut self, _ctx: &mut Ctx) {
+        self.load_once();
+    }
+    fn put_away(&mut self) {
+        self.save(true);
+    }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.text.keys.release();
         self.written();
-        self.save(true);
         // In order again next time, with the same one open.
         let same = self.notes.get(self.open).cloned();
         self.notes = tidied(&self.notes);

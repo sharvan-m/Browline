@@ -66,14 +66,6 @@ pub fn unseen(size: SizeClass, live: bool, island: &IslandCfg) -> bool {
     size == SizeClass::Slim && !live && island.idle == Idle::Hidden && !matches!(island.dodge, Dodge::Always | Dodge::Windows)
 }
 
-/// The line is where browser tabs and window buttons are: the pointer rests
-/// on it this much longer than on the closed island before it opens.
-const LINE_DELAY_MS: u32 = 50;
-
-pub fn hover_delay(size: SizeClass, delay_ms: u32) -> u32 {
-    if size == SizeClass::Slim { delay_ms + LINE_DELAY_MS } else { delay_ms }
-}
-
 pub fn opens_on_hover(open_on: OpenOn) -> bool {
     open_on == OpenOn::Hover
 }
@@ -113,8 +105,9 @@ pub struct HoverDwell {
 
 impl HoverDwell {
     /// Feed the pointer state at `now_ms`; returns true once per stay, when
-    /// the pointer has been inside for at least `delay_ms`.
-    pub fn update(&mut self, inside: bool, now_ms: u64, delay_ms: u32) -> bool {
+    /// the pointer has been inside for at least `delay_ms` and isn't
+    /// `passing` through (see `Course`).
+    pub fn update(&mut self, inside: bool, passing: bool, now_ms: u64, delay_ms: u32) -> bool {
         if !inside {
             *self = Self::default();
             return false;
@@ -123,7 +116,7 @@ impl HoverDwell {
             return false;
         }
         let since = *self.since.get_or_insert(now_ms);
-        if !self.fired && now_ms - since >= delay_ms as u64 {
+        if !self.fired && !passing && now_ms - since >= delay_ms as u64 {
             self.fired = true;
             return true;
         }
@@ -140,11 +133,113 @@ impl HoverDwell {
     }
 }
 
-/// The area that counts as "on the island" while it is open: its window
-/// plus the strip above it up to the monitor's top edge (where the slim line
-/// and the screen edge are), so resting there doesn't close it.
-pub fn hover_zone(window: RectI, monitor_top: i32) -> RectI {
-    RectI { top: monitor_top.min(window.top), ..window }
+/// Faster along the top edge than this (DIP a ms), and the pointer is on its
+/// way to a tab or a window's buttons, not to the island.
+const PASSING: f32 = 0.45;
+/// This near the closed island (DIP) a moving pointer may be coming to it.
+const NEAR_DIP: f32 = 320.0;
+/// So many looks without a move, and it rests: no need to look closely.
+const RESTS: u32 = 12;
+/// How often the pointer is looked at (ms): while it moves near the island
+/// or is on it, and otherwise.
+pub const LOOK_NEAR_MS: u32 = 15;
+pub const LOOK_FAR_MS: u32 = 100;
+
+/// Where the pointer is going, from looking at it now and then.
+#[derive(Default)]
+pub struct Course {
+    /// Where it was, and when (microseconds).
+    last: Option<((i32, i32), u64)>,
+    /// DIP a ms, sideways and down.
+    speed: (f32, f32),
+    still: u32,
+}
+
+impl Course {
+    pub fn look(&mut self, at: (i32, i32), now_us: u64, scale: f32) {
+        if let Some((was, t)) = self.last {
+            let ms = (now_us.saturating_sub(t) as f32 / 1000.0).max(1.0);
+            let way = |a: i32, b: i32| (a - b) as f32 / scale / ms;
+            self.speed = (way(at.0, was.0), way(at.1, was.1));
+            self.still = if at == was { self.still.saturating_add(1) } else { 0 };
+        }
+        self.last = Some((at, now_us));
+    }
+
+    /// It runs along the top edge, and not up to it.
+    pub fn passing(&self) -> bool {
+        let (x, y) = self.speed;
+        x.abs() > PASSING && x.abs() > 2.0 * -y
+    }
+
+    /// How soon to look again with the island closed at `island`. `on`: it is
+    /// on it, and may still open it.
+    pub fn next_look(&self, island: RectI, on: bool, scale: f32) -> u32 {
+        let near = self.last.is_some_and(|(at, _)| distance(island, at) < (NEAR_DIP * scale) as i32) && self.still < RESTS;
+        if on || near { LOOK_NEAR_MS } else { LOOK_FAR_MS }
+    }
+}
+
+/// How far `p` is from `r` (0: on it).
+fn distance(r: RectI, p: (i32, i32)) -> i32 {
+    let out = |v: i32, from: i32, to: i32| (from - v).max(v - to).max(0);
+    out(p.0, r.left, r.right).max(out(p.1, r.top, r.bottom))
+}
+
+/// How long it stays open after the pointer left the button that opened it.
+const LEFT_BUTTON_MS: u64 = 1_000;
+/// The pointer moves towards the island: it is waited for this much longer.
+const COMING_MS: u64 = 500;
+/// Opened by a key or a drop: it stays this long for the pointer to come.
+const NO_BUTTON_MS: u64 = 5_000;
+
+/// Keeps the island open while the pointer isn't on it yet: it was opened
+/// from somewhere else.
+#[derive(Clone, Copy, Debug)]
+pub struct Hold {
+    /// The button clicked (screen px); empty for a key.
+    button: RectI,
+    until: u64,
+    /// How far the pointer was from the island.
+    far: Option<i32>,
+}
+
+impl Hold {
+    pub fn by_button(button: RectI, now: u64) -> Hold {
+        Hold { button, until: now + LEFT_BUTTON_MS, far: None }
+    }
+
+    pub fn by_key(now: u64) -> Hold {
+        Hold { button: RectI::default(), until: now + NO_BUTTON_MS, far: None }
+    }
+
+    #[cfg(test)]
+    pub fn for_ever() -> Hold {
+        Hold { button: RectI::default(), until: u64::MAX, far: None }
+    }
+
+    /// Whether it holds with the pointer at `p` and the island at `island`.
+    pub fn holds(&mut self, p: (i32, i32), island: RectI, now: u64) -> bool {
+        let far = distance(island, p);
+        if self.on_button(p) {
+            self.until = self.until.max(now + LEFT_BUTTON_MS);
+        } else if self.far.is_some_and(|was| far < was) {
+            self.until = self.until.max(now + COMING_MS);
+        }
+        self.far = Some(far);
+        now < self.until
+    }
+
+    pub fn on_button(&self, p: (i32, i32)) -> bool {
+        self.button.contains(p.0, p.1)
+    }
+}
+
+/// The area that counts as "on the island" while it is open: the island with
+/// a little room round it, so that a slip doesn't close it, up to the
+/// monitor's top edge (where the slim line and the screen edge are).
+pub fn hover_zone(window: RectI, monitor_top: i32, room: i32) -> RectI {
+    RectI { left: window.left - room, top: monitor_top.min(window.top), right: window.right + room, bottom: window.bottom + room }
 }
 
 /// The area that counts as "on" the closed island. At the screen's top edge
@@ -286,21 +381,97 @@ mod tests {
         assert_eq!(presence(false, false, true, &cfg(true, Dodge::Off)), Presence::Normal);
     }
 
+    const LINE: RectI = RectI { left: 900, top: 0, right: 1020, bottom: 6 };
+
+    /// When it opens (ms) for a pointer that goes `path(ms)`, looked at as
+    /// the app does; `None` if never within a second.
+    fn opens_at(path: impl Fn(u64) -> (i32, i32), phase: u64) -> Option<u64> {
+        let (mut d, mut c) = (HoverDwell::default(), Course::default());
+        let mut t = phase;
+        while t < 1_000 {
+            let p = path(t);
+            c.look(p, t * 1000, 1.0);
+            if d.update(LINE.contains(p.0, p.1), c.passing(), t, 60) {
+                return Some(t);
+            }
+            t += u64::from(c.next_look(LINE, d.counting(), 1.0));
+        }
+        None
+    }
+
     #[test]
-    fn the_line_waits_longer_than_the_island() {
-        assert_eq!(hover_delay(SizeClass::Slim, 250), 300);
-        assert_eq!(hover_delay(SizeClass::Idle, 250), 250);
+    fn it_begins_to_open_within_a_tenth_of_a_second_of_the_pointer_arriving() {
+        // From the middle of the screen up to the line in 200 ms, whenever
+        // the first look falls.
+        let up = |t: u64| (960, 400 - (t.min(200) * 2) as i32);
+        for phase in 0..100 {
+            let at = opens_at(up, phase).expect("it opens");
+            // On the line from 197 ms on.
+            assert!((197..=297).contains(&at), "looks from {phase}: {at}");
+        }
+    }
+
+    #[test]
+    fn a_pointer_that_runs_along_the_top_edge_does_not_open_it() {
+        // To the window's buttons and back, quick and not so quick.
+        for speed in [1, 2, 4] {
+            for phase in 0..100 {
+                assert_eq!(opens_at(|t| (600 + (t * speed) as i32, 0), phase), None);
+                assert_eq!(opens_at(|t| (1500 - (t * speed) as i32, 0), phase), None);
+            }
+        }
+        // One that stops there wants it.
+        assert!(opens_at(|t| ((600 + t as i32).min(960), 0), 0).is_some_and(|at| (360..470).contains(&at)));
+    }
+
+    #[test]
+    fn a_pointer_that_is_far_away_or_rests_is_looked_at_seldom() {
+        let mut c = Course::default();
+        c.look((100, 900), 0, 1.0);
+        c.look((140, 900), 100_000, 1.0);
+        assert_eq!(c.next_look(LINE, false, 1.0), LOOK_FAR_MS, "far");
+        c.look((960, 200), 200_000, 1.0);
+        assert_eq!(c.next_look(LINE, false, 1.0), LOOK_NEAR_MS, "coming");
+        for k in 0..RESTS as u64 {
+            c.look((960, 200), 215_000 + k * 15_000, 1.0);
+        }
+        assert_eq!(c.next_look(LINE, false, 1.0), LOOK_FAR_MS, "near, but at rest");
+        assert_eq!(c.next_look(LINE, true, 1.0), LOOK_NEAR_MS, "on it");
+    }
+
+    #[test]
+    fn it_stays_for_a_pointer_on_its_button_or_on_the_way() {
+        let open = RectI { left: 600, top: 0, right: 1300, bottom: 300 };
+        let button = RectI { left: 1500, top: 1000, right: 1540, bottom: 1040 };
+        let mut h = Hold::by_button(button, 0);
+        assert!((0..60).all(|s| h.holds((1520, 1020), open, s * 1000)), "a minute on the button");
+        // Left, and going nowhere: about a second.
+        assert!(h.holds((1700, 1020), open, 59_500));
+        assert!(!h.holds((1700, 1020), open, 60_100));
+        // Slowly on the way there: never closed under way.
+        let mut h = Hold::by_button(button, 0);
+        assert!(h.holds((1520, 1020), open, 0));
+        assert!((1..=70).all(|k| h.holds((1520 - 3 * k, 1020 - 10 * k), open, k as u64 * 60)), "4 s on the way");
+        // By a key: as long as before.
+        let mut h = Hold::by_key(0);
+        assert!(h.holds((50, 900), open, 4_900) && !h.holds((50, 900), open, 5_000));
+    }
+
+    #[test]
+    fn a_slip_off_the_open_island_does_not_close_it() {
+        let z = hover_zone(RectI { left: 600, top: 0, right: 1300, bottom: 300 }, 0, 12);
+        assert!(z.contains(590, 100) && z.contains(1000, 310) && !z.contains(1000, 320) && !z.contains(580, 100));
     }
 
     #[test]
     fn a_click_on_what_is_below_the_line_keeps_it_closed() {
         let mut d = HoverDwell::default();
-        assert!(!d.update(true, 0, 350));
+        assert!(!d.update(true, false, 0, 350));
         assert!(d.counting());
         d.block_until_leave();
-        assert!(!d.counting() && !d.update(true, 2000, 350));
-        assert!(!d.update(false, 2100, 350) && !d.update(true, 2200, 350));
-        assert!(d.update(true, 2550, 350), "pointed at again");
+        assert!(!d.counting() && !d.update(true, false, 2000, 350));
+        assert!(!d.update(false, false, 2100, 350) && !d.update(true, false, 2200, 350));
+        assert!(d.update(true, false, 2550, 350), "pointed at again");
     }
 
     #[test]
@@ -333,30 +504,30 @@ mod tests {
     #[test]
     fn dwell_fires_once_after_delay_and_resets_on_leave() {
         let mut d = HoverDwell::default();
-        assert!(!d.update(true, 1000, 250));
-        assert!(!d.update(true, 1200, 250));
-        assert!(d.update(true, 1250, 250));
-        assert!(!d.update(true, 1400, 250), "fires once per stay");
-        assert!(!d.update(false, 1500, 250));
-        assert!(!d.update(true, 1600, 250));
-        assert!(d.update(true, 1850, 250));
+        assert!(!d.update(true, false, 1000, 250));
+        assert!(!d.update(true, false, 1200, 250));
+        assert!(d.update(true, false, 1250, 250));
+        assert!(!d.update(true, false, 1400, 250), "fires once per stay");
+        assert!(!d.update(false, false, 1500, 250));
+        assert!(!d.update(true, false, 1600, 250));
+        assert!(d.update(true, false, 1850, 250));
     }
 
     #[test]
     fn blocked_dwell_needs_a_leave_before_firing_again() {
         let mut d = HoverDwell::default();
         d.block_until_leave();
-        assert!(!d.update(true, 0, 0));
-        assert!(!d.update(true, 1000, 250), "still blocked while the pointer never left");
-        assert!(!d.update(false, 1100, 250));
-        assert!(!d.update(true, 1200, 250));
-        assert!(d.update(true, 1450, 250));
+        assert!(!d.update(true, false, 0, 0));
+        assert!(!d.update(true, false, 1000, 250), "still blocked while the pointer never left");
+        assert!(!d.update(false, false, 1100, 250));
+        assert!(!d.update(true, false, 1200, 250));
+        assert!(d.update(true, false, 1450, 250));
     }
 
     #[test]
     fn hover_zone_reaches_the_monitor_top() {
         let w = RectI { left: 600, top: 10, right: 1300, bottom: 335 };
-        let z = hover_zone(w, 0);
+        let z = hover_zone(w, 0, 0);
         assert_eq!(z, RectI { left: 600, top: 0, right: 1300, bottom: 335 });
         assert!(z.contains(900, 3), "pointer on the slim line counts as inside the open island");
     }
@@ -364,6 +535,6 @@ mod tests {
     #[test]
     fn zero_delay_fires_immediately() {
         let mut d = HoverDwell::default();
-        assert!(d.update(true, 5, 0));
+        assert!(d.update(true, false, 5, 0));
     }
 }

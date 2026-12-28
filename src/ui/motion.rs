@@ -18,8 +18,8 @@ pub const GLIDE_MS: u64 = 180;
 pub const OPEN_MS: i64 = 160;
 pub const CLOSE_MS: i64 = 110;
 /// What is inside comes a little after its panel, from a little below (DIP).
-pub const CONTENT_MS: i64 = 140;
-pub const CONTENT_WAIT_MS: i64 = 40;
+pub const CONTENT_MS: i64 = 110;
+pub const CONTENT_WAIT_MS: i64 = 20;
 pub const CONTENT_RISE: f32 = 6.0;
 /// What was inside goes quickly.
 pub const CONTENT_OUT_MS: i64 = 60;
@@ -32,6 +32,12 @@ pub const DAMPING: f32 = 1.0;
 pub const PERIOD_100NS: i64 = 380_000;
 /// Going away takes this much of the time coming takes.
 pub const AWAY: f32 = 0.7;
+/// The notch itself is waited for more often than anything else: open in
+/// about 145 ms, and gone in about 125, of this much of a spring's time.
+pub const NOTCH: f32 = 0.58;
+pub const NOTCH_AWAY: f32 = 0.5;
+/// So long a notch that closes can still be caught (ms).
+pub const CLOSING_MS: u64 = 150;
 /// A small mark is quicker than a panel.
 pub const MARK: f32 = 0.75;
 
@@ -122,6 +128,25 @@ mod tests {
         assert!(p.iter().all(|x| (0.0..=300.0).contains(x)));
         let seen = p.iter().position(|x| *x > 294.0).unwrap();
         assert!((8..=13).contains(&seen), "looks still after {seen} frames of 60 a second");
+    }
+
+    /// How long (ms) a compositor's spring of `pace` takes to 99 %: it is as
+    /// `Spring`, with its period for one over OMEGA.
+    fn there(pace: f32) -> f32 {
+        let (period, mut t) = (PERIOD_100NS as f32 * pace / 10_000.0, 0.0f32);
+        while (1.0 + t / period) * (-t / period).exp() > 0.01 {
+            t += 1.0;
+        }
+        t
+    }
+
+    #[test]
+    fn the_notch_is_open_and_gone_in_time() {
+        // With the look that finds the pointer (15) and its stay (60 and a
+        // timer's grain), a pointed-at notch is open within 250 ms.
+        assert!(15.0 + 60.0 + 15.0 + there(NOTCH) <= 250.0, "{}", there(NOTCH));
+        assert!(15.0 + 60.0 + 15.0 + (CONTENT_WAIT_MS + CONTENT_MS) as f32 <= 250.0);
+        assert!(there(NOTCH_AWAY) <= CLOSING_MS as f32, "{}", there(NOTCH_AWAY));
     }
 
     #[test]

@@ -666,6 +666,11 @@ impl Panel for SearchPanel {
         }
     }
 
+    fn prepare(&mut self, _ctx: &mut Ctx) {
+        if !self.recent.is_loaded() {
+            self.recent = Recent::load(data_dir().join("search.json"));
+        }
+    }
     fn on_open(&mut self, ctx: &mut Ctx) {
         let shell = self.shell.get_or_insert_with(|| Shell::start(ctx.tx.clone()));
         // Apps may have been installed since; the old list serves meanwhile.
@@ -676,9 +681,7 @@ impl Panel for SearchPanel {
         self.sure = None;
         self.forget_windows();
         self.index.get_or_insert_with(|| Files::start(ctx.tx.clone()));
-        if !self.recent.is_loaded() {
-            self.recent = Recent::load(data_dir().join("search.json"));
-        }
+        self.prepare(ctx);
         self.refresh();
     }
 

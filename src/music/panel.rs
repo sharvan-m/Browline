@@ -15,6 +15,7 @@ use super::{MediaSnapshot, MusicAction, Player, empty};
 use crate::config::look::Slide;
 use crate::config::{Rgba, Theme};
 use crate::controls::audio::{AppVolume, Audio};
+use crate::lookup::Lookup;
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::log;
@@ -588,6 +589,8 @@ pub struct MusicPanel {
     /// session is found (`volume_key` is then its exe path), else the
     /// speakers' master volume.
     audio: Option<Audio>,
+    /// Asks how loud everything is; Windows can take a while to say.
+    sounds: Lookup<Sounds>,
     volume: Option<(f32, bool)>,
     volume_key: Option<String>,
     volume_bar: Option<RectF>,
@@ -603,9 +606,18 @@ pub struct MusicPanel {
     brands: Brands,
 }
 
+/// The speakers' level and mute, and each app's.
+type Sounds = (Option<(f32, bool)>, Vec<AppVolume>);
+
+fn sounds() -> Sounds {
+    Audio::new().map_or((None, Vec::new()), |a| (a.volume(), a.apps()))
+}
+
 impl MusicPanel {
     pub fn new(tx: EventSender) -> Self {
+        let told = tx.clone();
         MusicPanel {
+            sounds: Lookup::start("music-volume", sounds, move || told.send(AppEvent::Sounds)),
             svc: MusicService::start(tx),
             snap: None,
             art_src: None,
@@ -636,18 +648,20 @@ impl MusicPanel {
     /// Re-reads the default speaker (it may have changed) and the volume
     /// row: the followed player's own level when its session is found, so
     /// the slider moves that player and not everything; else the master.
-    fn refresh_volume(&mut self) {
-        self.audio = Audio::new().ok();
-        self.volume_key = None;
-        self.volume = self.audio.as_ref().and_then(Audio::volume);
-        let row = match (&self.audio, &self.snap) {
-            (Some(audio), Some(snap)) => player_row(&audio.apps(), &snap.app_id, snap.playing).map(|r| (r.level, r.muted, r.key.clone())),
-            _ => None,
-        };
-        if let Some((level, muted, key)) = row {
-            self.volume = Some((level, muted));
-            self.volume_key = Some(key);
+    /// Shows the level that was read last, for the player shown now.
+    fn show_volume(&mut self) {
+        let Some((speakers, apps)) = self.sounds.known() else { return };
+        let row = self.snap.as_ref().and_then(|s| player_row(&apps, &s.app_id, s.playing));
+        self.volume = row.map(|r| (r.level, r.muted)).or(speakers);
+        self.volume_key = row.map(|r| r.key.clone());
+    }
+
+    /// To set a level with.
+    fn audio(&mut self) -> Option<&Audio> {
+        if self.audio.is_none() {
+            self.audio = Audio::new().ok();
         }
+        self.audio.as_ref()
     }
 
     /// At the right of the row: a mute button and the volume.
@@ -676,8 +690,9 @@ impl MusicPanel {
 
     fn apply_volume(&mut self, f: f32) {
         let f = f.clamp(0.0, 1.0);
-        if let Some(a) = &self.audio {
-            let done = match &self.volume_key {
+        let key = self.volume_key.clone();
+        if let Some(a) = self.audio() {
+            let done = match &key {
                 Some(key) => a.set_app_volume(key, f),
                 None => a.set_volume(f),
             };
@@ -942,14 +957,16 @@ impl Panel for MusicPanel {
                 true
             }
             Action::ToggleMute => {
-                if let (Some(a), Some(v)) = (&self.audio, &mut self.volume) {
-                    let m = !v.1;
-                    let done = match &self.volume_key {
-                        Some(key) => a.set_app_mute(key, m),
-                        None => a.set_speaker_mute(m),
+                let key = self.volume_key.clone();
+                if let Some((level, muted)) = self.volume
+                    && let Some(a) = self.audio()
+                {
+                    let done = match &key {
+                        Some(key) => a.set_app_mute(key, !muted),
+                        None => a.set_speaker_mute(!muted),
                     };
                     match done {
-                        Ok(()) => v.1 = m,
+                        Ok(()) => self.volume = Some((level, !muted)),
                         Err(e) => log::debug(&format!("music mute: {e}")),
                     }
                 }
@@ -969,8 +986,15 @@ impl Panel for MusicPanel {
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
-                self.refresh_volume();
+                // By the last reading now, by a new one in a moment.
+                self.show_volume();
+                self.sounds.ask();
                 true
+            }
+            AppEvent::Sounds => {
+                let was = self.volume;
+                self.show_volume();
+                self.snap.is_some() && was != self.volume
             }
             AppEvent::Volume { level, muted, .. } => {
                 // The master volume moved; the row shows the player's own

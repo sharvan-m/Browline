@@ -326,6 +326,9 @@ impl Panel for ShelfPanel {
         PanelId::Shelf
     }
 
+    fn prepare(&mut self, _ctx: &mut Ctx) {
+        self.load(data_dir().join("shelf.json"));
+    }
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.load(data_dir().join("shelf.json"));
         self.look(Duration::ZERO, ctx.tx);

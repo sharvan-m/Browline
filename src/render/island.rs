@@ -488,7 +488,12 @@ impl IslandVisual {
         }
         // Going takes less time than coming.
         let away = size.x * size.y < self.shape_size.x * self.shape_size.y;
-        let pace = self.pace * if away { motion::AWAY } else { 1.0 };
+        let pace = self.pace * match (self.content_from_island, away) {
+            (true, true) => motion::NOTCH_AWAY,
+            (true, false) => motion::NOTCH,
+            (false, true) => motion::AWAY,
+            (false, false) => 1.0,
+        };
         let damping = motion::DAMPING;
         self.shape_size = size;
         let c = &self.dev_compositor;

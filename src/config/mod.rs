@@ -292,10 +292,10 @@ impl Default for IslandCfg {
             radius_collapsed: Look::Browline.parts().radius.0,
             radius_expanded: Look::Browline.parts().radius.1,
             top_offset: 8.0,
-            collapse_delay_ms: 150,
+            collapse_delay_ms: 60,
             open_on: OpenOn::Hover,
             key: Hotkey::default(),
-            hover_delay_ms: 150,
+            hover_delay_ms: 60,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
             dodge: Dodge::Windows,
@@ -1573,7 +1573,7 @@ speed = \"quick\"
     #[test]
     fn island_defaults_include_hover_dwell_and_sliding_away() {
         let i = parse("").unwrap().island;
-        assert_eq!(i.hover_delay_ms, 150);
+        assert_eq!((i.hover_delay_ms, i.collapse_delay_ms), (60, 60));
         assert_eq!(i.dodge, Dodge::Windows);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]

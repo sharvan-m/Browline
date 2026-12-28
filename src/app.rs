@@ -14,7 +14,7 @@ use windows::Win32::System::Shutdown::LockWorkStation;
 use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_ESCAPE, VK_LWIN};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -43,7 +43,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{hover_delay, HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
+use crate::presence::{Course, Hold, HoverDwell, LOOK_FAR_MS, LOOK_NEAR_MS, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -115,6 +115,14 @@ const QUICK_LOOKS: u32 = 6;
 const GPU_CHECK_MS: u32 = 2000;
 /// The island has been closed for a while: spare memory goes back.
 const TIMER_REST: usize = 16;
+/// Once: the tabs read their small files, a little after the start.
+const TIMER_READY: usize = 24;
+const READY_MS: u32 = 3_000;
+/// An event that takes longer is noted.
+const SLOW_EVENT_MS: u128 = 50;
+/// The island is closed and still: the tabs put away what they left.
+const TIMER_TIDY: usize = 25;
+const TIDY_MS: u32 = 400;
 /// How long after it closes (and after the start).
 const REST_MS: u32 = 15_000;
 const ACCENT_WAIT_MS: u32 = 300;
@@ -174,10 +182,8 @@ const POWER_MS: u32 = 1500;
 /// Headphones that connect again this soon are the same.
 const PHONES_AGAIN_SECS: u64 = 15;
 const POWER_LOOKS: u32 = 3;
-/// Cursor poll while the island is visible: hover dwell and monitor follow.
-const POLL_MS: u32 = 100;
-/// While the pointer rests on the closed island: it opens on time.
-const POLL_NEAR_MS: u32 = 30;
+/// Room round the open island that still counts as on it (DIP).
+const SLIP_DIP: f32 = 12.0;
 /// The line round the island (DIP).
 const EDGE_DIP: f32 = 1.5;
 /// A theme's own quiet line is finer.
@@ -295,7 +301,13 @@ pub struct App {
     /// Holds the volume keys so only the notch shows the volume popup.
     volume_keys: Option<VolumeKeys>,
     /// Opened from elsewhere: give the pointer until this tick (ms) to arrive.
-    held_until: Option<u64>,
+    hold: Option<Hold>,
+    course: Course,
+    /// How often the pointer is looked at now (ms).
+    looks: u32,
+    /// Where the island that is closing still was, and until when it can be
+    /// caught there.
+    closing: Option<(RectI, u64)>,
     /// Which tab was open when, for clicks that are heard late.
     turns: Turns<PanelId>,
     brightness: Option<windows::Win32::System::Power::HPOWERNOTIFY>,
@@ -741,7 +753,10 @@ impl App {
             bluetooth: None,
             wifi: None,
             volume_keys: None,
-            held_until: None,
+            hold: None,
+            course: Course::default(),
+            looks: LOOK_FAR_MS,
+            closing: None,
             turns: Turns::default(),
             brightness: None,
             brightness_primed: false,
@@ -764,6 +779,9 @@ impl App {
         // Adjust and the dock's quick settings open filled in.
         if app.cfg.current.taskbar.enabled || app.panels.iter().any(|p| p.id() == PanelId::Controls) {
             crate::controls::lanes::Shared::global().first_look_later(&app.tx);
+        }
+        unsafe {
+            SetTimer(Some(app.hwnd()), TIMER_READY, READY_MS, None);
         }
         app.update_foreground_watch();
         app.presence = app.compute_presence();
@@ -949,7 +967,7 @@ impl App {
             ToggleDecision::Expand if self.presence != Presence::Hidden => {
                 self.open_from_closed();
                 if self.size == SizeClass::Expanded {
-                    self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+                    self.hold = Some(Hold::by_key(Self::now_ms()));
                 }
             }
             ToggleDecision::Expand | ToggleDecision::Ignore => {}
@@ -988,7 +1006,7 @@ impl App {
         }
         if want && !self.panels[self.active].holds_open() {
             // The pointer is down at the dock.
-            self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+            self.hold = Some(Hold::by_button(c.from, Self::now_ms()));
         }
         self.visual.when_committed(move || {
             log::debug(&format!("click on {id:?}: heard {late} ms after the press, on its way to the screen {:.1} ms later", began.elapsed().as_secs_f64() * 1000.0));
@@ -1147,7 +1165,7 @@ impl App {
             }
             News::Files(_) => {
                 if self.show_tab(PanelId::Tools) {
-                    self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+                    self.hold = Some(Hold::by_key(Self::now_ms()));
                 }
             }
             News::Shot(Ok(s)) => {
@@ -1184,7 +1202,7 @@ impl App {
             return;
         }
         if matches!(n, News::Dropped { .. }) {
-            self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+            self.hold = Some(Hold::by_key(Self::now_ms()));
         }
         let s = self.monitor.scale;
         let (x, y) = ((x - self.target_rect.left) as f32 / s, (y - self.target_rect.top) as f32 / s);
@@ -1950,6 +1968,7 @@ impl App {
             return;
         }
         self.turns.changed(None, Self::now_ms());
+        self.closing = None;
         steps.done("shape");
         self.with_active(|p, ctx| p.on_open(ctx));
         steps.done("tab");
@@ -1967,7 +1986,7 @@ impl App {
 
     fn collapse(&mut self) {
         self.collapse_pending = false;
-        self.held_until = None;
+        self.hold = None;
         if self.size != SizeClass::Expanded {
             return;
         }
@@ -1986,18 +2005,31 @@ impl App {
             }
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
         }
+        let (was, inside) = (self.target_rect, self.cursor_inside());
         let mut steps = log::Steps::begin(format!("closing {:?}", self.panels[self.active].id()));
         self.turns.changed(self.open_tab(), Self::now_ms());
         self.with_active(|p, ctx| p.on_close(ctx));
         steps.done("tab");
         self.go_to_rest(true);
         steps.done("shape");
-        if self.cursor_inside() {
+        // Caught again while it still goes, unless it was asked to go.
+        self.closing = (!inside && crate::ui::hover::animations_on()).then(|| (was, Self::now_ms() + motion::CLOSING_MS));
+        if inside {
             self.dwell.block_until_leave();
         } else {
             self.dwell = HoverDwell::default();
         }
+        if self.closing.is_some() {
+            self.look_every(LOOK_NEAR_MS);
+        }
+        self.tidy_later();
         self.rest_later();
+    }
+
+    fn tidy_later(&self) {
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_TIDY, TIDY_MS, None);
+        }
     }
 
     fn rest_later(&self) {
@@ -2060,6 +2092,7 @@ impl App {
         let page = slides.then(|| self.picture_of_page()).flatten();
         self.turns.changed(self.open_tab(), Self::now_ms());
         self.with_active(|p, ctx| p.on_close(ctx));
+        self.tidy_later();
         self.glide = Default::default();
         self.stop_glide();
         if slides {
@@ -2292,7 +2325,10 @@ impl App {
             AppEvent::WallpaperColours => self.on_wallpaper_colours(),
             AppEvent::AppIcon { aumid, size, pixels } => {
                 crate::ui::app_icons::add(&self.dev, aumid, size, &pixels);
-                self.redraw();
+                // Closed at rest it shows no app's icon.
+                if self.size == SizeClass::Expanded || self.size.is_popup() {
+                    self.redraw();
+                }
             }
             AppEvent::Identity(ref how) => {
                 self.on_identity(how);
@@ -2333,6 +2369,8 @@ impl App {
             AppEvent::Media(_)
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
+            | AppEvent::Drives
+            | AppEvent::Sounds
             | AppEvent::Places { .. }
             | AppEvent::TimerEnded(_)
             | AppEvent::ReminderDue
@@ -2524,13 +2562,29 @@ impl App {
         }
         self.polling = on;
         self.near = false;
+        self.looks = LOOK_FAR_MS;
         unsafe {
             if on {
-                SetTimer(Some(self.hwnd()), TIMER_POLL, POLL_MS, None);
+                SetTimer(Some(self.hwnd()), TIMER_POLL, LOOK_FAR_MS, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_POLL);
             }
         }
+    }
+
+    fn look_every(&mut self, ms: u32) {
+        if ms != self.looks && self.polling {
+            self.looks = ms;
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_POLL, ms, None);
+            }
+        }
+    }
+
+    /// Whether the open island stays though the pointer isn't on it.
+    fn held(&mut self) -> bool {
+        let (island, now) = (self.target_rect, Self::now_ms());
+        self.hold.as_mut().zip(pointer()).is_some_and(|(h, p)| h.holds(p, island, now)) || self.panels[self.active].holds_open()
     }
 
     /// The pointer came to the closed island, or left it.
@@ -2539,9 +2593,6 @@ impl App {
             return;
         }
         self.near = near;
-        unsafe {
-            SetTimer(Some(self.hwnd()), TIMER_POLL, if near { POLL_NEAR_MS } else { POLL_MS }, None);
-        }
         if near {
             self.tell_near();
             self.rest_later();
@@ -2651,10 +2702,8 @@ impl App {
     }
 
     fn on_poll(&mut self) {
-        let mut pt = POINT::default();
-        if unsafe { GetCursorPos(&mut pt) }.is_err() {
-            return;
-        }
+        let Some(at) = pointer() else { return };
+        let pt = POINT { x: at.0, y: at.1 };
         if self.presence.blocks_island() {
             // Hidden or clock-only for a fullscreen app: only follow the cursor to a
             // screen without one, and at this screen's top edge look again whether
@@ -2677,23 +2726,45 @@ impl App {
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
         let now = unsafe { GetTickCount64() };
-        let delay = hover_delay(self.size, self.cfg.current.island.hover_delay_ms);
+        let delay = self.cfg.current.island.hover_delay_ms;
+        self.course.look(at, self.started.elapsed().as_micros() as u64, self.monitor.scale);
         // Asked each time, so that "since the last time" means this poll.
         let clicked = mouse_used();
         if self.size == SizeClass::Expanded {
             self.set_near(false);
-            self.dwell.update(inside, now, delay);
+            self.dwell.update(inside, false, now, delay);
             if inside {
-                self.held_until = None;
+                self.hold = None;
             }
-            if !inside && !self.collapse_pending && !held_open(self.held_until, now) && !self.panels[self.active].holds_open() {
-                self.schedule_collapse();
+            if !inside && !self.collapse_pending {
+                let outside = clicked && self.hold.is_some_and(|h| !h.on_button(at)) && !self.panels[self.active].holds_open();
+                if outside {
+                    // Clicked elsewhere: it goes at once.
+                    return self.collapse();
+                }
+                if !self.held() {
+                    self.schedule_collapse();
+                }
             }
+            // Just beside it, or on the way to it: its leaving is seen at once.
+            let beside = inside && !self.target_rect.contains(at.0, at.1);
+            let coming = self.hold.is_some_and(|h| !h.on_button(at));
+            self.look_every(if beside || coming { LOOK_NEAR_MS } else { LOOK_FAR_MS });
             return;
         }
         self.let_drop(inside);
         if opens_on_hover(self.cfg.current.island.open_on) {
-            if self.dwell.update(inside, now, delay) {
+            // Pointed at while it was closing: it turns round where it is.
+            if let Some((r, until)) = self.closing {
+                if now >= until {
+                    self.closing = None;
+                } else if r.contains(at.0, at.1) {
+                    return self.expand();
+                } else {
+                    return self.look_every(LOOK_NEAR_MS);
+                }
+            }
+            if self.dwell.update(inside, self.course.passing(), now, delay) {
                 self.set_near(false);
                 self.open_from_closed();
                 return;
@@ -2704,6 +2775,7 @@ impl App {
                 self.dwell.block_until_leave();
             }
             self.set_near(self.dwell.counting());
+            self.look_every(self.course.next_look(self.target_rect, self.dwell.counting(), self.monitor.scale));
         }
         if !self.waiting.is_empty() {
             self.show_waiting();
@@ -2831,7 +2903,7 @@ impl App {
     /// The area that counts as "on the island" right now.
     fn hot_zone(&self) -> RectI {
         if self.size == SizeClass::Expanded {
-            hover_zone(self.target_rect, self.area.top)
+            hover_zone(self.target_rect, self.area.top, (SLIP_DIP * self.monitor.scale).round() as i32)
         } else {
             let px = |d: f32| (d * self.monitor.scale).round() as i32;
             catch_zone(self.target_rect, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
@@ -2839,8 +2911,7 @@ impl App {
     }
 
     fn cursor_inside(&self) -> bool {
-        let mut pt = POINT::default();
-        unsafe { GetCursorPos(&mut pt).is_ok() && self.hot_zone().contains(pt.x, pt.y) }
+        pointer().is_some_and(|(x, y)| self.hot_zone().contains(x, y))
     }
 
     /// Returns `Some` when the message was fully handled.
@@ -2888,7 +2959,13 @@ impl App {
         match msg {
             WM_APP_EVENT => {
                 while let Ok(e) = self.rx.try_recv() {
+                    // Its number only: what an event holds is nobody's business.
+                    let (kind, began) = (std::mem::discriminant(&e), std::time::Instant::now());
                     self.on_event(e);
+                    let ms = began.elapsed().as_millis();
+                    if ms >= SLOW_EVENT_MS {
+                        log::keep(&format!("an event took {ms} ms: {kind:?}"));
+                    }
                 }
                 Some(LRESULT(0))
             }
@@ -3046,6 +3123,20 @@ impl App {
             }
             WM_TIMER if wparam.0 == TIMER_KEEP => {
                 self.on_keep();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_READY || wparam.0 == TIMER_TIDY => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), wparam.0);
+                }
+                let hwnd = self.tx.hwnd();
+                for p in self.panels.iter_mut() {
+                    if wparam.0 == TIMER_TIDY {
+                        p.put_away();
+                    } else {
+                        p.prepare(&mut Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev });
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_REST => {
@@ -3220,6 +3311,8 @@ impl App {
                 let key = VIRTUAL_KEY(wparam.0 as u16);
                 if self.with_active(|p, ctx| p.on_key(key, ctx)) {
                     self.redraw();
+                } else if key == VK_ESCAPE {
+                    self.collapse();
                 }
                 Some(LRESULT(0))
             }
@@ -3354,7 +3447,7 @@ impl App {
                 }
                 self.collapse_pending = false;
                 if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside()
-                    && !held_open(self.held_until, Self::now_ms()) && !self.panels[self.active].holds_open()
+                    && !self.held()
                 {
                     self.collapse();
                 }
@@ -3617,9 +3710,6 @@ fn island_region(target: RectI, window: RectI) -> RectI {
     RectI { left: target.left - window.left, top: target.top - window.top, right: target.right - window.left, bottom: target.bottom - window.top }
 }
 
-/// How long the notch, opened from elsewhere, waits for the pointer.
-const DOCK_HOLD_MS: u64 = 5_000;
-
 /// Whether popups, expanding the island, Quick Controls and volume-key capture
 /// are allowed: blocked while paused or in fullscreen suppression (`Hidden` or
 /// clock-only `FullscreenClock`).
@@ -3633,9 +3723,14 @@ fn polls(shown: bool, paused: bool, presence: Presence, follow: bool, monitors: 
     shown || (!paused && presence == Presence::Hidden && follow && monitors > 1)
 }
 
-/// Whether an island opened from the dock is still waiting for the pointer.
-fn held_open(until: Option<u64>, now: u64) -> bool {
-    until.is_some_and(|t| now < t)
+/// Where the pointer is on the screen (px).
+fn pointer() -> Option<(i32, i32)> {
+    #[cfg(test)]
+    if let Some(p) = *tests::POINTER.lock().unwrap() {
+        return Some(p);
+    }
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }.is_ok().then_some((p.x, p.y))
 }
 
 /// The tab to open with `active` last used, and whether the calendar stands
@@ -3709,6 +3804,10 @@ fn drop_step(carrying: bool, inside: bool, held: bool, can: bool) -> (bool, bool
 
 /// Whether a mouse button is down, or was since the last time this was asked.
 fn mouse_used() -> bool {
+    #[cfg(test)]
+    if tests::POINTER.lock().unwrap().is_some() {
+        return false;
+    }
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
     // All of them, each time: asking is what resets it.
     [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].map(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } != 0).contains(&true)
@@ -3760,7 +3859,7 @@ mod tests {
         let app = || unsafe { &mut *(windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut App) };
         wait(3000);
         println!("started: {}", memory());
-        let keep = || app().held_until = Some(u64::MAX);
+        let keep = || app().hold = Some(Hold::for_ever());
         app().expand();
         keep();
         wait(1500);
@@ -3822,7 +3921,7 @@ mod tests {
             flush();
             println!("   flushed: {}", memory());
         }
-        app().held_until = None;
+        app().hold = None;
         app().collapse();
         wait(1000);
         println!("closed: {}", memory());
@@ -3834,6 +3933,143 @@ mod tests {
     /// The island's window far outside every screen, for tests that need the
     /// whole app but must not show anything.
     pub static OUT_OF_SIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// Where the pointer is for a test; `None`: where it really is.
+    pub static POINTER: std::sync::Mutex<Option<(i32, i32)>> = std::sync::Mutex::new(None);
+
+    /// How soon the notch answers a pointer that comes and goes, one that
+    /// turns back, and one still on the button that opened it. The app is
+    /// out of sight and the pointer made up: the real one is left alone.
+    #[test]
+    #[ignore = "runs the whole app out of sight"]
+    fn live_how_soon_the_notch_answers() {
+        use std::time::Instant;
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetWindowLongPtrW, MSG, PM_REMOVE, PeekMessageW};
+        OUT_OF_SIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
+        let point = |p: (i32, i32)| *POINTER.lock().unwrap() = Some(p);
+        let away = (-29_800, -29_100);
+        point(away);
+        let pump = || {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                let t = Instant::now();
+                unsafe { DispatchMessageW(&m) };
+                let ms = t.elapsed().as_millis();
+                if ms > 40 {
+                    println!("held up {ms} ms by message {:#x} {}", m.message, m.wParam.0);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        };
+        let wait = |ms: u64| {
+            let end = Instant::now() + std::time::Duration::from_millis(ms);
+            while Instant::now() < end {
+                pump();
+            }
+        };
+        let mut cfg = Config::default();
+        cfg.taskbar.enabled = false;
+        cfg.preview.enabled = false;
+        cfg.general.updates = false;
+        cfg.general.show_tray_icon = false;
+        cfg.panels.retain(|p| p != PanelId::Clipboard.config_name() && p != PanelId::Notifications.config_name());
+        cfg.popups = crate::config::PopupsCfg {
+            copied: false, power: false, volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false,
+            notifications: false, wifi: false, memory: false, duration_ms: 1500,
+        };
+        let _queue = crate::ui_thread().unwrap();
+        let hwnd = overlay::create().unwrap();
+        let (tx, rx) = EventSender::new(hwnd);
+        overlay::attach(hwnd, Box::new(App::new(cfg, tx, rx, HANDLE::default()).unwrap()));
+        let app = || unsafe { &mut *(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut App) };
+        assert!(app().window_rect.left < -20_000);
+        // How long until it is open, or closed (ms).
+        let until = |open: bool| {
+            let t = Instant::now();
+            while (app().size == SizeClass::Expanded) != open {
+                assert!(t.elapsed().as_secs() < 3, "open: {open}, never");
+                pump();
+            }
+            t.elapsed().as_secs_f64() * 1000.0
+        };
+        let on = || {
+            let r = app().target_rect;
+            ((r.left + r.right) / 2, r.top + 1)
+        };
+        wait(1_000);
+        let (mut opens, mut closes) = (Vec::new(), Vec::new());
+        for k in 0..24 {
+            // Seen on its way, 60 px below, as a hand would have it.
+            let (x, y) = on();
+            for step in (1..=4).rev() {
+                point((x, y + step * 60));
+                wait(12);
+            }
+            wait(k % 7);
+            point((x, y));
+            opens.push(until(true));
+            wait(200);
+            point(away);
+            closes.push(until(false));
+            wait(250);
+        }
+        println!("first: opens after {:.0} ms, closes after {:.0} ms", opens[0], closes[0]);
+        for (what, v) in [("opens", &mut opens), ("closes", &mut closes)] {
+            v.sort_by(f64::total_cmp);
+            println!("{what}: middle {:.0} ms, longest {:.0} ms", v[v.len() / 2], v[v.len() - 1]);
+        }
+        // Opens (and is then on its way at once) and closes in time.
+        assert!(opens[opens.len() / 2] <= 100.0 && closes[closes.len() / 2] <= 100.0);
+
+        // A jump from far away, without a look on the way.
+        let mut far = Vec::new();
+        for _ in 0..8 {
+            wait(400);
+            point(on());
+            far.push(until(true));
+            wait(150);
+            point(away);
+            until(false);
+        }
+        far.sort_by(f64::total_cmp);
+        println!("from far in one leap: middle {:.0} ms, longest {:.0} ms", far[4], far[7]);
+
+        // Turned back while it closes: it opens again at once.
+        wait(400);
+        point(on());
+        until(true);
+        wait(200);
+        let inside = (app().target_rect.left + 40, app().target_rect.bottom - 20);
+        point(away);
+        until(false);
+        wait(40);
+        point(inside);
+        let caught = until(true);
+        println!("caught while closing: {caught:.0} ms");
+        assert!(caught < 60.0);
+        point(away);
+        until(false);
+        // Long closed, the same place is nothing.
+        wait(400);
+        point(inside);
+        wait(400);
+        assert_eq!(app().size == SizeClass::Expanded, false);
+
+        // Opened by a button: it stays while the pointer is on it, and closes
+        // about a second after.
+        let button = RectI { left: -29_400, top: -29_050, right: -29_350, bottom: -29_000 };
+        point((-29_380, -29_020));
+        app().tx.send(AppEvent::OpenControls(Click { at: App::now_ms(), from: button }));
+        until(true);
+        wait(6_500);
+        assert_eq!(app().open_tab(), Some(PanelId::Controls), "past the old five seconds");
+        point((-29_000, -29_020));
+        let left = until(false);
+        println!("closes {left:.0} ms after the pointer left the button");
+        assert!((900.0..1_400.0).contains(&left));
+        *POINTER.lock().unwrap() = None;
+        unsafe { DestroyWindow(hwnd).unwrap() };
+    }
 
     /// How long the app is held up by opening and closing, tab by tab, for
     /// the first time and later. Nothing shows, and no key or pointer is
@@ -3878,7 +4114,7 @@ mod tests {
             for i in 0..app().panels.len() {
                 app().active = i;
                 app().expand();
-                app().held_until = Some(u64::MAX);
+                app().hold = Some(Hold::for_ever());
                 wait(300);
                 app().collapse();
                 wait(250);
@@ -3945,7 +4181,7 @@ mod tests {
             if round == "rested" {
                 app().dev.rest();
             }
-            app().held_until = None;
+            app().hold = None;
             app().collapse();
             wait(500);
             for i in 0..n {
@@ -3960,7 +4196,7 @@ mod tests {
                     t = std::time::Instant::now();
                     app().expand();
                 }
-                app().held_until = Some(u64::MAX);
+                app().hold = Some(Hold::for_ever());
                 let drawn = ms(t);
                 while app().panels[i].waits() && ms(t) < 5000.0 {
                     pump();
@@ -4220,13 +4456,6 @@ mod tests {
         assert_eq!(music_colour(c, true, SizeClass::Expanded), None, "open, the text must stay easy to read");
         assert_eq!(music_colour(c, false, SizeClass::Collapsed), None, "not chosen");
         assert_eq!(music_colour(None, true, SizeClass::Collapsed), None);
-    }
-
-    #[test]
-    fn notch_opened_from_the_dock_waits_for_the_pointer() {
-        assert!(held_open(Some(6_000), 1_000));
-        assert!(!held_open(Some(6_000), 6_000));
-        assert!(!held_open(None, 1_000));
     }
 
     #[test]

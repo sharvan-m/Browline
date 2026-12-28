@@ -252,6 +252,9 @@ impl Panel for TodoPanel {
     fn on_open(&mut self, _ctx: &mut Ctx) {
         self.load_once();
     }
+    fn prepare(&mut self, _ctx: &mut Ctx) {
+        self.load_once();
+    }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.field.release();

@@ -181,6 +181,12 @@ pub trait Panel {
     /// The pointer has come to the closed island, or it opens on another tab:
     /// what takes long at the first opening can start now. May come often.
     fn on_near(&mut self, _ctx: &mut Ctx) {}
+    /// Once, a few seconds after the start: read the small files the first
+    /// opening would otherwise wait for.
+    fn prepare(&mut self, _ctx: &mut Ctx) {}
+    /// The island has closed and is still: what it left for later, such as
+    /// writing a file, is done now.
+    fn put_away(&mut self) {}
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>);
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool;
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool;
