@@ -1177,7 +1177,10 @@ pub mod shot {
         }
     }
 
-    const SCALE: u32 = 2;
+    /// 2, or what NP_SCALE says (1, 1.5: smaller display scales).
+    fn scale() -> f32 {
+        std::env::var("NP_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(2.0)
+    }
 
     /// Draws `w` by `h` DIP.
     pub fn take(name: &str, w: u32, h: u32, f: impl FnOnce(&mut Painter)) {
@@ -1211,8 +1214,9 @@ pub mod shot {
         });
     }
 
-    /// A made-up app's icon, `px` large: `glyph` on a colour.
+    /// A made-up app's icon, `px` large at the usual scale: `glyph` on a colour.
     pub fn app_icon(p: &mut Painter, px: u32, glyph: char, c: Rgba) -> ID2D1Bitmap1 {
+        let px = (px as f32 * scale() / 2.0).round() as u32;
         unsafe {
             let how = D2D1_BITMAP_PROPERTIES1 {
                 pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
@@ -1270,9 +1274,11 @@ pub mod shot {
     }
 
     fn keep(name: &str, w: u32, h: u32, back: Rgba, f: impl FnOnce(&mut Painter)) {
-        let px = drawn(&device(), (w * SCALE, h * SCALE), SCALE as f32, (0, 0), back, f);
+        let s = scale();
+        let (pw, ph) = ((w as f32 * s).ceil() as u32, (h as f32 * s).ceil() as u32);
+        let px = drawn(&device(), (pw, ph), s, (0, 0), back, f);
         if let Some(dir) = std::env::var_os("NP_SHOTS") {
-            std::fs::write(std::path::Path::new(&dir).join(format!("{name}-{}x{}.raw", w * SCALE, h * SCALE)), px).unwrap();
+            std::fs::write(std::path::Path::new(&dir).join(format!("{name}-{pw}x{ph}.raw")), px).unwrap();
         }
     }
 }
