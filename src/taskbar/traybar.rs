@@ -429,9 +429,8 @@ impl Host {
                 Some((pct, plugged)) => format!("{pct}%, {}", if plugged { tr("Plugged in") } else { tr("On battery") }),
                 None => String::new(),
             },
-            // While its speed shows, that is the tip.
-            BarHit::Net if self.speed.is_some() => return,
-            BarHit::Net => self.speed_tip(None),
+            // It changes while it shows.
+            BarHit::Net => return self.start_speed(i),
             BarHit::Sound => sound_tip(),
             BarHit::Quick => tr("Quick settings").into(),
             BarHit::Desktop => tr("Show desktop").into(),

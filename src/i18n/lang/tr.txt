@@ -889,7 +889,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	Bir uygulamanın pencereleri
 Alt and the key above Tab	Alt ve Tab'ın üstündeki tuş
 No window by that name	Bu adda pencere yok
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Sese veya pile tıklamanın ve Win+A'nın açtığı: Browline'ın kendi paneli, ada ya da Windows'unki
 Browline	Browline
 A habit, from now on	Bundan sonra bir alışkanlık
 A little less glass	Biraz daha az cam
@@ -997,3 +996,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	Sabitle
 Once	Bir kez
 Today at {}	Bugün {}
 Tomorrow at {}	Yarın {}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Ağa, sese veya pile tıklamanın ve Win+A'nın açtığı: Browline'ın kendi paneli, ada ya da Windows'unki

@@ -555,7 +555,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("IME mode"), k!("Whether a Chinese, Japanese or Korean keyboard types its own letters or English"), toggle("taskbar", "ime", |c| c.taskbar.ime)),
                 row(
                     k!("Quick settings"),
-                    k!("What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'"),
+                    k!("What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'"),
                     Control::Choice {
                         table: "taskbar",
                         key: "battery",

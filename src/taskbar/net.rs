@@ -1,5 +1,5 @@
 //! The dock's network button: what the connection is, and how fast data
-//! moves through it (shown on a click).
+//! moves through it (shown while the pointer rests on it).
 
 use std::sync::Once;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -20,8 +20,8 @@ use crate::i18n::tr;
 use crate::log;
 use crate::taskmgr::sys::net_octets_each_way;
 
-/// The speed popup of a dock's network button: bytes each way at the last
-/// reading, and when.
+/// The speed in the tip of a dock's network button: bytes each way at the
+/// last reading, and when.
 pub struct Speed {
     bar: usize,
     last: (u64, u64),
@@ -155,26 +155,27 @@ impl Host {
         }
     }
 
-    /// A click on the network button shows its speed, or hides it.
-    pub(super) fn toggle_speed(&mut self, i: usize) {
-        if self.speed.is_some() {
-            return self.stop_speed();
-        }
+    /// The network button's tip: its name and speed, new each second for as
+    /// long as the pointer rests there.
+    pub(super) fn start_speed(&mut self, i: usize) {
+        self.end_speed();
         self.net = link();
         self.speed = Some(Speed { bar: i, last: net_octets_each_way(), at: Instant::now() });
         unsafe {
             SetTimer(Some(self.bars[i].hwnd), TIMER_NET, NET_MS, None);
         }
-        self.show_speed(None);
+        // What the dock measures already shows at once.
+        self.show_speed(self.live.as_ref().map(|l| l.rates));
     }
 
     /// Each second: the speed since the last reading. It ends once the
-    /// pointer leaves the button.
+    /// pointer leaves the button, or a click took the tip away.
     pub(super) fn on_speed_timer(&mut self) {
         let Some(sp) = &mut self.speed else { return };
         let key = self.bars.get(sp.bar).map(|b| b.hwnd.0 as isize);
-        if self.hover.is_none_or(|(h, part)| Some(h) != key || part != BarHit::Net) {
-            return self.stop_speed();
+        if !self.tip.is_shown() || self.hover.is_none_or(|(h, part)| Some(h) != key || part != BarHit::Net) {
+            // A tip that is up now is another part's.
+            return self.end_speed();
         }
         let now = net_octets_each_way();
         let secs = sp.at.elapsed().as_secs_f64();
@@ -183,7 +184,13 @@ impl Host {
         self.show_speed(Some(rates));
     }
 
+    /// Stops measuring for the tip, and takes the tip away.
     pub(super) fn stop_speed(&mut self) {
+        self.end_speed();
+        self.tip.hide();
+    }
+
+    fn end_speed(&mut self) {
         if let Some(sp) = self.speed.take()
             && let Some(b) = self.bars.get(sp.bar)
         {
@@ -191,29 +198,27 @@ impl Host {
                 let _ = KillTimer(Some(b.hwnd), TIMER_NET);
             }
         }
-        self.tip.hide();
     }
 
     fn show_speed(&mut self, rates: Option<(f64, f64)>) {
         let Some(i) = self.speed.as_ref().map(|s| s.bar) else { return };
-        let text = self.speed_tip(Some(rates.unwrap_or_default()));
+        let text = speed_words(self.net, crate::controls::network::wifi_name, rates);
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Net) else { return };
         let mon = self.bars[i].monitor.clone();
         self.tip.update(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
     }
+}
 
-    /// The network's name, and its speed each way when given.
-    pub(super) fn speed_tip(&self, rates: Option<(f64, f64)>) -> String {
-        let name = match self.net {
-            Net::Wifi(_) => crate::controls::network::wifi_name().unwrap_or_else(|| tr("Wi-Fi").into()),
-            Net::Wired => tr("Wired").into(),
-            Net::Offline => return tr("Not connected").into(),
-        };
-        match rates {
-            Some((down, up)) => format!("{name}\n\u{2193} {}   \u{2191} {}", rate(down), rate(up)),
-            None => name,
-        }
-    }
+/// The network's name, and under it its speed each way (dashes until the
+/// first is measured).
+fn speed_words(net: Net, wifi: impl FnOnce() -> Option<String>, rates: Option<(f64, f64)>) -> String {
+    let name = match net {
+        Net::Wifi(_) => wifi().unwrap_or_else(|| tr("Wi-Fi").into()),
+        Net::Wired => tr("Wired").into(),
+        Net::Offline => return tr("Not connected").into(),
+    };
+    let (down, up) = rates.map_or(("\u{2013}".into(), "\u{2013}".into()), |(d, u)| (rate(d), rate(u)));
+    format!("{name}\n\u{2193} {down}   \u{2191} {up}")
 }
 
 #[cfg(test)]
@@ -226,6 +231,14 @@ mod tests {
         assert_eq!(rate(1_250.0), "10 Kbps");
         assert_eq!(rate(1_550_000.0), "12.4 Mbps");
         assert_eq!(rate(250_000_000.0), "2.0 Gbps");
+    }
+
+    #[test]
+    fn the_tip_has_the_networks_name_and_speed() {
+        let home = || Some("Home".to_string());
+        assert_eq!(speed_words(Net::Wifi(Some(3)), home, Some((1_550_000.0, 1_250.0))), "Home\n\u{2193} 12.4 Mbps   \u{2191} 10 Kbps");
+        assert_eq!(speed_words(Net::Wifi(None), home, None), "Home\n\u{2193} \u{2013}   \u{2191} \u{2013}", "not measured yet: no made-up zero");
+        assert_eq!(speed_words(Net::Offline, home, Some((1.0, 1.0))).lines().count(), 1, "nothing moves");
     }
 
     #[test]

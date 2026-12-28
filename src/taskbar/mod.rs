@@ -1458,7 +1458,7 @@ impl Host {
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
                 let hit = self.bars[i].hit(x, y);
-                self.quick_was_open = matches!(hit, Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
+                self.quick_was_open = hit.is_some_and(now::opens_quick) && quick::is_open();
                 self.start_was_open = hit == Some(BarHit::Start) && winwatch::start_is_open();
                 self.search_was_open = hit == Some(BarHit::Search) && winwatch::search_is_open();
                 self.on_press(i, x, y);
@@ -1501,10 +1501,9 @@ impl Host {
                             self.toggle_now(i, k, Some(h));
                         }
                     }
-                    Some(BarHit::Net) => self.toggle_speed(i),
                     Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
-                    Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
+                    Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open, quick::toggle),
                     None => {}
                 }
             }
@@ -1626,7 +1625,7 @@ fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
     (!known(w)).then_some(w)
 }
 
-fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
+fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool, toggle_quick: impl FnOnce(bool)) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => winwatch::open_start(),
@@ -1634,11 +1633,11 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
+        BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net => match battery {
             BatteryOpens::Island | BatteryOpens::Panel => tx.send(AppEvent::OpenControls),
-            BatteryOpens::Windows => quick::toggle(quick_was_open),
+            BatteryOpens::Windows => toggle_quick(quick_was_open),
         },
-        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang | BarHit::Net => {}
+        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang => {}
     }
 }
 
@@ -1683,6 +1682,30 @@ mod tests {
         assert_eq!(unheard_of(&ShellEvent::Flash(1), known), None, "it has its button");
         assert_eq!(unheard_of(&ShellEvent::Activated(None), known), None);
         assert_eq!(unheard_of(&ShellEvent::Redraw(2), known), None, "read anyway");
+    }
+
+    /// The network, battery, sound and gear do the same in each setting.
+    #[test]
+    fn a_click_on_the_network_opens_what_the_battery_does() {
+        for h in [BarHit::Net, BarHit::Battery, BarHit::Sound, BarHit::Quick] {
+            assert!(now::opens_quick(h), "{h:?}: a second click knows it was open");
+            // The island: the Adjust tab, which a second click closes.
+            let (tx, rx) = EventSender::new(HWND::default());
+            click(h, &tx, BatteryOpens::Island, false, |_| panic!("Windows' own"));
+            assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenControls)), "{h:?}");
+            assert!(now::kind_of(h, BatteryOpens::Island).is_none());
+            // Windows' own, opened or closed.
+            for open in [false, true] {
+                let mut told = None;
+                click(h, &tx, BatteryOpens::Windows, open, |o| told = Some(o));
+                assert_eq!(told, Some(open), "{h:?}");
+            }
+            assert!(rx.try_recv().is_err());
+            assert!(now::kind_of(h, BatteryOpens::Windows).is_none());
+            // Browline's panel.
+            assert!(matches!(now::kind_of(h, BatteryOpens::Panel), Some(now::NowKind::Quick)), "{h:?}");
+        }
+        assert!(now::kind_of(BarHit::Start, BatteryOpens::Panel).is_none());
     }
 
     /// A preview dock goes from edge to edge in every shape. A crash

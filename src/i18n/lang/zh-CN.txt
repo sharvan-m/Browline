@@ -889,7 +889,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	一个应用的窗口
 Alt and the key above Tab	Alt 和 Tab 上方的键
 No window by that name	没有这个名字的窗口
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	点击声音或电池以及 Win+A 打开：Browline 自己的面板、岛，或 Windows 的
 Browline	Browline
 A habit, from now on	从现在起的习惯
 A little less glass	玻璃效果少一点
@@ -997,3 +996,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	你固�
 Once	一次
 Today at {}	今天 {}
 Tomorrow at {}	明天 {}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	点击网络、声音或电池以及 Win+A 打开：Browline 自己的面板、岛，或 Windows 的

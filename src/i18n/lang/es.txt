@@ -889,7 +889,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	Ventanas de una app
 Alt and the key above Tab	Alt y la tecla sobre Tab
 No window by that name	Ninguna ventana con ese nombre
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Lo que abren un clic en el sonido o la batería y Win+A: el panel de Browline, la isla o el de Windows
 Browline	Browline
 A habit, from now on	Un hábito, desde ahora
 A little less glass	Un poco menos de cristal
@@ -997,3 +996,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	Tus {} 
 Once	Una vez
 Today at {}	Hoy a las {}
 Tomorrow at {}	Mañana a las {}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Lo que abren un clic en la red, el sonido o la batería y Win+A: el panel de Browline, la isla o el de Windows

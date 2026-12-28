@@ -87,6 +87,21 @@ pub struct Now {
     month_hits: Vec<(RectF, MonthHit)>,
 }
 
+/// The panel of ours a click on `h` opens, if clicks open ours.
+pub(super) fn kind_of(h: BarHit, opens: BatteryOpens) -> Option<NowKind> {
+    match h {
+        _ if opens != BatteryOpens::Panel => None,
+        h if opens_quick(h) => Some(NowKind::Quick),
+        BarHit::Clock => Some(NowKind::Month),
+        _ => None,
+    }
+}
+
+/// The parts of the dock whose click is for quick settings, whoever's.
+pub(super) fn opens_quick(h: BarHit) -> bool {
+    matches!(h, BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net)
+}
+
 pub fn size(kind: NowKind, song: bool) -> (f32, f32) {
     match kind {
         NowKind::Quick => (QUICK_W, 2.0 * PAD + ControlsPanel::TALL + if song { SONG_H + GAP } else { 0.0 }),
@@ -197,14 +212,7 @@ impl Host {
 
     /// Whether a click on this part of the dock is for them.
     pub(super) fn now_of(&self, h: BarHit) -> Option<NowKind> {
-        if !self.own_now() {
-            return None;
-        }
-        match h {
-            BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net => Some(NowKind::Quick),
-            BarHit::Clock => Some(NowKind::Month),
-            _ => None,
-        }
+        kind_of(h, self.cfg.battery)
     }
 
     /// Win+A. Windows' own opens if ours can't.

@@ -889,7 +889,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	Cửa sổ của một ứng dụng
 Alt and the key above Tab	Alt và phím phía trên Tab
 No window by that name	Không có cửa sổ nào tên như vậy
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Nhấp vào âm thanh hoặc pin và Win+A sẽ mở: bảng của Browline, đảo, hoặc của Windows
 Browline	Browline
 A habit, from now on	Một thói quen, từ bây giờ
 A little less glass	Bớt kính một chút
@@ -997,3 +996,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	{} ứn
 Once	Một lần
 Today at {}	Hôm nay lúc {}
 Tomorrow at {}	Ngày mai lúc {}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	Nhấp vào mạng, âm thanh hoặc pin và Win+A sẽ mở: bảng của Browline, đảo, hoặc của Windows

@@ -851,7 +851,7 @@ Weekday
 Weekly limit: {}% used
 Weekly limit: {}% used, resets {}
 Wet for the next hours
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'
 What comes in and what goes out, right now.
 What drops down from the island
 What is playing

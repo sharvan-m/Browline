@@ -889,7 +889,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	1 つのアプリのウィンドウ
 Alt and the key above Tab	Alt と Tab の上のキー
 No window by that name	その名前のウィンドウはありません
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	音量やバッテリーのクリックと Win+A で開くもの: Browline のパネル、アイランド、または Windows のもの
 Browline	Browline
 A habit, from now on	これからの習慣
 A little less glass	ガラスを少し控えめに
@@ -997,3 +996,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	ピン�
 Once	1 回だけ
 Today at {}	今日 {}
 Tomorrow at {}	明日 {}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	ネットワーク、音量、バッテリーのクリックと Win+A で開くもの: Browline のパネル、アイランド、または Windows のもの

@@ -890,7 +890,6 @@ Quick taps switch at once; hold Alt to see your windows. Off, Windows' own answe
 One app's windows	החלונות של אפליקציה אחת
 Alt and the key above Tab	Alt והמקש שמעל Tab
 No window by that name	אין חלון בשם הזה
-What a click on the sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	מה פותחים לחיצה על הקול או הסוללה ו-Win+A: הלוח של Browline, האי או זה של Windows
 Browline	Browline
 A habit, from now on	הרגל, מעכשיו
 A little less glass	קצת פחות זכוכית
@@ -998,3 +997,4 @@ Your {} pinned apps come with you, and it hides itself as yours does now	{} הא
 Once	פעם אחת
 Today at {}	היום ב-{}
 Tomorrow at {}	מחר ב-{}
+What a click on the network, sound or battery opens, and Win+A: Browline's own panel, the island, or Windows'	מה פותחים לחיצה על הרשת, הקול או הסוללה ו-Win+A: הלוח של Browline, האי או זה של Windows
