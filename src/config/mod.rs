@@ -490,6 +490,8 @@ pub struct PopupsCfg {
     pub wifi: bool,
     /// The PC's memory is nearly full.
     pub memory: bool,
+    /// The laptop has stayed very hot for minutes.
+    pub heat: bool,
     /// Something was copied: its kind, never its content.
     pub copied: bool,
     /// The charger went in or out.
@@ -499,7 +501,7 @@ pub struct PopupsCfg {
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, memory: true, copied: true, power: true, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, memory: true, heat: true, copied: true, power: true, duration_ms: 1500 }
     }
 }
 

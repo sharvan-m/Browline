@@ -149,6 +149,8 @@ pub enum AppEvent {
     ClaudeUsage,
     /// Memory is nearly full, and the app that has the most of it.
     MemoryHigh { percent: u32, app: Option<(String, u64)> },
+    /// The processor area has stayed this hot (°C) for minutes.
+    VeryHot(f32),
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// The song's player was clicked, but it is closed and can't be started.

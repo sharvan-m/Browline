@@ -144,6 +144,18 @@ pub fn degrees_unit(celsius: f32, fahrenheit: bool) -> String {
 /// Where people read temperatures in °F.
 const FAHRENHEIT: [&str; 12] = ["US", "PR", "GU", "VI", "AS", "MP", "BS", "KY", "LR", "PW", "FM", "MH"];
 
+/// The country of the weather last shown.
+static COUNTRY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub fn set_country(country: &str) {
+    *COUNTRY.lock().unwrap_or_else(|e| e.into_inner()) = country.to_string();
+}
+
+/// Whether to show °F for what is measured right here.
+pub fn fahrenheit_here(unit: TempUnit) -> bool {
+    fahrenheit(unit, &COUNTRY.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// Whether to show °F: as chosen, or as they do in the place's country.
 /// (Windows' region says little: many keep it American elsewhere.)
 pub fn fahrenheit(unit: TempUnit, country: &str) -> bool {

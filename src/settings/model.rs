@@ -402,6 +402,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Charger"), k!("When it goes in or out, with the battery"), toggle("popups", "power", |c| c.popups.power)),
                 row(k!("Something copied"), k!("Says text, image or file, never what is in it"), toggle("popups", "copied", |c| c.popups.copied)),
                 row(k!("Memory nearly full"), k!("With the app that uses the most of it"), toggle("popups", "memory", |c| c.popups.memory)),
+                row(k!("Laptop very hot"), k!("After a few minutes, at most once an hour"), toggle("popups", "heat", |c| c.popups.heat)),
                 row(k!("Notifications"), k!("New notifications drop down from the island"), toggle("popups", "notifications", |c| c.popups.notifications)),
             ],
         },

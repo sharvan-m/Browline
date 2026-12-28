@@ -585,6 +585,7 @@ under 1 min	不到 1 分钟
 {} free	可用 {}
 {} h	{} 小时
 {} h {} min	{} 小时 {} 分钟
+{} inside. Watch shows why.	内部 {}。在“观察”中查看原因。
 {} is out of range	{} 不在范围内
 {} is taken by another app. Pick other keys in Settings.	{} 已被其他应用占用。请在“设置”中选择其他快捷键。
 {} min	{} 分钟
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	“聆听”中隐藏的应用
 Their sound never shows there; press one to bring it back	它们的声音不会显示在那里；点按即可恢复
 Show again	重新显示
 None. To hide one, right-click it in Listen.	无。要隐藏应用，请在“聆听”中右键点击它。
+Heat	温度
+Inside, at the processor; the outside is cooler. Click for what makes it.	这是内部处理器处的温度，外壳会低一些。点击查看发热来源。
+Cool	凉爽
+Warm	温热
+Hot	热
+Very hot	很热
+Measuring	测量中
+Slowed down	已降速
+Other apps and short tasks	其他应用和短暂任务
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows 正在降低处理器速度以降温。点击查看发热来源。
+Laptop very hot	笔记本电脑很热
+After a few minutes, at most once an hour	持续几分钟后提示，每小时最多一次
+Your laptop is very hot	你的笔记本电脑很热

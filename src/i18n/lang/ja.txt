@@ -585,6 +585,7 @@ under 1 min	1 分未満
 {} free	空き {}
 {} h	{} 時間
 {} h {} min	{} 時間 {} 分
+{} inside. Watch shows why.	内部 {}。原因は「見守る」で。
 {} is out of range	{} は範囲外です
 {} is taken by another app. Pick other keys in Settings.	{} は別のアプリで使われています。[設定] で別のキーを選んでください。
 {} min	{} 分
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	「聴く」で非表示のアプリ
 Their sound never shows there; press one to bring it back	音が出ても表示されません。押すと戻ります
 Show again	再び表示
 None. To hide one, right-click it in Listen.	なし。「聴く」で右クリックすると非表示にできます。
+Heat	温度
+Inside, at the processor; the outside is cooler. Click for what makes it.	内部のプロセッサ付近の温度です。外側はもっと低めです。クリックで原因を表示。
+Cool	低い
+Warm	温かい
+Hot	熱い
+Very hot	とても熱い
+Measuring	測定中
+Slowed down	減速中
+Other apps and short tasks	その他のアプリと短い処理
+Windows is slowing the processor down to cool it. Click for what makes the heat.	冷やすために Windows がプロセッサを減速しています。クリックで原因を表示。
+Laptop very hot	ノートPCがとても熱いとき
+After a few minutes, at most once an hour	数分続いたら、1時間に1回まで
+Your laptop is very hot	ノートPCがとても熱くなっています

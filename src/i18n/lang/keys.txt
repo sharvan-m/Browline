@@ -21,6 +21,7 @@ Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add the task “{}”
 Adjust
+After a few minutes, at most once an hour
 Airplane mode
 Alarm clock
 All
@@ -158,6 +159,7 @@ Connected, secured
 Convert
 Convert files
 Converted
+Cool
 Copied
 Copy
 Copy screenshots
@@ -281,6 +283,7 @@ Graphics
 Graphite
 Group Policy
 Habits
+Heat
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.
@@ -289,6 +292,7 @@ Hide in fullscreen
 Hide the dock
 Hold it down and drag
 Holds the apps that are open. When it is nearly full, closing one helps.
+Hot
 Hours
 Hover
 How fast the dock moves
@@ -311,6 +315,7 @@ Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In a minute. Click to stop it
 In {} days
+Inside, at the processor; the outside is cooler. Click for what makes it.
 Install
 Install and restart
 Install update
@@ -344,6 +349,7 @@ Keeps the time in view even when a fullscreen app is open
 Keyboard language
 Language
 Language and region
+Laptop very hot
 Last: {}
 Last: {} · {}
 Left
@@ -379,6 +385,7 @@ Make it mine
 Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
+Measuring
 Memory
 Memory is {}% full
 Memory nearly full
@@ -539,6 +546,7 @@ Opening
 Opens Find from any app
 Opens and saves your files. Busy for a while is normal.
 Opens or closes the island from any app
+Other apps and short tasks
 Other screen
 Over maximised windows
 PC screen only
@@ -666,6 +674,7 @@ Sign-in options
 Simple
 Size
 Slide away
+Slowed down
 Small jobs that Browline does by itself, each time something happens
 Snow
 Snow likely around {}
@@ -837,6 +846,7 @@ Use these {}
 VPN
 Version {}
 Very busy
+Very hot
 Violet
 Voice access
 Volume
@@ -851,6 +861,7 @@ Volume, brightness, Wi-Fi and more
 Wait for this one first
 Wallpaper
 Wallpapers
+Warm
 Watch
 Weather
 Weather, drives and a timer
@@ -912,6 +923,7 @@ Windows has no support for this file's format
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
 Windows in dark colours
 Windows in light colours
+Windows is slowing the processor down to cool it. Click for what makes the heat.
 Windows itself
 Windows kept {} on
 Windows needs a language with text recognition
@@ -947,6 +959,7 @@ Your apps are in light colours
 Your calendars
 Your habits
 Your info
+Your laptop is very hot
 Your picture
 Your screen is low: windows may go under the notch
 Your {} minute timer
@@ -975,6 +988,7 @@ until {}%
 {} h
 {} h {} min
 {} in {} min
+{} inside. Watch shows why.
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings.

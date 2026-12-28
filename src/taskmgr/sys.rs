@@ -25,6 +25,7 @@ use windows::Win32::System::Threading::{
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use super::calc::{ProcId, ProcRaw};
+use super::heat::Zone;
 
 /// The documented head of SYSTEM_PROCESS_INFORMATION. windows-rs hides the
 /// private working set and the times inside `Reserved1`.
@@ -216,7 +217,13 @@ impl Pdh {
 
     /// (instance name, utilisation %) for every GPU engine instance.
     pub fn gpu_instances(&self) -> Vec<(String, f64)> {
-        let Some(c) = self.gpu else { return Vec::new() };
+        self.gpu.map(instances).unwrap_or_default()
+    }
+}
+
+/// A counter's value for each of its instances.
+fn instances(c: PDH_HCOUNTER) -> Vec<(String, f64)> {
+    {
         let (mut size, mut count) = (0u32, 0u32);
         let st = unsafe { PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, &mut size, &mut count, None) };
         if st != PDH_MORE_DATA || size == 0 {
@@ -240,6 +247,44 @@ impl Pdh {
 }
 
 impl Drop for Pdh {
+    fn drop(&mut self) {
+        unsafe { PdhCloseQuery(self.query) };
+    }
+}
+
+/// The temperatures Windows' own counters have, without needing an
+/// administrator: a query of its own, as it is read more seldom.
+pub struct Zones {
+    query: PDH_HQUERY,
+    tenths: PDH_HCOUNTER,
+    reasons: PDH_HCOUNTER,
+    allowed: PDH_HCOUNTER,
+}
+
+impl Zones {
+    pub fn open() -> Option<Zones> {
+        let mut query = PDH_HQUERY::default();
+        if unsafe { PdhOpenQueryW(PCWSTR::null(), 0, &mut query) } != 0 {
+            return None;
+        }
+        let mut z = Zones { query, tenths: PDH_HCOUNTER::default(), reasons: PDH_HCOUNTER::default(), allowed: PDH_HCOUNTER::default() };
+        let add = |path: PCWSTR, c: &mut PDH_HCOUNTER| unsafe { PdhAddEnglishCounterW(query, path, 0, c) } == 0;
+        // Closed again by `Drop` where there are none.
+        let there = add(w!("\\Thermal Zone Information(*)\\High Precision Temperature"), &mut z.tenths)
+            && add(w!("\\Thermal Zone Information(*)\\Throttle Reasons"), &mut z.reasons)
+            && add(w!("\\Thermal Zone Information(*)\\% Passive Limit"), &mut z.allowed);
+        there.then_some(z)
+    }
+
+    pub fn read(&self) -> Vec<Zone> {
+        unsafe { PdhCollectQueryData(self.query) };
+        let (reasons, allowed) = (instances(self.reasons), instances(self.allowed));
+        let of = |list: &[(String, f64)], name: &str, usual| list.iter().find(|(n, _)| n == name).map_or(usual, |(_, v)| *v);
+        instances(self.tenths).into_iter().map(|(name, tenths)| Zone { reasons: of(&reasons, &name, 0.0), allowed: of(&allowed, &name, 100.0), tenths, name }).collect()
+    }
+}
+
+impl Drop for Zones {
     fn drop(&mut self) {
         unsafe { PdhCloseQuery(self.query) };
     }

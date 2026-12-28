@@ -585,6 +585,7 @@ under 1 min	1분 미만
 {} free	{} 사용 가능
 {} h	{}시간
 {} h {} min	{}시간 {}분
+{} inside. Watch shows why.	내부 {}. 원인은 ‘지켜보기’에서.
 {} is out of range	{}이(가) 범위를 벗어났습니다
 {} is taken by another app. Pick other keys in Settings.	{}은(는) 다른 앱에서 사용 중입니다. 설정에서 다른 키를 선택하세요.
 {} min	{}분
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	듣기에서 숨긴 앱
 Their sound never shows there; press one to bring it back	소리가 나도 표시되지 않습니다. 누르면 다시 표시됩니다
 Show again	다시 표시
 None. To hide one, right-click it in Listen.	없음. 숨기려면 듣기에서 마우스 오른쪽 버튼으로 클릭하세요.
+Heat	열
+Inside, at the processor; the outside is cooler. Click for what makes it.	내부 프로세서 쪽 온도이며 겉은 더 낮습니다. 클릭하면 원인을 봅니다.
+Cool	시원함
+Warm	따뜻함
+Hot	뜨거움
+Very hot	매우 뜨거움
+Measuring	측정 중
+Slowed down	느려짐
+Other apps and short tasks	다른 앱과 짧은 작업
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows가 프로세서를 식히려고 속도를 낮추고 있습니다. 클릭하면 원인을 봅니다.
+Laptop very hot	노트북이 매우 뜨거울 때
+After a few minutes, at most once an hour	몇 분 지속되면, 한 시간에 최대 한 번
+Your laptop is very hot	노트북이 매우 뜨겁습니다

@@ -616,6 +616,7 @@ impl Panel for WidgetsPanel {
                 self.waiting = false;
                 match answer {
                     Ok(r) => {
+                        weather::set_country(&r.country);
                         self.report = Some(r.clone());
                         self.trouble = None;
                     }

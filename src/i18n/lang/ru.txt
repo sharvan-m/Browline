@@ -585,6 +585,7 @@ under 1 min	менее 1 мин
 {} free	Свободно: {}
 {} h	{} ч
 {} h {} min	{} ч {} мин
+{} inside. Watch shows why.	{} внутри. «Следить» покажет почему.
 {} is out of range	{} вне зоны доступа
 {} is taken by another app. Pick other keys in Settings.	Сочетание {} занято другим приложением. Выберите другие клавиши в Параметрах.
 {} min	{} мин
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	Приложения, скрытые в «Слушать»
 Their sound never shows there; press one to bring it back	Их звук там не появляется; нажмите, чтобы вернуть
 Show again	Показывать снова
 None. To hide one, right-click it in Listen.	Нет. Чтобы скрыть, щёлкните правой кнопкой в «Слушать».
+Heat	Нагрев
+Inside, at the processor; the outside is cooler. Click for what makes it.	Внутри, у процессора; снаружи прохладнее. Нажмите, чтобы увидеть причину.
+Cool	Прохладно
+Warm	Тепло
+Hot	Горячо
+Very hot	Очень горячо
+Measuring	Измерение
+Slowed down	Замедлен
+Other apps and short tasks	Другие приложения и короткие задачи
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows замедляет процессор, чтобы охладить его. Нажмите, чтобы увидеть причину.
+Laptop very hot	Ноутбук очень горячий
+After a few minutes, at most once an hour	Через несколько минут, не чаще раза в час
+Your laptop is very hot	Ваш ноутбук очень горячий

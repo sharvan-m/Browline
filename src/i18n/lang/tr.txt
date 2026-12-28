@@ -624,6 +624,7 @@ under 1 min	1 dk'dan az
 {} free	{} boş
 {} h	{} sa
 {} h {} min	{} sa {} dk
+{} inside. Watch shows why.	İçeride {}. “İzle” nedenini gösterir.
 {} is out of range	{} kapsama alanı dışında
 {} is taken by another app. Pick other keys in Settings.	{} başka bir uygulama tarafından kullanılıyor. Ayarlar'dan başka tuşlar seçin.
 {} min	{} dk
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	Dinle'de gizlenen uygulamalar
 Their sound never shows there; press one to bring it back	Sesleri orada hiç görünmez; geri getirmek için basın
 Show again	Yeniden göster
 None. To hide one, right-click it in Listen.	Yok. Gizlemek için Dinle'de sağ tıklayın.
+Heat	Isı
+Inside, at the processor; the outside is cooler. Click for what makes it.	İçeride, işlemcide; dışı daha serindir. Neyin ısıttığını görmek için tıklayın.
+Cool	Serin
+Warm	Ilık
+Hot	Sıcak
+Very hot	Çok sıcak
+Measuring	Ölçülüyor
+Slowed down	Yavaşladı
+Other apps and short tasks	Diğer uygulamalar ve kısa işler
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows işlemciyi soğutmak için yavaşlatıyor. Neyin ısıttığını görmek için tıklayın.
+Laptop very hot	Dizüstü çok sıcak
+After a few minutes, at most once an hour	Birkaç dakika sonra, saatte en çok bir kez
+Your laptop is very hot	Dizüstünüz çok sıcak

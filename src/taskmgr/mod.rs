@@ -3,6 +3,7 @@
 
 pub mod calc;
 pub mod endtask;
+pub mod heat;
 pub mod memory;
 pub mod panel;
 pub mod sampler;

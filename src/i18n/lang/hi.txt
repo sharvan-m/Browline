@@ -585,6 +585,7 @@ under 1 min	1 मिनट से कम
 {} free	{} खाली
 {} h	{} घं.
 {} h {} min	{} घं. {} मिनट
+{} inside. Watch shows why.	अंदर {}। “नज़र रखें” में कारण देखें।
 {} is out of range	{} रेंज से बाहर है
 {} is taken by another app. Pick other keys in Settings.	{} किसी दूसरे ऐप द्वारा उपयोग में है। सेटिंग्स में दूसरी कुंजियाँ चुनें।
 {} min	{} मिनट
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	सुनें में छिपे ऐप
 Their sound never shows there; press one to bring it back	इनकी आवाज़ वहाँ कभी नहीं दिखती; वापस लाने के लिए दबाएँ
 Show again	फिर दिखाएँ
 None. To hide one, right-click it in Listen.	कोई नहीं। छिपाने के लिए सुनें में उस पर राइट-क्लिक करें।
+Heat	गर्मी
+Inside, at the processor; the outside is cooler. Click for what makes it.	अंदर, प्रोसेसर के पास; बाहर इससे ठंडा है। क्लिक करके देखें किससे है।
+Cool	ठंडा
+Warm	गुनगुना
+Hot	गर्म
+Very hot	बहुत गर्म
+Measuring	माप रहा है
+Slowed down	धीमा किया
+Other apps and short tasks	दूसरे ऐप और छोटे काम
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows प्रोसेसर को ठंडा करने के लिए धीमा कर रहा है। क्लिक करके देखें गर्मी किससे है।
+Laptop very hot	लैपटॉप बहुत गर्म
+After a few minutes, at most once an hour	कुछ मिनट बाद, घंटे में ज़्यादा से ज़्यादा एक बार
+Your laptop is very hot	आपका लैपटॉप बहुत गर्म है

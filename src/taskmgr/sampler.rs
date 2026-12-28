@@ -7,7 +7,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use super::calc::{AppRow, ProcId, find_rows, group, is_windows, known_as, tidy, top_n};
-use super::sys::{self, Names, Pdh, ProcReader};
+use super::heat::{self, Heat, HeatWatch, Picker};
+use super::sys::{self, Names, Pdh, ProcReader, Zones};
 use crate::config::SortBy;
 use crate::events::{AppEvent, EventSender};
 
@@ -17,6 +18,8 @@ const CLOSED_MS: u64 = 5000;
 /// While it is closed, every how many readings the processes are read too:
 /// opened, the tab shows what each app used since then.
 const PROCS_EVERY: u32 = 3;
+/// And how warm it is, once a minute, if a message may follow.
+const HEAT_EVERY: u32 = 12;
 /// The app has started and settled before Windows' counters are opened (they
 /// take over half a second, once).
 const WARM_MS: u64 = 2500;
@@ -48,6 +51,8 @@ pub struct SystemSample {
     pub mem_total: u64,
     pub gpu: Option<f32>,
     pub gpu_temp_c: Option<u32>,
+    /// None where nothing measures it.
+    pub heat: Option<Heat>,
     /// Busiest NPU engine; None without an NPU.
     pub npu: Option<f32>,
     pub disk_bps: u64,
@@ -61,6 +66,10 @@ pub struct SystemSample {
     /// what all of them use: processor and memory.
     pub system: Vec<AppRow>,
     pub system_use: (f32, u64),
+    /// What the processor did besides all of these: apps further down than
+    /// the list goes, and programs that ended before they could be read.
+    /// None while searching.
+    pub rest: Option<f32>,
     /// A new timed reading; false for rows sent again after a sort or a
     /// search, which must not move the graphs.
     pub reading: bool,
@@ -95,7 +104,10 @@ impl Sampler {
     /// Runs until it is dropped.
     pub fn start(tx: EventSender) -> Sampler {
         let (cmd, rx) = channel();
-        let spawned = std::thread::Builder::new().name("taskmgr-sampler".into()).spawn(move || run(&rx, |s| tx.send(AppEvent::TaskSample(s)), WARM_MS));
+        let spawned = std::thread::Builder::new().name("taskmgr-sampler".into()).spawn(move || {
+            let hot = tx.clone();
+            run(&rx, |s| tx.send(AppEvent::TaskSample(s)), |c| hot.send(AppEvent::VeryHot(c)), WARM_MS)
+        });
         if let Err(e) = spawned {
             crate::log::debug(&format!("task manager sampler failed to start: {e}"));
         }
@@ -123,7 +135,7 @@ impl Sampler {
     }
 }
 
-fn run(rx: &Receiver<Cmd>, send: impl Fn(SystemSample), warm_ms: u64) {
+fn run(rx: &Receiver<Cmd>, send: impl Fn(SystemSample), hot: impl Fn(f32), warm_ms: u64) {
     let after = |ms: u64| Instant::now() + Duration::from_millis(ms);
     let mut early = match rx.recv_timeout(Duration::from_millis(START_MS.min(warm_ms))) {
         Err(RecvTimeoutError::Disconnected) => return,
@@ -163,6 +175,7 @@ fn run(rx: &Receiver<Cmd>, send: impl Fn(SystemSample), warm_ms: u64) {
             Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) if opening => {
                 (opening, warm) = (false, true);
+                st.read_heat(&hot);
                 let now = st.sample();
                 send(SystemSample { past: st.past.iter().copied().collect(), ..now });
                 // Opened before the counters were: they are next.
@@ -179,6 +192,7 @@ fn run(rx: &Receiver<Cmd>, send: impl Fn(SystemSample), warm_ms: u64) {
                 due = after(COUNTERS_MS);
             }
             Err(RecvTimeoutError::Timeout) if open => {
+                st.read_heat(&hot);
                 send(st.sample());
                 due = after(SAMPLE_MS);
             }
@@ -187,6 +201,9 @@ fn run(rx: &Receiver<Cmd>, send: impl Fn(SystemSample), warm_ms: u64) {
                 quiet += 1;
                 if quiet.is_multiple_of(PROCS_EVERY) {
                     st.read_procs();
+                }
+                if quiet.is_multiple_of(HEAT_EVERY) && heat::says() {
+                    st.read_heat(&hot);
                 }
                 due = after(CLOSED_MS);
             }
@@ -204,6 +221,10 @@ struct State {
     /// Windows' own.
     folder: String,
     pdh: Option<Pdh>,
+    zones: Option<Zones>,
+    picker: Picker,
+    heat: Option<Heat>,
+    heat_watch: HeatWatch,
     npu_luids: Vec<u32>,
     nvidia: Option<windows::Win32::Foundation::LUID>,
     prev_cpu: HashMap<ProcId, u64>,
@@ -212,6 +233,9 @@ struct State {
     prev_at: Instant,
     /// When the processes were last read.
     procs_at: Instant,
+    /// The whole machine's times then, and its share between the last two.
+    procs_sys: Option<(u64, u64)>,
+    procs_cpu: Option<f32>,
     cpus: u32,
     last: SystemSample,
     all_rows: Vec<AppRow>,
@@ -230,6 +254,10 @@ impl State {
             names: Names::default(),
             folder: sys::windows_folder(),
             pdh: None,
+            zones: None,
+            picker: Picker::default(),
+            heat: None,
+            heat_watch: HeatWatch::default(),
             npu_luids: Vec::new(),
             nvidia: None,
             prev_cpu: HashMap::new(),
@@ -237,6 +265,8 @@ impl State {
             prev_net: (0, 0),
             prev_at: Instant::now(),
             procs_at: Instant::now(),
+            procs_sys: None,
+            procs_cpu: None,
             cpus: std::thread::available_parallelism().map_or(1, |n| n.get() as u32),
             last: SystemSample::default(),
             all_rows: Vec::new(),
@@ -249,6 +279,7 @@ impl State {
     fn open_counters(&mut self) {
         self.counters = true;
         self.pdh = Pdh::open();
+        self.zones = Zones::open();
         self.npu_luids = sys::npu_luids();
         self.nvidia = sys::nvidia_luid();
         if let Some(p) = &self.pdh {
@@ -256,10 +287,22 @@ impl State {
         }
     }
 
+    fn read_heat(&mut self, hot: &impl Fn(f32)) {
+        let Some(zones) = &self.zones else { return };
+        self.heat = self.picker.look(&zones.read());
+        if let Some(Heat::Known { celsius, .. }) = self.heat
+            && self.heat_watch.step(celsius, crate::ui::glide::now_ms())
+            && heat::says()
+        {
+            hot(celsius);
+        }
+    }
+
     /// Baseline counters so the first real sample has deltas.
     fn prime(&mut self) {
         self.prev_cpu = self.procs.read().into_iter().map(|p| (p.id, p.cpu_100ns)).collect();
         self.prev_sys = sys::system_times();
+        self.procs_sys = self.prev_sys;
         self.prev_net = sys::net_octets_each_way();
         self.prev_at = Instant::now();
         self.procs_at = self.prev_at;
@@ -277,6 +320,11 @@ impl State {
         let elapsed_100ns = (now - self.procs_at).as_nanos() as u64 / 100;
         self.procs_at = now;
         let raw = self.procs.read();
+        // Over the same time as the apps', which is longer than the totals'
+        // when the tab opens.
+        let sys_now = sys::system_times();
+        self.procs_cpu = self.procs_sys.zip(sys_now).map(|(a, b)| sys::system_cpu(a, b));
+        self.procs_sys = sys_now;
         self.all_rows = group(&self.prev_cpu, &raw, elapsed_100ns, self.cpus);
         self.prev_cpu = raw.iter().map(|p| (p.id, p.cpu_100ns)).collect();
         let alive: HashSet<ProcId> = self.prev_cpu.keys().copied().collect();
@@ -332,7 +380,9 @@ impl State {
         for row in &mut apps {
             row.admin = !row.protected && row.procs.iter().any(|&id| self.names.admin(id));
         }
-        SystemSample { apps, system, system_use, ..self.last.clone() }
+        let listed = apps.iter().map(|r| r.cpu).sum::<f32>() + system_use.0;
+        let rest = self.procs_cpu.filter(|_| !searching).map(|all| (all - listed).max(0.0));
+        SystemSample { apps, system, system_use, rest, heat: self.heat, ..self.last.clone() }
     }
 
     fn gpu_and_disk(&mut self) -> (Option<f32>, Option<u32>, Option<f32>, u64, Option<f32>) {
@@ -368,10 +418,40 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "numbers only: how much of the processor's work the list can name"]
+    fn live_where_the_rest_goes() {
+        let mut st = State::new();
+        st.rows = 8;
+        st.prime();
+        st.open_counters();
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_secs(1));
+            st.read_heat(&|_| {});
+            let s = st.sample();
+            let (all, apps) = (st.procs_cpu.unwrap_or(0.0), s.apps.iter().map(|r| r.cpu).sum::<f32>());
+            let seen = st.all_rows.iter().map(|r| r.cpu).sum::<f32>();
+            println!("all {all:.0}  listed {apps:.0}  windows {:.0}  further down {:.0}  not in any program {:.0}  rest {:.0}  heat {:?}", s.system_use.0, seen - apps - s.system_use.0, all - seen, s.rest.unwrap(), s.heat);
+        }
+    }
+
+    #[test]
+    fn the_shares_add_up_to_the_whole() {
+        let mut st = State::new();
+        st.prime();
+        std::thread::sleep(Duration::from_millis(300));
+        let s = st.sample();
+        let sum = s.apps.iter().map(|r| r.cpu).sum::<f32>() + s.system_use.0 + s.rest.unwrap();
+        // Threads run on between the two readings, so a little more is possible.
+        assert!(sum >= st.procs_cpu.unwrap() - 0.1, "{sum}");
+        st.query = "no app".into();
+        assert_eq!(st.resend().rest, None);
+    }
+
+    #[test]
     fn opening_brings_the_apps_and_the_past_and_closed_it_says_nothing() {
         let (tx, rx) = channel();
         let (out, got) = channel();
-        let t = std::thread::spawn(move || run(&rx, |s| drop(out.send(s)), 60_000));
+        let t = std::thread::spawn(move || run(&rx, |s| drop(out.send(s)), |_| {}, 60_000));
         // Closed: silent, but for one list once the pointer is near.
         assert!(got.recv_timeout(Duration::from_millis(900)).is_err());
         tx.send(Cmd::Near).unwrap();

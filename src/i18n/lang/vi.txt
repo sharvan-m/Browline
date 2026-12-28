@@ -597,6 +597,7 @@ under 1 min	dưới 1 phút
 {} free	{} trống
 {} h	{} giờ
 {} h {} min	{} giờ {} phút
+{} inside. Watch shows why.	{} bên trong. Xem lý do ở “Theo dõi”.
 {} is out of range	{} nằm ngoài phạm vi
 {} is taken by another app. Pick other keys in Settings.	{} đang được ứng dụng khác sử dụng. Hãy chọn phím khác trong Cài đặt.
 {} min	{} phút
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	Ứng dụng bị ẩn trong Nghe
 Their sound never shows there; press one to bring it back	Âm thanh của chúng không hiện ở đó; nhấn để đưa trở lại
 Show again	Hiện lại
 None. To hide one, right-click it in Listen.	Không có. Để ẩn, nhấp chuột phải trong Nghe.
+Heat	Nhiệt
+Inside, at the processor; the outside is cooler. Click for what makes it.	Bên trong, tại bộ xử lý; bên ngoài mát hơn. Nhấp để xem thứ gây nóng.
+Cool	Mát
+Warm	Ấm
+Hot	Nóng
+Very hot	Rất nóng
+Measuring	Đang đo
+Slowed down	Bị giảm tốc
+Other apps and short tasks	Ứng dụng khác và tác vụ ngắn
+Windows is slowing the processor down to cool it. Click for what makes the heat.	Windows đang giảm tốc bộ xử lý để làm mát. Nhấp để xem thứ gây nóng.
+Laptop very hot	Laptop rất nóng
+After a few minutes, at most once an hour	Sau vài phút, nhiều nhất mỗi giờ một lần
+Your laptop is very hot	Laptop của bạn rất nóng

@@ -585,6 +585,7 @@ under 1 min	menos de 1 min
 {} free	{} livres
 {} h	{} h
 {} h {} min	{} h {} min
+{} inside. Watch shows why.	{} por dentro. “Vigiar” mostra por quê.
 {} is out of range	{} está fora de alcance
 {} is taken by another app. Pick other keys in Settings.	{} está em uso por outro aplicativo. Escolha outras teclas em Configurações.
 {} min	{} min
@@ -1004,3 +1005,16 @@ Apps hidden in Listen	Apps ocultos em Ouvir
 Their sound never shows there; press one to bring it back	O som deles nunca aparece lá; clique para trazer de volta
 Show again	Mostrar de novo
 None. To hide one, right-click it in Listen.	Nenhum. Para ocultar um, clique com o botão direito em Ouvir.
+Heat	Calor
+Inside, at the processor; the outside is cooler. Click for what makes it.	Por dentro, no processador; por fora está mais frio. Clique para ver o que aquece.
+Cool	Frio
+Warm	Morno
+Hot	Quente
+Very hot	Muito quente
+Measuring	Medindo
+Slowed down	Reduzido
+Other apps and short tasks	Outros apps e tarefas curtas
+Windows is slowing the processor down to cool it. Click for what makes the heat.	O Windows está reduzindo o processador para esfriá-lo. Clique para ver o que aquece.
+Laptop very hot	Notebook muito quente
+After a few minutes, at most once an hour	Depois de alguns minutos, no máximo uma vez por hora
+Your laptop is very hot	Seu notebook está muito quente

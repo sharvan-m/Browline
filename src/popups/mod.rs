@@ -385,6 +385,7 @@ mod tests {
             PopupKind::Volume { level: 0.62, muted: false },
             PopupKind::Error("The file could not be read".into()),
             PopupKind::Did { glyph: '\u{E916}', title: "Every day at 22:00".into(), detail: "Night light on. Click to undo".into(), undo: vec![crate::jobs::Job::NightLight(false)] },
+            PopupKind::Note { glyph: '\u{ECAD}', title: "Your laptop is very hot".into(), detail: "93°C inside. Watch shows why.".into() },
             PopupKind::Note { glyph: '\u{E930}', title: "Saved".into(), detail: "holiday.png is in Pictures".into() },
             PopupKind::Bluetooth { name: "Headphones".into(), battery: Some(72), audio: true },
             PopupKind::Bluetooth { name: "Headphones".into(), battery: None, audio: true },

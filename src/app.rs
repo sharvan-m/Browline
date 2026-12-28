@@ -87,6 +87,7 @@ const TIMER_PREVIEW: usize = 8;
 const TIMER_SHOT: usize = 9;
 const SHOT_WAIT_MS: u32 = 450;
 const GLYPH_UPDATE: char = '\u{E896}';
+const GLYPH_HEAT: char = '\u{ECAD}';
 const GLYPH_MEMORY: char = '\u{E950}';
 const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
@@ -883,6 +884,7 @@ impl App {
     /// The timer for what is looked at now and then, only while there is any.
     fn keep_watch(&self) {
         let waits = self.cfg.current.general.updates && matches!(update::status(), Status::Ready(_));
+        crate::taskmgr::heat::set_says(self.cfg.current.popups.heat);
         unsafe {
             if self.cfg.current.popups.memory || waits {
                 SetTimer(Some(self.hwnd()), TIMER_KEEP, KEEP_MS, None);
@@ -2309,6 +2311,11 @@ impl App {
             AppEvent::MemoryHigh { percent, app } => {
                 let detail = app.map_or(String::new(), |(name, bytes)| trf("{} uses the most: {}", &[&name, &crate::taskmgr::panel::fmt_mem(bytes)]));
                 self.note(GLYPH_MEMORY, &trf("Memory is {}% full", &[&percent]), &detail);
+            }
+            AppEvent::VeryHot(celsius) => {
+                let f = crate::widgets::weather::fahrenheit_here(self.cfg.current.widgets.units);
+                let t = crate::widgets::weather::degrees_unit(celsius, f);
+                self.note(GLYPH_HEAT, tr("Your laptop is very hot"), &trf("{} inside. Watch shows why.", &[&t]));
             }
             AppEvent::Screenshot(what) => {
                 self.collapse();
@@ -3876,7 +3883,7 @@ mod tests {
         cfg.popups = crate::config::PopupsCfg {
             copied: false,
             power: false,
-            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, memory: false, duration_ms: 1500,
+            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, memory: false, heat: false, duration_ms: 1500,
         };
         println!("at first: {}", memory());
         let _queue = crate::ui_thread().unwrap();
@@ -4002,7 +4009,7 @@ mod tests {
         cfg.panels.retain(|p| p != PanelId::Clipboard.config_name() && p != PanelId::Notifications.config_name());
         cfg.popups = crate::config::PopupsCfg {
             copied: false, power: false, volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false,
-            notifications: false, wifi: false, memory: false, duration_ms: 1500,
+            notifications: false, wifi: false, memory: false, heat: false, duration_ms: 1500,
         };
         let _queue = crate::ui_thread().unwrap();
         let hwnd = overlay::create().unwrap();
@@ -4124,7 +4131,7 @@ mod tests {
         cfg.panels.retain(|p| p != PanelId::Clipboard.config_name() && p != PanelId::Notifications.config_name());
         cfg.popups = crate::config::PopupsCfg {
             copied: false, power: false, volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false,
-            notifications: false, wifi: false, memory: false, duration_ms: 1500,
+            notifications: false, wifi: false, memory: false, heat: false, duration_ms: 1500,
         };
         let _queue = crate::ui_thread().unwrap();
         let hwnd = overlay::create().unwrap();

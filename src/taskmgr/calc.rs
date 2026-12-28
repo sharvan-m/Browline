@@ -85,14 +85,17 @@ pub fn cpu_percent(prev: u64, cur: u64, elapsed_100ns: u64, cpus: u32) -> f32 {
 }
 
 /// Groups processes by lowercase image name; CPU from the previous sample's
-/// counters (a process absent from `prev` contributes 0 on its first sample).
+/// counters. One that isn't in them has started since: all it used counts
+/// (nothing does before there is a first sample).
 pub fn group(prev: &HashMap<ProcId, u64>, cur: &[ProcRaw], elapsed_100ns: u64, cpus: u32) -> Vec<AppRow> {
     let mut by_key: HashMap<String, AppRow> = HashMap::new();
     for p in cur {
         let key = p.image.to_lowercase();
         let cpu = prev
             .get(&p.id)
-            .map_or(0.0, |&before| cpu_percent(before, p.cpu_100ns, elapsed_100ns, cpus));
+            .copied()
+            .or((!prev.is_empty()).then_some(0))
+            .map_or(0.0, |before| cpu_percent(before, p.cpu_100ns, elapsed_100ns, cpus));
         let protected = is_protected(&key) || p.id.pid == 0 || p.id.pid == 4;
         let row = by_key.entry(key.clone()).or_insert_with(|| AppRow {
             display: display_fallback(&p.image),
@@ -268,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn new_process_contributes_zero_cpu_first_sample() {
+    fn nothing_has_a_share_before_there_is_a_first_sample() {
         let rows = group(&HashMap::new(), &[raw(9, 1, "new.exe", 9_000_000, 1)], 10_000_000, 1);
         assert_eq!(rows[0].cpu, 0.0);
     }
@@ -276,8 +279,8 @@ mod tests {
     #[test]
     fn proc_id_distinguishes_reused_pid() {
         let prev = HashMap::from([(ProcId { pid: 7, create_time: 1 }, 1_000)]);
-        let rows = group(&prev, &[raw(7, 2, "a.exe", 9_000_000, 1)], 10_000_000, 1);
-        assert_eq!(rows[0].cpu, 0.0, "a new process with a reused pid starts from zero");
+        let rows = group(&prev, &[raw(7, 2, "a.exe", 900, 1)], 10_000, 1);
+        assert_eq!(rows[0].cpu, 9.0, "a new process with a reused pid starts from zero");
     }
 
     #[test]
