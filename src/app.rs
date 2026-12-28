@@ -2091,6 +2091,27 @@ impl App {
 
     /// Win+A: Adjust, or close it. Each press counts, also a quick second one.
     fn on_win_a(&mut self, at: u64) {
+        // Start and Windows' Search lie over everything of ours: they close
+        // first, then it opens (`AppEvent::PanelGone`).
+        if self.picker.is_none() && taskbar::winwatch::shell_panel_in_front().is_some() {
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                taskbar::winwatch::close_shell_panel();
+                tx.send(AppEvent::PanelGone);
+            });
+            return;
+        }
+        self.answer_win_a(at);
+    }
+
+    /// Start has closed for Win+A. Adjust was open under it: there it is.
+    fn on_panel_gone(&mut self) {
+        if self.docks_own() || self.open_tab() != Some(PanelId::Controls) {
+            self.answer_win_a(crate::ui::press::now());
+        }
+    }
+
+    fn answer_win_a(&mut self, at: u64) {
         if self.picker.is_some() {
             return;
         }
@@ -2324,6 +2345,7 @@ impl App {
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls(c) => self.open_controls(c),
             AppEvent::WinA(at) => self.on_win_a(at),
+            AppEvent::PanelGone => self.on_panel_gone(),
             AppEvent::OpenSearch(c) => self.open_search(c),
             AppEvent::OpenWatch(c) => self.open_watch(c),
             AppEvent::Batteries => taskbar::on_devices(),
@@ -3433,7 +3455,7 @@ impl App {
                     return Some(LRESULT(0));
                 }
                 // Over a slider it turns that, and nothing scrolls.
-                if let Some(draw) = self.panels[self.active].on_turn(x, y, crate::ui::tabs::towards_more(delta)) {
+                if let Some(draw) = self.panels[self.active].on_turn(x, y, delta) {
                     if draw {
                         self.redraw();
                     }

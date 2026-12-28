@@ -452,6 +452,26 @@ pub fn close_start() {
     }
 }
 
+/// Closes whichever of the two is in front, and waits until it is gone (not
+/// on the main thread). Win may be held down meanwhile.
+pub fn close_shell_panel() {
+    // Search needs a second Escape when something was typed.
+    for _ in 0..2 {
+        if shell_panel_in_front().is_none() {
+            return;
+        }
+        super::numkeys::escape_past_win();
+        if wait_until(|| shell_panel_in_front().is_none()) {
+            return;
+        }
+    }
+    if start_is_open() {
+        // The same message closes it.
+        open_start();
+        wait_until(|| shell_panel_in_front().is_none());
+    }
+}
+
 /// Opens Windows' Start menu via Explorer's taskbar window so the dock
 /// never steals foreground from the active app and elevated or fullscreen
 /// windows cannot drop or swallow a synthetic Win key.

@@ -53,6 +53,8 @@ fn ways(get: impl Fn(PCWSTR) -> Option<u32>) -> Ways {
 const OPENS: f32 = 0.06;
 /// From one window to the next.
 const STEP: f32 = 0.09;
+/// A pad can lose a finger for a moment or two.
+const LOST: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Out {
@@ -71,6 +73,8 @@ enum Track {
     Three(f32, f32),
     /// It is open; the last step was made here.
     Open(f32),
+    /// A finger is missing for so many moments: lifted, or only lost for one.
+    Fewer(f32, u8),
     /// Something else, until every finger is lifted.
     Over,
 }
@@ -80,10 +84,17 @@ impl Track {
     /// from the top left).
     fn feed(&mut self, n: usize, x: f32, y: f32, ways: Ways) -> Option<Out> {
         match (*self, n) {
-            (Track::Open(_), n) if n < 3 => {
-                *self = if n == 0 { Track::Idle } else { Track::Over };
+            (Track::Open(_) | Track::Fewer(..), 0) => {
+                *self = Track::Idle;
                 return Some(Out::Commit);
             }
+            (Track::Open(at), 1 | 2) => *self = Track::Fewer(at, 1),
+            (Track::Fewer(at, n), 1 | 2) if n < LOST => *self = Track::Fewer(at, n + 1),
+            (Track::Fewer(..), 1 | 2) => {
+                *self = Track::Over;
+                return Some(Out::Commit);
+            }
+            (Track::Fewer(at, _), 3) => *self = Track::Open(at),
             (_, 0) => *self = Track::Idle,
             (Track::Idle, 3) => *self = Track::Three(x, y),
             (Track::Idle, 1 | 2) | (Track::Over, _) => {}
@@ -108,7 +119,7 @@ impl Track {
             }
             (was, _) => {
                 *self = Track::Over;
-                return matches!(was, Track::Open(_)).then_some(Out::Cancel);
+                return matches!(was, Track::Open(_) | Track::Fewer(..)).then_some(Out::Cancel);
             }
         }
         None
@@ -235,6 +246,9 @@ struct Ear {
     track: Track,
     choice: Option<u32>,
     ways: Ways,
+    /// (count said, touching in this report) -> how often; and frames.
+    #[cfg(test)]
+    heard: std::collections::BTreeMap<(&'static str, usize, usize), usize>,
 }
 
 impl Ear {
@@ -268,7 +282,15 @@ impl Ear {
         for report in bytes.chunks_exact_mut(one) {
             let n = pad.value(DIGITIZER, 0, CONTACTS, report).unwrap_or(0) as usize;
             let all: Vec<_> = pad.fingers.iter().filter_map(|l| pad.finger(*l, report)).collect();
+            #[cfg(test)]
+            {
+                *self.heard.entry(("report", n, all.iter().filter(|f| f.0).count())).or_default() += 1;
+            }
             if let Some((n, x, y)) = self.frame.add(n, all.into_iter()) {
+                #[cfg(test)]
+                {
+                    *self.heard.entry(("frame", n, 0)).or_default() += 1;
+                }
                 said.extend(self.track.feed(n, x, y, self.ways));
             }
         }
@@ -276,6 +298,16 @@ impl Ear {
     }
 
     fn act(&mut self, o: Out) {
+        #[cfg(test)]
+        {
+            let what = match o {
+                Out::Open => "open",
+                Out::Step { .. } => "step",
+                Out::Commit => "commit",
+                Out::Cancel => "cancel",
+            };
+            *self.heard.entry((what, 0, 0)).or_default() += 1;
+        }
         if o == Out::Open {
             self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe, now_ms()) };
             return;
@@ -502,6 +534,10 @@ mod tests {
         assert_eq!(swipe(&[(0.5, 0.3), (0.52, 0.31)], ALL), [], "a tap");
         let mut t = Track::default();
         assert!([(1, 0.1), (2, 0.2), (2, 0.8), (4, 0.2), (4, 0.7), (3, 0.1), (0, 0.0)].iter().all(|(n, x)| t.feed(*n, *x, 0.3, ALL).is_none()), "scrolling, four fingers");
+        // A finger lost for a moment ends nothing; lifted, it does.
+        let mut t = Track::Open(0.5);
+        assert!([2, 1, 3, 2, 3].iter().all(|n| t.feed(*n, 0.5, 0.3, ALL).is_none()));
+        assert_eq!([2, 2, 2, 2, 0].map(|n| t.feed(n, 0.5, 0.3, ALL)), [None, None, Some(Out::Commit), None, None]);
         // A fourth finger while it is open: never mind.
         let mut t = Track::Open(0.5);
         assert_eq!(t.feed(4, 0.5, 0.3, ALL), Some(Out::Cancel));
@@ -544,6 +580,31 @@ mod tests {
         assert_eq!(with(&[("ThreeFingerSlideEnabled", 0), ("ThreeFingerLeft", 1)]), ALL);
         assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 0), ("ThreeFingerUp", 2)]), Ways { sideways: true, up: false });
         assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 1), ("ThreeFingerUp", 0)]), Ways { sideways: false, up: true });
+    }
+
+    /// Listens for `BROWLINE_LISTEN` seconds, without a window, and says how
+    /// many fingers it heard and what became of them.
+    #[test]
+    #[ignore = "listens to this PC's touchpad"]
+    fn live_fingers_are_counted() {
+        let secs = std::env::var("BROWLINE_LISTEN").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+        let ear_window = super::super::pulse::Ear::new(w!("Browline test touchpad")).unwrap();
+        listen(ear_window.0, true);
+        let mut ear = Ear { ways: ALL, ..Ear::default() };
+        let until = Instant::now() + Duration::from_secs(secs);
+        let (mut inputs, mut msg) = (0, MSG::default());
+        while Instant::now() < until {
+            unsafe { MsgWaitForMultipleObjectsEx(None, 200, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
+            while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+                if msg.message == WM_INPUT {
+                    inputs += 1;
+                    ear.hear(HRAWINPUT(msg.lParam.0 as *mut _));
+                }
+                unsafe { DispatchMessageW(&msg) };
+            }
+        }
+        listen(ear_window.0, false);
+        println!("{inputs} inputs; {:?}", ear.heard);
     }
 
     /// Only looks: whether this PC's touchpad can be read.

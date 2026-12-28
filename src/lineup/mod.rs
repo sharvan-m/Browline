@@ -51,6 +51,9 @@ pub struct View {
     pub typed: String,
     /// The window in front: the switcher comes on its screen.
     pub front: isize,
+    /// As it opens, this one is large, and from it the choice moves on to
+    /// `chosen`: with a swipe there is no second Tab to see it by.
+    pub from: Option<usize>,
 }
 
 /// The newest view, from the worker for the window; None: go away.

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LWIN,
     VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_UP, PostMessageW};
@@ -180,6 +180,34 @@ pub(crate) fn press_nothing() {
     }
 }
 
+/// Escape, also while Win is held: that one is let go for the moment, or it
+/// would be Win+Escape, which nobody hears.
+pub fn escape_past_win() {
+    let held: Vec<VIRTUAL_KEY> = [VK_LWIN, VK_RWIN].into_iter().filter(|k| down(*k)).collect();
+    let keys: Vec<INPUT> = escape_keys(&held)
+        .into_iter()
+        .map(|(vk, up)| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT { wVk: vk, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, dwExtraInfo: crate::controls::system::OURS, ..Default::default() },
+            },
+        })
+        .collect();
+    unsafe { SendInput(&keys, size_of::<INPUT>() as i32) };
+}
+
+/// The keys, and whether each goes up. The one that means nothing keeps Win
+/// from opening Start, here and as it is really let go.
+fn escape_keys(held: &[VIRTUAL_KEY]) -> Vec<(VIRTUAL_KEY, bool)> {
+    let nothing = [(VK_NOTHING, false), (VK_NOTHING, true)];
+    let escape = [(VK_ESCAPE, false), (VK_ESCAPE, true)];
+    if held.is_empty() {
+        return escape.to_vec();
+    }
+    let all = |up| held.iter().map(move |k| (*k, up));
+    nothing.into_iter().chain(all(true)).chain(escape).chain(all(false)).chain(nothing).collect()
+}
+
 /// Windows' own quick settings, for a Win+A taken that ours can't answer.
 /// Win may still be down: pressed and let go again here, Windows would think
 /// it was up while it is held.
@@ -272,6 +300,28 @@ mod tests {
         }
         assert_eq!(k.on(A, false, 1000, Takes { win_a: false, ..ALL }, || WIN), Fate::Pass, "Windows has it");
         assert_eq!(k.on(u32::from(b'S'), false, 1000, ALL, || panic!("no other key is looked at")), Fate::Pass);
+    }
+
+    #[test]
+    fn escape_reaches_start_and_win_is_down_again_after_it() {
+        assert_eq!(escape_keys(&[]), [(VK_ESCAPE, false), (VK_ESCAPE, true)]);
+        let mut held = std::collections::HashSet::from([VK_LWIN.0]);
+        let mut others = 0;
+        for (k, up) in escape_keys(&[VK_LWIN]) {
+            if k == VK_ESCAPE {
+                assert!(held.iter().all(|h| *h == k.0), "alone");
+            }
+            if k == VK_LWIN {
+                assert!(up || others > 0);
+                // Win going up with nothing pressed meanwhile opens Start.
+                assert!(!up || others > 0);
+                others = 0;
+            } else {
+                others += 1;
+            }
+            if up { held.remove(&k.0) } else { held.insert(k.0) };
+        }
+        assert!(held == std::collections::HashSet::from([VK_LWIN.0]) && others > 0);
     }
 
     #[test]

@@ -26,6 +26,9 @@ use crate::taskbar::{buttons, tasks, winwatch};
 
 /// Held this long, it is shown; let go before, it only switches.
 const SHOW_AFTER: Duration = Duration::from_millis(120);
+/// A swipe shows it at once, and even a quick one so long that the choice is
+/// seen moving on to the window it goes to.
+const GLIMPSE: Duration = Duration::from_millis(320);
 /// How often it looks whether Alt is still down and the windows still there.
 const LOOK: Duration = Duration::from_millis(100);
 /// Nothing drawn this long after it was asked for: Windows' own switcher is
@@ -209,6 +212,9 @@ fn run(line: &Line, world: &impl World) {
         {
             continue;
         }
+        if choice.as_ref().is_some_and(Choice::is_due) && world.front() == choice.as_ref().map_or(0, |c| c.front) {
+            switch(line, world, &mut choice);
+        }
         let wait = choice.as_mut().map(|c| c.look(line, world));
         match wait {
             // Closed by a key that came just now: that one says how it ends.
@@ -265,6 +271,10 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
             }
             (Some(Say::Swipe), _) => {
                 let number = (a >> 8) as u32;
+                // Swiped again already: the one before goes first.
+                if choice.as_ref().is_some_and(|c| c.due.is_some()) {
+                    switch(line, world, choice);
+                }
                 leave(line, world, choice);
                 *choice = Choice::begin(world, number, false, false).map(|c| Choice { swipe: true, ..c });
                 if choice.is_none() {
@@ -274,6 +284,11 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
             // Of a choice that is over.
             (_, Some(c)) if c.number != (a >> 8) as u32 => {}
             (Some(Say::Commit), Some(_)) if late > TOO_LATE => leave(line, world, choice),
+            (Some(Say::Commit), Some(c)) if c.swipe && c.began.elapsed() < GLIMPSE => {
+                // From here on it is no longer anyone's: keys go to the app.
+                line.close(c.number);
+                c.due = Some(c.began + GLIMPSE);
+            }
             (Some(Say::Commit), Some(_)) => switch(line, world, choice),
             (Some(Say::Step { back, held }), Some(c)) => c.go(world, order::step(c.chosen, c.left.len(), back, held)),
             (Some(Say::Key { vk, scan, shift }), Some(c)) => match vk {
@@ -350,6 +365,8 @@ struct Choice {
     number: u32,
     /// Fingers on the touchpad hold it open, not Alt.
     swipe: bool,
+    /// The fingers were lifted; it switches then.
+    due: Option<Instant>,
     /// Every window, by last use.
     all: Vec<Item>,
     /// How many of them have their name.
@@ -384,6 +401,7 @@ impl Choice {
         Some(Choice {
             number,
             swipe: false,
+            due: None,
             left: (0..all.len()).collect(),
             chosen: order::first(all.len(), one_in_front, back),
             all,
@@ -394,6 +412,10 @@ impl Choice {
             front,
             keyboard: unsafe { GetKeyboardLayout(thread) }.0 as isize,
         })
+    }
+
+    fn is_due(&self) -> bool {
+        self.due.is_some_and(|d| Instant::now() >= d)
     }
 
     /// Finds out about one more window; false when all are known.
@@ -411,6 +433,10 @@ impl Choice {
 
     /// What is due now; how long until it has to look again. None: it is over.
     fn look(&mut self, line: &Line, world: &impl World) -> Option<Duration> {
+        if let Some(due) = self.due {
+            // `run` switches as it is due.
+            return (world.front() == self.front).then(|| due.saturating_duration_since(Instant::now()));
+        }
         // Let go where the hook can't hear it (the lock screen), or another
         // window came forward meanwhile.
         if !(world.alt() || self.swipe) || !line.is_open(self.number) || world.front() != self.front {
@@ -418,7 +444,7 @@ impl Choice {
         }
         let Some(asked) = self.asked else {
             let since = self.began.elapsed();
-            if since < SHOW_AFTER {
+            if since < SHOW_AFTER && !self.swipe {
                 return Some(SHOW_AFTER - since);
             }
             self.asked = Some(Instant::now());
@@ -477,11 +503,16 @@ impl Choice {
         }
     }
 
+    /// Where the choice sets out: with a swipe, the window in front.
+    fn from(&self) -> Option<usize> {
+        self.left.iter().position(|i| self.swipe && self.all[*i].hwnd == self.front)
+    }
+
     /// The window draws what is chosen now.
     fn tell(&self, world: &impl World) {
         if self.asked.is_some() {
             let items = self.left.iter().map(|i| self.all[*i].clone()).collect();
-            world.publish(Some(View { items, chosen: self.chosen, typed: self.typed.clone(), front: self.front }));
+            world.publish(Some(View { items, chosen: self.chosen, typed: self.typed.clone(), front: self.front, from: self.from() }));
         }
     }
 }
@@ -840,6 +871,38 @@ mod tests {
             d.until("it goes away", |s| !s.shown);
             assert_eq!(d.pc.see(|s| s.went_to.len()), 1);
             d.free();
+        });
+    }
+
+    #[test]
+    fn a_quick_swipe_is_seen_moving_on_before_it_switches() {
+        within(LIMIT, || {
+            let d = Desk::new(4);
+            let front = d.pc.see(|s| s.front);
+            let lift = |n| {
+                d.line.tell(Say::Commit, n, now_ms());
+                d.line.close(n);
+            };
+            let at = Instant::now();
+            let n = d.line.begin(Say::Swipe, now_ms()).unwrap();
+            d.until("it is shown at once", |s| s.shown);
+            lift(n);
+            d.until("it switches", |s| s.went_to.len() == 1 && !s.shown);
+            assert!(at.elapsed() >= GLIMPSE, "{:?}", at.elapsed());
+            let v = d.pc.see(|s| s.views.iter().flatten().next().cloned()).expect("it was shown");
+            assert_eq!(v.from.map(|i| v.items[i].hwnd), Some(front), "from the one in front");
+            assert_eq!(v.items[v.chosen].hwnd, d.pc.see(|s| s.went_to[0]));
+            // Twice in a row: both count.
+            for _ in 0..2 {
+                lift(d.line.begin(Say::Swipe, now_ms()).unwrap());
+            }
+            d.until("both switched", |s| s.went_to.len() == 3 && !s.shown);
+            // Another window comes forward meanwhile: that one stays.
+            let mut c = Choice::begin(&d.pc, 1, false, false).unwrap();
+            c.due = Some(Instant::now() + Duration::from_secs(60));
+            assert!(c.look(d.line, &d.pc).is_some() && !c.is_due());
+            d.pc.see(|s| s.front = 999);
+            assert!(c.look(d.line, &d.pc).is_none());
         });
     }
 

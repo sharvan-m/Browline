@@ -242,7 +242,11 @@ impl LineUp {
             self.shown = Some(Shown::open(self.hwnd, &self.dev, &self.theme, self.pace, &view)?);
         }
         let Some(s) = &mut self.shown else { return Ok(()) };
-        s.take(view, &self.dev, &mut self.icons, fresh);
+        let from = view.from.filter(|f| fresh && *f != view.chosen && *f < view.items.len() && animations_on());
+        if let Some(chosen) = from {
+            s.take(View { chosen, ..view.clone() }, &self.dev, &mut self.icons, true);
+        }
+        s.take(view, &self.dev, &mut self.icons, fresh && from.is_none());
         s.draw(&self.dev, &self.text, &self.theme)?;
         if fresh {
             let r = s.rect;
@@ -617,7 +621,7 @@ mod tests {
         let s = layout::stand(&shapes, room);
         let (places, _) = layout::places(&s, &shapes, chosen);
         let items = pick.iter().copied().map(|i| Item { hwnd: i as isize, app: APPS[i % 8].0.into(), title: APPS[i % 8].1.into(), minimised: away(i), window: None }).collect();
-        let view = View { items, chosen, typed: typed.into(), front: 0 };
+        let view = View { items, chosen, typed: typed.into(), front: 0, from: None };
         let m = 24.0;
         shot::clear(name, (s.size.0 + 2.0 * m) as u32, (s.size.1 + 2.0 * m) as u32, |p| {
             p.block(RectF { x: 0.0, y: 0.0, w: s.size.0 + 2.0 * m, h: s.size.1 + 2.0 * m }, Rgba(0x3C, 0x5A, 0x86, 0xFF));

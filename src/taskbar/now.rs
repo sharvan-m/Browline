@@ -29,7 +29,6 @@ use crate::panels::Live;
 use crate::ui::hit::{Action, HitRegion, drag_action, hit_test};
 use crate::ui::lens;
 use crate::ui::painter::{Align, Painter, TextStyle};
-use crate::ui::tabs::towards_more;
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -397,7 +396,7 @@ impl Host {
                         let mut at = POINT { x: px, y: py };
                         let _ = unsafe { ScreenToClient(hwnd, &mut at) };
                         let (x, y) = f.to_dip(at.x, at.y);
-                        if n.controls.turn(x, y, towards_more(by)).unwrap_or_else(|| n.controls.wheel(by)) {
+                        if n.controls.turn(x, y, by).unwrap_or_else(|| n.controls.wheel(by)) {
                             self.draw_now();
                         }
                     }

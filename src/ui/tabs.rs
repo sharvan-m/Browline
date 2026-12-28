@@ -357,16 +357,6 @@ impl Swipe {
     }
 }
 
-/// A turn of the wheel message being handled, counted towards more. As with
-/// the tabs, two fingers on a touchpad go the way they move: up is more,
-/// also where Windows turns their steps round. A mouse wheel keeps its way.
-pub fn towards_more(delta: i32) -> i32 {
-    use windows::Win32::UI::Input::{GetCurrentInputMessageSource, IMDT_TOUCHPAD, INPUT_MESSAGE_SOURCE};
-    let mut from = INPUT_MESSAGE_SOURCE::default();
-    let touchpad = unsafe { GetCurrentInputMessageSource(&mut from) }.is_ok() && from.deviceType == IMDT_TOUCHPAD;
-    if touchpad && content_follows_fingers() { -delta } else { delta }
-}
-
 /// Windows' touchpad setting: 0, or not set, has the content follow the
 /// fingers.
 pub fn content_follows_fingers() -> bool {

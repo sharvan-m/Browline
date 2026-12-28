@@ -127,6 +127,8 @@ pub enum AppEvent {
     OpenControls(Click),
     /// Win+A was pressed (ms since boot): Adjust, or close it.
     WinA(u64),
+    /// Start or Windows' Search has closed for a Win+A pressed over it.
+    PanelGone,
     /// The dock's search button was clicked: open the notch's Find, or close
     /// it; Windows' own search when the notch can't show it.
     OpenSearch(Click),
