@@ -52,6 +52,8 @@ mod tests {
             return;
         }
         assert!(std::panic::catch_unwind(|| changes_this_pc("the sound")).is_err());
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         if let Ok(a) = crate::controls::audio::Audio::new() {
             let a = std::panic::AssertUnwindSafe(a);
             assert!(std::panic::catch_unwind(|| a.set_app_volume("no such app", 0.5)).is_err());

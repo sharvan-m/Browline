@@ -294,14 +294,17 @@ mod tests {
         assert_eq!(rows[1].key, "c:\\b.exe");
     }
 
-    /// Live check on this PC (run with --ignored): a count only, never names.
     /// Only looks: the speakers' level and mute, before and after a run.
     #[test]
     #[ignore = "reads this PC's sound"]
     fn live_level_is_read() {
-        println!("speakers {:?} microphone {:?}", Audio::new().ok().and_then(|a| a.volume()), Audio::new().ok().and_then(|a| a.mic_muted()));
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let audio = Audio::new().expect("audio");
+        println!("speakers {:?} microphone {:?}", audio.volume().expect("speakers"), audio.mic_muted());
     }
 
+    /// Live check on this PC (run with --ignored): a count only, never names.
     #[test]
     #[ignore]
     fn live_apps_playing_sound_are_read() {
