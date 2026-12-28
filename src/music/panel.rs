@@ -588,6 +588,8 @@ pub struct MusicPanel {
     art_src: Option<Arc<Vec<u8>>>,
     art: Option<ID2D1Bitmap1>,
     art_accent: Option<Rgba>,
+    /// The picture is only the player's logo.
+    art_logo: bool,
     /// Seek fraction while the user drags the bar.
     drag: Option<f32>,
     lyrics_on: bool,
@@ -649,6 +651,7 @@ impl MusicPanel {
             art_src: None,
             art: None,
             art_accent: None,
+            art_logo: false,
             drag: None,
             lyrics_on: false,
             closed_lyrics_on: false,
@@ -831,11 +834,13 @@ impl MusicPanel {
         }
         self.art = None;
         self.art_accent = None;
+        self.art_logo = false;
         if let Some(bytes) = &src {
             match decode_art(ctx.dev, bytes, ART_DECODE_PX) {
                 Ok(a) => {
                     self.art = Some(a.bitmap);
                     self.art_accent = a.accent;
+                    self.art_logo = a.logo;
                 }
                 Err(e) => log::debug(&format!("album art decode failed: {e}")),
             }
@@ -1256,6 +1261,7 @@ impl Panel for MusicPanel {
         Some(Live {
             art: self.art.clone(),
             color: self.art_accent.unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF)),
+            coloured: self.art.is_some() && !self.art_logo,
             playing: true,
             title: s.title.clone(),
             artist: s.artist.clone(),

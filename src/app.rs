@@ -1604,7 +1604,9 @@ impl App {
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
-        let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
+        // Without a cover there is no colour of the music's own to take.
+        let music = live.as_ref().filter(|l| l.coloured).map(|l| l.color);
+        let glow = slim_glow(music, self.cfg.current.music.tint);
         // Shrinking to the line, the island is that colour before it is there.
         let line = (!unseen(SizeClass::Slim, live.is_some(), &self.cfg.current.island))
             .then(|| config::accent::readable_on(glow.unwrap_or(theme.accent), LINE_RIM));
@@ -1612,8 +1614,7 @@ impl App {
         if let Err(e) = self.visual.set_line(line, high(SizeClass::Slim), high(SizeClass::Idle)) {
             log::debug(&format!("line failed: {e}"));
         }
-        // Without a picture there is no colour of its own to take.
-        self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
+        self.follow_music_colour(music);
         let date = self.cfg.current.island.clock_date;
         let clock_scale = self.cfg.current.island.clock_scale();
         let usage_w = crate::layout::usage_width(&self.cfg.current.island);
@@ -1941,14 +1942,14 @@ impl App {
     /// Gives an event to every panel; redraws if any of them changed.
     fn route_to_panels(&mut self, e: &AppEvent) {
         let hwnd = self.tx.hwnd();
-        let before = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
+        let before = self.panels.iter().find_map(|p| p.live()).filter(|l| l.coloured).map(|l| l.color);
         let mut changed = false;
         for p in self.panels.iter_mut() {
             let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev };
             changed |= p.on_event(e, &mut ctx);
         }
         let live = self.panels.iter().find_map(|p| p.live());
-        let after = live.as_ref().map(|l| l.color);
+        let after = live.as_ref().filter(|l| l.coloured).map(|l| l.color);
         taskbar::on_song(live);
         // About to change size: drawn again once it has.
         if !self.rest_changed() {
@@ -4454,6 +4455,7 @@ mod tests {
     #[test]
     fn closed_music_subtitle_prefers_lyric_and_falls_back_to_artist() {
         let mut live = crate::panels::Live {
+            coloured: true,
             art: None,
             color: crate::config::Rgba(0xFF, 0xFF, 0xFF, 0xFF),
             playing: true,
@@ -4473,6 +4475,7 @@ mod tests {
     #[test]
     fn closed_lyric_timer_only_arms_while_closed_visible_and_playing() {
         let live = crate::panels::Live {
+            coloured: true,
             art: None,
             color: crate::config::Rgba(0xFF, 0xFF, 0xFF, 0xFF),
             playing: true,
@@ -4693,7 +4696,7 @@ mod tests {
             let art = crate::ui::painter::shot::landscape(p, 56, 56, 1);
             let (cover, words, ring) = song_places(RectF { x: 0.0, y: 0.0, w, h });
             p.image(&art, cover, 8.0);
-            let live = crate::panels::Live { art: None, color: Rgba(0xFF, 0xA8, 0x8C, 0xFF), playing: true, title: "Evening over the hills".into(), artist: "The Paper Lanterns".into(), lyric: None, next_lyric_ms: None, played: None };
+            let live = crate::panels::Live { art: None, coloured: true, color: Rgba(0xFF, 0xA8, 0x8C, 0xFF), playing: true, title: "Evening over the hills".into(), artist: "The Paper Lanterns".into(), lyric: None, next_lyric_ms: None, played: None };
             draw_live_title(p, words, &live, &theme);
             p.ring(ring, 0.38, RING_LINE, live.color);
             for (i, tall) in [4.0, 8.0, 6.0, 9.0].into_iter().enumerate() {

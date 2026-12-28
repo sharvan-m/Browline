@@ -280,6 +280,9 @@ pub trait Panel {
 pub struct Live {
     pub art: Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>,
     pub color: crate::config::Rgba,
+    /// `color` is a cover's: not where there is no picture, or only the
+    /// player's logo.
+    pub coloured: bool,
     pub playing: bool,
     /// The song and who sings it, for the wider closed island.
     pub title: String,

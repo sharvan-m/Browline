@@ -87,17 +87,44 @@ pub fn accent_from_pixels(bgra: &[u8]) -> Option<Rgba> {
     Some(Rgba(to8(r), to8(g), to8(b), 0xFF))
 }
 
+/// Whether a picture is an app's logo, not a cover: browsers send their own
+/// for a page that plays sound and names no picture. A logo has a clear
+/// ground round its shape; a cover fills its place, but for round corners.
+/// Clear bars beside a wide picture don't count.
+fn is_logo(w: u32, bgra: &[u8]) -> bool {
+    let solid = |p: &[u8]| p[3] >= LOGO_CLEAR;
+    let (mut left, mut right, mut top, mut bottom, mut n) = (u32::MAX, 0, u32::MAX, 0, 0u64);
+    for (i, _) in bgra.chunks_exact(4).enumerate().filter(|(_, p)| solid(p)) {
+        let (x, y) = (i as u32 % w.max(1), i as u32 / w.max(1));
+        (left, right, top, bottom, n) = (left.min(x), right.max(x), top.min(y), bottom.max(y), n + 1);
+    }
+    if n == 0 {
+        return true;
+    }
+    let all = u64::from(right - left + 1) * u64::from(bottom - top + 1);
+    (all - n) as f32 / all as f32 > LOGO_GROUND
+}
+
+/// Fainter than this is clear.
+const LOGO_CLEAR: u8 = 26;
+/// The clear part of a logo: a round one leaves 0.21 of its square, and a
+/// cover's round corners a few hundredths.
+const LOGO_GROUND: f32 = 0.12;
+
 /// Decoded art ready to draw.
 pub struct Art {
     pub bitmap: ID2D1Bitmap1,
     pub accent: Option<Rgba>,
+    /// Only the player's logo: it says nothing about the music.
+    pub logo: bool,
 }
 
 /// Decodes encoded image bytes, scales to fit `max_px` square, and uploads
 /// to the D2D device (bitmaps are device-wide, so any surface can draw it).
 pub fn decode_art(dev: &RenderDevice, bytes: &[u8], max_px: u32) -> Result<Art> {
     let (w, h, px) = decode_pixels(bytes, max_px)?;
-    Ok(Art { bitmap: upload_pbgra(dev, w, h, &px)?, accent: accent_from_pixels(&px) })
+    let logo = is_logo(w, &px);
+    Ok(Art { bitmap: upload_pbgra(dev, w, h, &px)?, accent: accent_from_pixels(&px).filter(|_| !logo), logo })
 }
 
 /// Encoded image bytes as premultiplied BGRA, scaled to fit `max_px` square:
@@ -326,6 +353,37 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
         assert_eq!((got.0, got.1), (16, 9));
         assert!(got.2.iter().all(|c| *c > 250));
+    }
+
+    /// A `w`×`h` picture, solid where `on` says.
+    fn shape(w: u32, h: u32, on: impl Fn(f32, f32) -> bool) -> Vec<u8> {
+        let at = |i: u32, n: u32| (i as f32 + 0.5) / n as f32 * 2.0 - 1.0;
+        (0..w * h).flat_map(|i| if on(at(i % w, w), at(i / w, h)) { [3, 0x3A, 0xFE, 255] } else { [0; 4] }).collect()
+    }
+
+    #[test]
+    fn a_logo_is_told_from_a_cover() {
+        assert!(is_logo(64, &shape(64, 64, |x, y| x * x + y * y < 1.0)), "a round logo");
+        assert!(is_logo(64, &shape(64, 64, |x, y| x * x + y * y < 0.5)), "with room round it");
+        assert!(is_logo(64, &shape(64, 64, |_, _| false)), "nothing at all");
+        assert!(!is_logo(64, &shape(64, 64, |_, _| true)), "a cover");
+        assert!(!is_logo(64, &shape(64, 64, |x, y| x.abs() + y.abs() < 1.8)), "a cover with its corners off");
+        assert!(!is_logo(64, &shape(64, 64, |_, y| y.abs() < 0.56)), "a wide picture between clear bars");
+    }
+
+    /// The pictures in a folder, and which are taken for logos:
+    /// BROWLINE_LOGOS=folder, --ignored --nocapture
+    #[test]
+    #[ignore = "needs a folder of pictures"]
+    fn live_logos_are_told() {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        }
+        for f in std::fs::read_dir(std::env::var("BROWLINE_LOGOS").unwrap()).unwrap().flatten() {
+            let (w, h, px) = decode_pixels(&std::fs::read(f.path()).unwrap(), 320).unwrap();
+            println!("{:?} {w}x{h} logo: {} colour: {:?}", f.file_name(), is_logo(w, &px), accent_from_pixels(&px));
+        }
     }
 
     #[test]
