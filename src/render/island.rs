@@ -436,6 +436,14 @@ impl IslandVisual {
         self.root.SetIsVisible(visible)
     }
 
+    /// Calls `f` once what was set so far is with Windows' compositor: the
+    /// next frame on the screen has it. For measuring only.
+    pub fn when_committed(&self, f: impl FnOnce() + Send + 'static) {
+        if let Ok(done) = self.root.Compositor().and_then(|c| c.RequestCommitAsync()) {
+            let _ = done.when(move |_| f());
+        }
+    }
+
     pub fn is_seen(&self) -> bool {
         self.seen
     }

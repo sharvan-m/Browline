@@ -74,7 +74,8 @@ use windows::core::w;
 
 use crate::config::{BatteryOpens, Config, SearchOpens, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS, WM_APP_FRAME};
+use crate::ui::press;
+use crate::events::{AppEvent, Click, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS, WM_APP_FRAME};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
@@ -192,8 +193,8 @@ enum Deferred {
     Sound(Option<(f32, bool)>),
     /// Windows' own taskbar pins changed.
     Pins,
-    /// The network connection changed.
-    Net,
+    /// News of the network or the sound (see `on_net_news`).
+    Net(usize),
     /// A shell hook message (code, lParam).
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
@@ -297,6 +298,8 @@ struct Host {
     mic: Option<bool>,
     /// The speaker as its button last showed it; `None` without one.
     sound: Option<Sound>,
+    /// Its level and mute, for the tip.
+    level: Option<(f32, bool)>,
     /// The keyboard language as last drawn; `None` with only one.
     lang: Option<lang::LangLabel>,
     /// The layout `lang` is for, so looking again is only a question.
@@ -305,14 +308,18 @@ struct Host {
     ime: Option<&'static str>,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
+    /// The last press on a part that opens and closes something.
+    pressed: Option<Pressed>,
     /// Windows' quick settings had focus as the battery was pressed.
     quick_was_open: bool,
     /// Whether Windows' Start was open when its button was pressed.
     start_was_open: bool,
     /// Whether Windows' Search was open when its button was pressed.
     search_was_open: bool,
-    /// The network as its button last showed it.
+    /// The network as its button last showed it, and its name.
     net: Net,
+    net_name: Option<String>,
+    asks: net::Asks,
     /// The network's speed, while its popup shows.
     speed: Option<net::Speed>,
     /// The speed that always shows, when it is on.
@@ -402,7 +409,7 @@ fn run(job: Deferred) {
             }
         }
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
-        Deferred::Mic => slot.iter_mut().for_each(Host::refresh_mic),
+        Deferred::Mic => slot.iter_mut().for_each(|h| h.asks.ask_sound()),
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
@@ -422,7 +429,7 @@ fn run(job: Deferred) {
         Deferred::Song(s) => slot.iter_mut().for_each(|h| h.on_song(s.clone())),
         Deferred::Controls(e) => slot.iter_mut().for_each(|h| h.on_controls(&e)),
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
-        Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::Net(what) => slot.iter_mut().for_each(|h| h.on_net_news(what)),
     });
 }
 
@@ -574,7 +581,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg == WM_APP_NET {
-            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net));
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net(wp.0)));
             return Some(LRESULT(0));
         }
         if msg == WM_APP_PINS {
@@ -609,6 +616,7 @@ impl Host {
     fn start(mode: Mode, cfg: &Config, dev: &RenderDevice, tx: &EventSender) -> Option<Host> {
         PACE.with(|p| p.set(cfg.taskbar.speed.pace()));
         let windows_side = explorer::windows_side();
+        let level = speaker();
         let mut h = Host {
             mode,
             side: geometry::resolve_side(cfg.taskbar.edge, windows_side),
@@ -630,15 +638,19 @@ impl Host {
             kept: Vec::new(),
             hover: None,
             mic: mic_muted(),
-            sound: speaker(),
+            sound: level.map(|(l, m)| Sound::of(l, m)),
+            level,
             lang: shown_lang(cfg.taskbar.language),
             lang_of: lang::current_hkl(),
             ime: None,
             battery: crate::controls::system::battery(),
+            pressed: None,
             quick_was_open: false,
             start_was_open: false,
             search_was_open: false,
-            net: net::link(),
+            net: Net::Unknown,
+            net_name: None,
+            asks: net::Asks::start(),
             speed: None,
             live: None,
             power: Vec::new(),
@@ -910,7 +922,7 @@ impl Host {
             start: self.cfg.start,
             battery: self.battery,
             net: self.cfg.network.then_some(self.net),
-            net_rates: self.live.as_ref().map(|l| l.rates),
+            net_rates: self.live.as_ref().map(net::Live::rates),
             sound: self.sound.filter(|_| self.cfg.sound),
             quick: self.cfg.quick.shows(self.battery.is_some()),
             tasks,
@@ -975,8 +987,7 @@ impl Host {
         Some(Mic { muted, in_use: self.tray_view.mic_use.is_some() })
     }
 
-    fn refresh_mic(&mut self) {
-        let now = mic_muted();
+    fn show_mic(&mut self, now: Option<bool>) {
         if now != self.mic {
             self.mic = now;
             self.refresh_tray();
@@ -984,13 +995,19 @@ impl Host {
         }
     }
 
-    /// Redraws only when the speaker's glyph would change.
+    /// The speaker has a new level, or (`None`) is to be asked for it.
     fn refresh_sound(&mut self, now: Option<(f32, bool)>) {
+        match now {
+            Some(_) => self.show_sound(now),
+            None => self.asks.ask_sound(),
+        }
+    }
+
+    /// Redraws only when the speaker's glyph would change.
+    fn show_sound(&mut self, now: Option<(f32, bool)>) {
+        self.level = now;
         self.update_sound_tip(now);
-        let now = match now {
-            Some((level, muted)) => Some(Sound::of(level, muted)),
-            None => speaker(),
-        };
+        let now = now.map(|(level, muted)| Sound::of(level, muted));
         if now != self.sound {
             self.sound = now;
             self.redraw_all();
@@ -1033,7 +1050,7 @@ impl Host {
         self.battery = crate::controls::system::battery();
         self.read_lang();
         // Signal bars change without a word from Windows.
-        self.net = net::link();
+        self.asks.ask_link();
         self.redraw_all();
         self.arm_clock();
     }
@@ -1195,6 +1212,7 @@ impl Host {
             SHELL_MSG.set(winwatch::start(HWND(f as *mut _)));
             pins::watch_windows_pins(f);
             net::watch(f);
+            self.asks.ask_link();
             self.watching = first;
         }
         self.watch_numbers();
@@ -1413,6 +1431,9 @@ impl Host {
         if clicked {
             self.close_peek();
         }
+        if matches!(msg, WM_LBUTTONUP | WM_CAPTURECHANGED | WM_MOUSELEAVE) {
+            self.bars[i].show_pressed(false, &self.theme);
+        }
         let open_before = self.open_flyout();
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
@@ -1422,7 +1443,7 @@ impl Host {
             WM_APP_NUMBER if wp.0 == now::WIN_A => self.on_win_a(),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
-            WM_APP_NET => self.on_net_changed(),
+            WM_APP_NET => self.on_net_news(wp.0),
             WM_TIMER if wp.0 == TIMER_NET => self.on_speed_timer(),
             WM_TIMER if wp.0 == TIMER_NET_LIVE => self.on_live_timer(),
             // The end of a drag isn't a click.
@@ -1465,9 +1486,16 @@ impl Host {
             WM_MOUSEMOVE if self.bars[i].hiding.place() != Place::Out => self.on_edge_touch(i),
             // Clicks on the edge aren't clicks on the tucked dock's buttons.
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
-            WM_LBUTTONDOWN => {
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);
                 let hit = self.bars[i].hit(x, y);
+                self.bars[i].show_pressed(true, &self.theme);
+                if msg == WM_LBUTTONDBLCLK
+                    && let Some(BarHit::Tray(k)) = hit
+                {
+                    self.click_tray(i, k, msg);
+                }
+                self.pressed = Pressed::next(self.pressed.take(), hit, press::message_time(), press::double_click_ms());
                 self.quick_was_open = hit.is_some_and(now::opens_quick) && quick::is_open();
                 self.start_was_open = hit == Some(BarHit::Start) && winwatch::start_is_open();
                 self.search_was_open = hit == Some(BarHit::Search) && winwatch::search_is_open();
@@ -1488,16 +1516,15 @@ impl Host {
             }
             WM_MOUSELEAVE => self.on_bar_left(i),
             WM_MOUSEHOVER => self.on_bar_hover(i),
-            WM_LBUTTONDBLCLK => {
-                let (x, y) = point(lp);
-                if let Some(BarHit::Tray(k)) = self.bars[i].hit(x, y) {
-                    self.click_tray(i, k, msg);
-                }
-            }
             WM_LBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
-                match self.bars[i].hit(x, y) {
+                let hit = self.bars[i].hit(x, y);
+                let pressed = self.pressed.filter(|p| Some(p.part) == hit);
+                match hit {
+                    // The second click of a double-click: what the first
+                    // opened stays open.
+                    _ if pressed.is_some_and(|p| p.again) => {}
                     Some(BarHit::Tray(k)) => self.click_tray(i, k, msg),
                     Some(BarHit::Chevron) => self.toggle_overflow(i),
                     Some(h @ BarHit::Task(g)) => {
@@ -1513,7 +1540,11 @@ impl Host {
                     }
                     Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
-                    Some(h) => click(h, &self.tx, self.cfg.search_opens, self.cfg.battery, self.quick_was_open, quick::toggle),
+                    Some(h) => {
+                        let at = pressed.map_or_else(press::message_time, |p| p.at);
+                        let from = Click { at, from: self.bars[i].part_on_screen(h).unwrap_or_default() };
+                        click(h, from, &self.tx, self.cfg.search_opens, self.cfg.battery, self.quick_was_open, quick::toggle);
+                    }
                     None => {}
                 }
             }
@@ -1580,6 +1611,28 @@ impl Host {
     }
 }
 
+/// A press on a part whose clicks open and close something.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Pressed {
+    part: BarHit,
+    /// When it was made (ms since boot), however late it is heard.
+    at: u64,
+    /// The second press of a double-click.
+    again: bool,
+}
+
+impl Pressed {
+    /// The press on `hit` at `at`, after `last`.
+    fn next(last: Option<Pressed>, hit: Option<BarHit>, at: u64, double: u64) -> Option<Pressed> {
+        let part = hit.filter(|h| now::opens_quick(*h) || matches!(h, BarHit::Start | BarHit::Search | BarHit::Clock))?;
+        match last {
+            // Counted from the first, so a third one later is its own.
+            Some(l) if l.part == part && at.saturating_sub(l.at) <= double => Some(Pressed { again: true, ..l }),
+            _ => Some(Pressed { part, at, again: false }),
+        }
+    }
+}
+
 /// Asks Windows for `WM_MOUSELEAVE` (and `WM_MOUSEHOVER` with `TME_HOVER`)
 /// on dock window `hwnd`.
 fn track_leave(hwnd: HWND, flags: TRACKMOUSEEVENT_FLAGS) {
@@ -1614,9 +1667,8 @@ fn turn_volume(delta: i16) {
 }
 
 /// The speaker's level and mute; `None` without one.
-fn speaker() -> Option<Sound> {
-    let (level, muted) = crate::controls::audio::Audio::new().ok()?.volume()?;
-    Some(Sound::of(level, muted))
+fn speaker() -> Option<(f32, bool)> {
+    crate::controls::audio::Audio::new().ok()?.volume()
 }
 
 fn mic_muted() -> Option<bool> {
@@ -1639,17 +1691,17 @@ fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
     (!known(w)).then_some(w)
 }
 
-fn click(h: BarHit, tx: &EventSender, search: SearchOpens, battery: BatteryOpens, quick_was_open: bool, toggle_quick: impl FnOnce(bool)) {
+fn click(h: BarHit, from: Click, tx: &EventSender, search: SearchOpens, battery: BatteryOpens, quick_was_open: bool, toggle_quick: impl FnOnce(bool)) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => winwatch::open_start(),
-        BarHit::Search if search == SearchOpens::Browline => tx.send(AppEvent::OpenSearch),
+        BarHit::Search if search == SearchOpens::Browline => tx.send(AppEvent::OpenSearch(from)),
         BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
         BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net => match battery {
-            BatteryOpens::Island | BatteryOpens::Panel => tx.send(AppEvent::OpenControls),
+            BatteryOpens::Island | BatteryOpens::Panel => tx.send(AppEvent::OpenControls(from)),
             BatteryOpens::Windows => toggle_quick(quick_was_open),
         },
         BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang => {}
@@ -1699,6 +1751,18 @@ mod tests {
         assert_eq!(unheard_of(&ShellEvent::Redraw(2), known), None, "read anyway");
     }
 
+    #[test]
+    fn a_double_click_is_one_click_and_a_later_one_its_own() {
+        let next = |last, part, at| Pressed::next(last, Some(part), at, 500);
+        let first = next(None, BarHit::Net, 1_000);
+        assert_eq!(first, Some(Pressed { part: BarHit::Net, at: 1_000, again: false }));
+        let second = next(first, BarHit::Net, 1_300);
+        assert!(second.unwrap().again);
+        assert!(!next(second, BarHit::Net, 1_600).unwrap().again, "counted from the first");
+        assert!(!next(first, BarHit::Search, 1_300).unwrap().again, "another button");
+        assert_eq!(next(first, BarHit::Task(0), 1_300), None, "apps' buttons take every click");
+    }
+
     /// The network, battery, sound and gear do the same in each setting.
     #[test]
     fn a_click_on_the_network_opens_what_the_battery_does() {
@@ -1706,13 +1770,13 @@ mod tests {
             assert!(now::opens_quick(h), "{h:?}: a second click knows it was open");
             // The island: the Adjust tab, which a second click closes.
             let (tx, rx) = EventSender::new(HWND::default());
-            click(h, &tx, SearchOpens::Browline, BatteryOpens::Island, false, |_| panic!("Windows' own"));
-            assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenControls)), "{h:?}");
+            click(h, Click::default(), &tx, SearchOpens::Browline, BatteryOpens::Island, false, |_| panic!("Windows' own"));
+            assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenControls(_))), "{h:?}");
             assert!(now::kind_of(h, BatteryOpens::Island).is_none());
             // Windows' own, opened or closed.
             for open in [false, true] {
                 let mut told = None;
-                click(h, &tx, SearchOpens::Browline, BatteryOpens::Windows, open, |o| told = Some(o));
+                click(h, Click::default(), &tx, SearchOpens::Browline, BatteryOpens::Windows, open, |o| told = Some(o));
                 assert_eq!(told, Some(open), "{h:?}");
             }
             assert!(rx.try_recv().is_err());
@@ -1726,8 +1790,8 @@ mod tests {
     #[test]
     fn a_click_on_search_asks_the_notch_for_its_own() {
         let (tx, rx) = EventSender::new(HWND::default());
-        click(BarHit::Search, &tx, SearchOpens::default(), BatteryOpens::Island, false, |_| panic!("not the quick settings"));
-        assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenSearch)));
+        click(BarHit::Search, Click::default(), &tx, SearchOpens::default(), BatteryOpens::Island, false, |_| panic!("not the quick settings"));
+        assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenSearch(_))));
         assert!(rx.try_recv().is_err(), "once");
     }
 

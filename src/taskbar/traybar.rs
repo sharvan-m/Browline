@@ -386,7 +386,7 @@ impl Host {
         let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == key) else { return };
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Sound) else { return };
         let mon = self.bars[i].monitor.clone();
-        let words = if volume.is_some() { sound_words(volume) } else { sound_tip() };
+        let words = if volume.is_some() { sound_words(volume) } else { sound_words(self.level) };
         self.tip.update(&self.dev, &self.text, &self.theme, &words, anchor, &mon, self.side);
     }
 
@@ -431,7 +431,7 @@ impl Host {
             },
             // It changes while it shows.
             BarHit::Net => return self.start_speed(i),
-            BarHit::Sound => sound_tip(),
+            BarHit::Sound => sound_words(self.level),
             BarHit::Quick => tr("Quick settings").into(),
             BarHit::Desktop => tr("Show desktop").into(),
         };
@@ -450,11 +450,6 @@ fn overflow_on_screen(f: &OpenFlyout) -> Vec<RectI> {
     let px = |v: f32| (v * f.flyout.scale()).round() as i32;
     let cells = flyout::overflow_cells(f.tray.len());
     cells.iter().map(|c| RectI { left: win.left + px(c.x), top: win.top + px(c.y), right: win.left + px(c.x + c.w), bottom: win.top + px(c.y + c.h) }).collect()
-}
-
-/// "Volume 45%", or "Muted".
-fn sound_tip() -> String {
-    sound_words(crate::controls::audio::Audio::new().ok().and_then(|a| a.volume()))
 }
 
 /// The speaker tip's words for a level and mute.

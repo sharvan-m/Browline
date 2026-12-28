@@ -78,6 +78,8 @@ const HIGHLIGHT_RADIUS: f32 = 4.0;
 /// The battery's and clock's highlight: this far inside their cell (DIP).
 const WIDE_INSET: f32 = 3.0;
 const HOVER_ALPHA: u8 = 0x1A;
+/// The same while it is pressed: seen at once, whatever the click opens.
+const PRESSED_ALPHA: u8 = 0x38;
 /// The glass's lit rim, on the side facing the middle of the screen.
 const RIM: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0x1A);
 const LINE_H: f32 = 16.0;
@@ -172,6 +174,8 @@ pub enum Net {
     Wifi(Option<u8>),
     Wired,
     Offline,
+    /// Not known yet.
+    Unknown,
 }
 
 /// The speaker, as its button shows it: only what its glyph can tell
@@ -299,6 +303,8 @@ pub struct Bar {
     scene: Option<BarScene>,
     /// The part the highlight is on, to keep it there as the parts move.
     hovered: Option<BarHit>,
+    /// The button is down on it.
+    pressed: bool,
     /// Its window has moved since it last came in front (see `raise`).
     moved: bool,
     /// The strip the dock has along its edge (physical px).
@@ -499,7 +505,7 @@ impl Bar {
             visual,
             parts: DockParts::default(),
             hits: Vec::new(),
-            hovered: None, moved: false,
+            hovered: None, pressed: false, moved: false,
             lens: Lens::default(),
             scene: None,
             area,
@@ -1037,7 +1043,7 @@ impl Bar {
         if self.framed() {
             let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| frame_highlight(*r, *hit, self.side));
             let px = cell.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
-            let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
+            let c = Rgba(theme.text.0, theme.text.1, theme.text.2, self.light());
             if let Err(e) = self.visual.set_highlight(px, FRAME_HIGHLIGHT * s, c) {
                 log::debug(&format!("taskbar hover failed: {e}"));
             }
@@ -1063,9 +1069,21 @@ impl Bar {
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
         });
-        let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
+        let c = Rgba(theme.text.0, theme.text.1, theme.text.2, self.light());
         if let Err(e) = self.visual.set_highlight(cell, HIGHLIGHT_RADIUS * s, c) {
             log::debug(&format!("taskbar hover failed: {e}"));
+        }
+    }
+
+    fn light(&self) -> u8 {
+        if self.pressed { PRESSED_ALPHA } else { HOVER_ALPHA }
+    }
+
+    /// The part under the pointer is pressed, or let go of.
+    pub fn show_pressed(&mut self, on: bool, theme: &Theme) {
+        if on != self.pressed {
+            self.pressed = on;
+            self.show_hover(self.hovered, theme);
         }
     }
 
@@ -1640,7 +1658,7 @@ fn net_look(n: Net, theme: &Theme) -> (char, Rgba) {
         Net::Wifi(Some(3)) => (GLYPH_WIFI_3, theme.text),
         Net::Wifi(_) => (GLYPH_WIFI, theme.text),
         Net::Wired => (GLYPH_WIRED, theme.text),
-        Net::Offline => (GLYPH_WIFI, theme.subtext),
+        Net::Offline | Net::Unknown => (GLYPH_WIFI, theme.subtext),
     }
 }
 

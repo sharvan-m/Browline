@@ -21,6 +21,7 @@ mod launch;
 mod layout;
 mod lineup;
 mod log;
+mod lookup;
 mod monitors;
 mod music;
 mod net;
@@ -135,7 +136,10 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             let _ = TranslateMessage(&msg);
+            let began = std::time::Instant::now();
+            log::waited(&msg);
             DispatchMessageW(&msg);
+            log::held_up(&msg, began);
         }
         Ok(())
     }

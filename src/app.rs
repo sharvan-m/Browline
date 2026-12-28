@@ -29,11 +29,12 @@ use crate::config::Rgba;
 use crate::i18n::{tr, trf};
 use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, Idle};
 use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
+    AppEvent, Click, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
+use crate::ui::press::Turns;
 
 use crate::music::panel::MusicPanel;
 use crate::panels::{Ctx, Panel, PanelId, panel_order};
@@ -295,6 +296,8 @@ pub struct App {
     volume_keys: Option<VolumeKeys>,
     /// Opened from elsewhere: give the pointer until this tick (ms) to arrive.
     held_until: Option<u64>,
+    /// Which tab was open when, for clicks that are heard late.
+    turns: Turns<PanelId>,
     brightness: Option<windows::Win32::System::Power::HPOWERNOTIFY>,
     /// The first brightness broadcast after registering is the current value.
     brightness_primed: bool,
@@ -739,6 +742,7 @@ impl App {
             wifi: None,
             volume_keys: None,
             held_until: None,
+            turns: Turns::default(),
             brightness: None,
             brightness_primed: false,
             caps_registered: false,
@@ -964,23 +968,42 @@ impl App {
         }
     }
 
-    /// The dock's search button: opens the Search tab ready to type, and
-    /// closes it on a second click; Windows' own search when the notch can't
-    /// show its own.
-    fn open_search(&mut self) {
-        let tab = self.panels.iter().position(|p| p.id() == PanelId::Search);
-        let can = tab.is_some() && allows_island_action(self.paused, self.presence);
-        let shown = self.size == SizeClass::Expanded && tab == Some(self.active);
-        match search_click(can, shown) {
-            SearchClick::Close => return self.collapse(),
-            SearchClick::Open if self.show_tab(PanelId::Search) => {
-                self.panel_action(&Action::Search(SearchAction::Focus));
-                if !self.panels[self.active].holds_open() {
-                    // The pointer is down at the dock.
-                    self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
-                }
-            }
-            SearchClick::Open | SearchClick::Windows => taskbar::winwatch::open_search(),
+    /// The tab the open island shows.
+    fn open_tab(&self) -> Option<PanelId> {
+        (self.size == SizeClass::Expanded).then(|| self.panels[self.active].id())
+    }
+
+    /// A click on a dock's button for tab `id`: opens the notch on it, or
+    /// closes it when it was open as the button was pressed. Whether it is
+    /// open now.
+    fn turn_to(&mut self, id: PanelId, c: Click) -> bool {
+        let (began, late) = (std::time::Instant::now(), Self::now_ms().saturating_sub(c.at));
+        let open = self.open_tab();
+        let want = self.turns.wants_open(id, open, c.at, crate::ui::press::double_click_ms());
+        self.turns.acted(id, c.at, want);
+        match (want, open == Some(id)) {
+            (true, false) if !self.show_tab(id) => return false,
+            (false, true) => self.collapse(),
+            _ => {}
+        }
+        if want && !self.panels[self.active].holds_open() {
+            // The pointer is down at the dock.
+            self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+        }
+        self.visual.when_committed(move || {
+            log::debug(&format!("click on {id:?}: heard {late} ms after the press, on its way to the screen {:.1} ms later", began.elapsed().as_secs_f64() * 1000.0));
+        });
+        want
+    }
+
+    /// The dock's search button: the Search tab, ready to type; Windows' own
+    /// search when the notch can't show its own.
+    fn open_search(&mut self, c: Click) {
+        let can = self.panels.iter().any(|p| p.id() == PanelId::Search) && allows_island_action(self.paused, self.presence);
+        if !can {
+            taskbar::winwatch::open_search();
+        } else if self.turn_to(PanelId::Search, c) {
+            self.panel_action(&Action::Search(SearchAction::Focus));
         }
     }
 
@@ -1917,6 +1940,7 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
         }
+        let mut steps = log::Steps::begin(format!("opening on {:?}", self.panels[self.active].id()));
         self.drop_closed_content();
         let _ = self.visual.grow_content(false);
         let _ = self.visual.set_content_opacity(0.0);
@@ -1925,10 +1949,15 @@ impl App {
             log::debug(&format!("expand failed: {e}"));
             return;
         }
+        self.turns.changed(None, Self::now_ms());
+        steps.done("shape");
         self.with_active(|p, ctx| p.on_open(ctx));
+        steps.done("tab");
         crate::usage::ask::opened();
         self.redraw();
+        steps.done("drawing");
         self.tell_near();
+        steps.done("near");
         self.look_at_wallpaper(false);
         let _ = self.visual.fade_content(1.0, motion::CONTENT_MS, motion::CONTENT_WAIT_MS);
         if crate::ui::hover::animations_on() {
@@ -1957,8 +1986,12 @@ impl App {
             }
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
         }
+        let mut steps = log::Steps::begin(format!("closing {:?}", self.panels[self.active].id()));
+        self.turns.changed(self.open_tab(), Self::now_ms());
         self.with_active(|p, ctx| p.on_close(ctx));
+        steps.done("tab");
         self.go_to_rest(true);
+        steps.done("shape");
         if self.cursor_inside() {
             self.dwell.block_until_leave();
         } else {
@@ -1982,23 +2015,13 @@ impl App {
 
     /// The dock's battery was clicked: the notch's Quick Controls, or
     /// Windows' own quick settings when the notch can't show them.
-    fn open_controls(&mut self) {
-        let tab = self.panels.iter().position(|p| p.id() == PanelId::Controls);
-        let can = tab.is_some() && allows_island_action(self.paused, self.presence);
-        let open = self.size == SizeClass::Expanded;
-        match (controls_action(can), tab) {
-            // A second click closes it, like Windows' own quick settings.
-            (ControlsAction::Notch, Some(idx)) if open && self.active == idx => self.collapse(),
-            (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
-            (ControlsAction::Notch, Some(idx)) => {
-                // Collapsed: open straight onto the tab (expand opens it).
-                self.active = idx;
-                self.expand();
-                if self.size == SizeClass::Expanded {
-                    self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
-                }
+    fn open_controls(&mut self, c: Click) {
+        let can = self.panels.iter().any(|p| p.id() == PanelId::Controls) && allows_island_action(self.paused, self.presence);
+        match controls_action(can) {
+            ControlsAction::Notch => {
+                self.turn_to(PanelId::Controls, c);
             }
-            _ => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
+            ControlsAction::WindowsQuickSettings => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
         }
     }
 
@@ -2035,6 +2058,7 @@ impl App {
         log::mark("tab");
         let slides = self.size == SizeClass::Expanded && !matches!(self.tab_drag, Some((_, _, true))) && crate::ui::hover::animations_on();
         let page = slides.then(|| self.picture_of_page()).flatten();
+        self.turns.changed(self.open_tab(), Self::now_ms());
         self.with_active(|p, ctx| p.on_close(ctx));
         self.glide = Default::default();
         self.stop_glide();
@@ -2207,8 +2231,8 @@ impl App {
                 }
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
-            AppEvent::OpenControls => self.open_controls(),
-            AppEvent::OpenSearch => self.open_search(),
+            AppEvent::OpenControls(c) => self.open_controls(c),
+            AppEvent::OpenSearch(c) => self.open_search(c),
             AppEvent::MusicButton(a) => {
                 let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd: self.tx.hwnd(), dev: &self.dev };
                 if let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Music) {
@@ -3552,7 +3576,13 @@ fn joined(half: &mut Option<u16>, unit: u16) -> Option<char> {
 fn choose_monitor(cfg: &Config) -> Option<MonitorInfo> {
     let list = monitors::enumerate();
     let cursor = monitors::cursor_monitor().map(|m| m.id);
-    monitors::pick_monitor(cfg.general.follow, cfg.general.fixed_monitor.as_deref(), cursor.as_deref(), &list).cloned()
+    let m = monitors::pick_monitor(cfg.general.follow, cfg.general.fixed_monitor.as_deref(), cursor.as_deref(), &list).cloned();
+    #[cfg(test)]
+    if tests::OUT_OF_SIGHT.load(std::sync::atomic::Ordering::Relaxed) {
+        const FAR: i32 = -30_000;
+        return m.map(|m| MonitorInfo { rect: RectI { left: FAR, right: FAR + m.rect.width(), top: FAR, bottom: FAR + m.rect.height() }, ..m });
+    }
+    m
 }
 
 /// Opens config.toml in the default editor, creating an empty one if missing.
@@ -3625,24 +3655,6 @@ enum ControlsAction {
     Notch,
     /// Windows' quick settings (Win+A).
     WindowsQuickSettings,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum SearchClick {
-    Open,
-    Close,
-    Windows,
-}
-
-/// A click on the dock's search button. `notch_can`: the notch has its Search
-/// tab and can open now; `shown`: it is open on it. The dock's press leaves
-/// the keyboard where it is, so what was open still is when the click comes.
-fn search_click(notch_can: bool, shown: bool) -> SearchClick {
-    match (notch_can, shown) {
-        (_, true) => SearchClick::Close,
-        (true, false) => SearchClick::Open,
-        (false, false) => SearchClick::Windows,
-    }
 }
 
 /// `notch_can`: the notch has its Quick Controls tab and can open now.
@@ -3817,6 +3829,78 @@ mod tests {
         wait(17_000);
         println!("rested: {}", memory());
         unsafe { windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd).unwrap() };
+    }
+
+    /// The island's window far outside every screen, for tests that need the
+    /// whole app but must not show anything.
+    pub static OUT_OF_SIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// How long the app is held up by opening and closing, tab by tab, for
+    /// the first time and later. Nothing shows, and no key or pointer is
+    /// used. The clipboard is left alone.
+    #[test]
+    #[ignore = "runs the whole app out of sight"]
+    fn live_opening_out_of_sight() {
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetWindowLongPtrW, MSG, PM_REMOVE, PeekMessageW};
+        OUT_OF_SIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
+        let wait = |ms: u64| {
+            let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < end {
+                let mut m = MSG::default();
+                while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                    unsafe { DispatchMessageW(&m) };
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        };
+        let mut cfg = Config::default();
+        cfg.taskbar.enabled = false;
+        cfg.preview.enabled = false;
+        cfg.general.updates = false;
+        cfg.general.show_tray_icon = false;
+        cfg.panels.retain(|p| p != PanelId::Clipboard.config_name() && p != PanelId::Notifications.config_name());
+        cfg.popups = crate::config::PopupsCfg {
+            copied: false, power: false, volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false,
+            notifications: false, wifi: false, memory: false, duration_ms: 1500,
+        };
+        let _queue = crate::ui_thread().unwrap();
+        let hwnd = overlay::create().unwrap();
+        let (tx, rx) = EventSender::new(hwnd);
+        overlay::attach(hwnd, Box::new(App::new(cfg, tx, rx, HANDLE::default()).unwrap()));
+        let app = || unsafe { &mut *(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut App) };
+        assert!(app().window_rect.left < -20_000);
+        wait(1500);
+        for round in ["first", "second", "rested"] {
+            println!("-- {round}");
+            if round == "rested" {
+                app().dev.rest();
+            }
+            for i in 0..app().panels.len() {
+                app().active = i;
+                app().expand();
+                app().held_until = Some(u64::MAX);
+                wait(300);
+                app().collapse();
+                wait(250);
+            }
+        }
+        // Clicks that all waited while something held the app up.
+        let send = |ago: u64| app().tx.send(AppEvent::OpenControls(Click { at: App::now_ms() - ago, from: RectI::default() }));
+        for clicks in [&[3_000u64, 1_000][..], &[3_000, 2_000, 1_000], &[300, 100]] {
+            assert_eq!(app().open_tab(), None);
+            // Closed for longer than the oldest click has waited.
+            wait(clicks[0] + 100);
+            clicks.iter().for_each(|ago| send(*ago));
+            wait(300);
+            assert_eq!(app().open_tab(), Some(PanelId::Controls), "{clicks:?} opens it once");
+            // A slow second click closes it.
+            wait(600);
+            send(0);
+            wait(300);
+            assert_eq!(app().open_tab(), None);
+            wait(600);
+        }
+        unsafe { DestroyWindow(hwnd).unwrap() };
     }
 
     /// How long the app and each tab at first take: the first and the second
@@ -4095,10 +4179,7 @@ mod tests {
 
     #[test]
     fn the_docks_search_opens_then_closes_and_falls_back_to_windows() {
-        assert_eq!(search_click(true, false), SearchClick::Open);
-        assert_eq!(search_click(true, true), SearchClick::Close);
-        // Find switched off, paused, or a fullscreen app has the screen.
-        assert_eq!(search_click(false, false), SearchClick::Windows);
+        // Paused, or a fullscreen app has the screen: Windows' own.
         assert!(!allows_island_action(false, Presence::Hidden) && !allows_island_action(true, Presence::Normal));
     }
 

@@ -120,10 +120,10 @@ pub enum AppEvent {
     /// A command picked from the dock's own menu (as from the tray icon's).
     Run(crate::window::tray::TrayCommand),
     /// The dock's battery was clicked: open the notch's Quick Controls.
-    OpenControls,
+    OpenControls(Click),
     /// The dock's search button was clicked: open the notch's Find, or close
     /// it; Windows' own search when the notch can't show it.
-    OpenSearch,
+    OpenSearch(Click),
     /// A button of the song in the dock's quick settings.
     MusicButton(crate::music::MusicAction),
     /// Found by the Search tab's background threads.
@@ -157,6 +157,16 @@ pub struct EventSender {
     tx: Sender<AppEvent>,
     /// Raw HWND value; HWND itself isn't `Send`.
     hwnd: isize,
+}
+
+/// A click on the dock that opens or closes something in the notch.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Click {
+    /// When the button was pressed (ms since boot), however late that is
+    /// handled.
+    pub at: u64,
+    /// The button (screen px).
+    pub from: crate::layout::RectI,
 }
 
 impl EventSender {
