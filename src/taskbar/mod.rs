@@ -37,6 +37,7 @@ mod peekbar;
 mod quick;
 pub mod pins;
 mod relaunch;
+pub mod load;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -86,6 +87,7 @@ use crate::ui::painter::TextCache;
 use bar::{Bar, BarHit, BarScene, Mic, Net, Sound};
 use geometry::Side;
 use hide::Place;
+use crate::controls::batteries;
 use tasks::{ShellEvent, TaskList};
 use explorer::Marker;
 use watchdog::Watchdog;
@@ -117,6 +119,8 @@ const LANG_WATCH_MS: u32 = 300;
 const NET_MS: u32 = 1000;
 /// Each second, the network's speed that always shows.
 const TIMER_NET_LIVE: usize = 16;
+/// The processor and memory, read while a dock is out.
+const TIMER_LOAD: usize = 31;
 /// On the "^" flyout: looks whether an icon's menu is still open.
 const TIMER_TRAY_MENU: usize = 17;
 /// The docks come above other topmost windows once the windows have settled.
@@ -186,6 +190,8 @@ enum Deferred {
     Frame(isize),
     /// Windows reported a battery or power source change.
     Battery,
+    /// A Bluetooth device came or went, or its battery changed.
+    Devices,
     /// The microphone was muted or unmuted, or is another one now.
     Mic,
     /// The volume changed (level, muted), or the speaker may be another
@@ -324,6 +330,8 @@ struct Host {
     speed: Option<net::Speed>,
     /// The speed that always shows, when it is on.
     live: Option<net::Live>,
+    /// How busy the processor and the memory are.
+    meter: load::Meter,
     /// Battery and power source notifications, on the first bar.
     power: Vec<HPOWERNOTIFY>,
     /// Running windows and pins, grouped into buttons.
@@ -409,6 +417,7 @@ fn run(job: Deferred) {
             }
         }
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
+        Deferred::Devices => slot.iter_mut().for_each(Host::redraw_all),
         Deferred::Mic => slot.iter_mut().for_each(|h| h.asks.ask_sound()),
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
@@ -515,6 +524,11 @@ pub fn on_song(live: Option<crate::panels::Live>) {
     if enabled() {
         run(Deferred::Song(live.map(now::song_of)));
     }
+}
+
+/// A connected Bluetooth device's battery changed.
+pub fn on_devices() {
+    run(Deferred::Devices);
 }
 
 /// The foreground window changed.
@@ -653,6 +667,7 @@ impl Host {
             asks: net::Asks::start(),
             speed: None,
             live: None,
+            meter: Default::default(),
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -923,6 +938,8 @@ impl Host {
             battery: self.battery,
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(net::Live::rates),
+            load: self.meter.show(self.cfg.load),
+            devices: self.cfg.devices.then(|| batteries::lowest(&batteries::known())).flatten(),
             sound: self.sound.filter(|_| self.cfg.sound),
             quick: self.cfg.quick.shows(self.battery.is_some()),
             tasks,
@@ -1445,6 +1462,7 @@ impl Host {
             WM_APP_PINS => self.on_windows_pins(),
             WM_APP_NET => self.on_net_news(wp.0),
             WM_TIMER if wp.0 == TIMER_NET => self.on_speed_timer(),
+            WM_TIMER if wp.0 == TIMER_LOAD => self.on_load_timer(),
             WM_TIMER if wp.0 == TIMER_NET_LIVE => self.on_live_timer(),
             // The end of a drag isn't a click.
             WM_LBUTTONUP if self.end_press() => {}
@@ -1700,7 +1718,8 @@ fn click(h: BarHit, from: Click, tx: &EventSender, search: SearchOpens, battery:
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net => match battery {
+        BarHit::Load => tx.send(AppEvent::OpenWatch(from)),
+        BarHit::Battery | BarHit::Devices | BarHit::Quick | BarHit::Sound | BarHit::Net => match battery {
             BatteryOpens::Island | BatteryOpens::Panel => tx.send(AppEvent::OpenControls(from)),
             BatteryOpens::Windows => toggle_quick(quick_was_open),
         },
@@ -1766,7 +1785,7 @@ mod tests {
     /// The network, battery, sound and gear do the same in each setting.
     #[test]
     fn a_click_on_the_network_opens_what_the_battery_does() {
-        for h in [BarHit::Net, BarHit::Battery, BarHit::Sound, BarHit::Quick] {
+        for h in [BarHit::Net, BarHit::Battery, BarHit::Devices, BarHit::Sound, BarHit::Quick] {
             assert!(now::opens_quick(h), "{h:?}: a second click knows it was open");
             // The island: the Adjust tab, which a second click closes.
             let (tx, rx) = EventSender::new(HWND::default());
@@ -1792,6 +1811,8 @@ mod tests {
         let (tx, rx) = EventSender::new(HWND::default());
         click(BarHit::Search, Click::default(), &tx, SearchOpens::default(), BatteryOpens::Island, false, |_| panic!("not the quick settings"));
         assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenSearch(_))));
+        click(BarHit::Load, Click::default(), &tx, SearchOpens::default(), BatteryOpens::Island, false, |_| panic!("not the quick settings"));
+        assert!(matches!(rx.try_recv(), Ok(AppEvent::OpenWatch(_))));
         assert!(rx.try_recv().is_err(), "once");
     }
 
@@ -1837,7 +1858,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, tuck::TIMER_EDGE, tuck::TIMER_AWAY, tuck::TIMER_REST];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_LOAD, TIMER_TRAY_MENU, TIMER_RAISE, tuck::TIMER_EDGE, tuck::TIMER_AWAY, tuck::TIMER_REST];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows,

@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	Notebook muito quente
 After a few minutes, at most once an hour	Depois de alguns minutos, no máximo uma vez por hora
 Your laptop is very hot	Seu notebook está muito quente
+Processor and memory	Processador e memória
+How busy each is; a click opens Watch	O quanto cada um está ocupado; um clique abre “Vigiar”
+Both	Ambos
+Connected devices	Dispositivos conectados
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Um anel para a bateria de fones, mouses e teclados Bluetooth que informam o nível

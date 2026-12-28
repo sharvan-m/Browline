@@ -128,6 +128,10 @@ pub enum AppEvent {
     /// The dock's search button was clicked: open the notch's Find, or close
     /// it; Windows' own search when the notch can't show it.
     OpenSearch(Click),
+    /// The dock's processor and memory were clicked: open the notch's Watch.
+    OpenWatch(Click),
+    /// A Bluetooth device came or went, or its battery changed.
+    Batteries,
     /// A button of the song in the dock's quick settings.
     MusicButton(crate::music::MusicAction),
     /// How loud the speakers and each app are was read, for Music.

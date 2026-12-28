@@ -280,6 +280,7 @@ pub struct App {
     press: Option<(f32, f32, Action)>,
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
+    swipe: crate::ui::tabs::Swipe,
     tab_slide: TabSlide,
     /// Where the open tab's page was last drawn.
     page_area: RectF,
@@ -742,6 +743,7 @@ impl App {
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
+            swipe: Default::default(),
             tab_slide: TabSlide::default(),
             page_area: RectF::default(),
             touch: None,
@@ -844,7 +846,8 @@ impl App {
                 sources::unregister_brightness(h);
             }
         }
-        if p.bluetooth || p.bluetooth_gone || habits::wants_headphones() {
+        let ring = self.cfg.current.taskbar.enabled && self.cfg.current.taskbar.devices;
+        if p.bluetooth || p.bluetooth_gone || ring || habits::wants_headphones() {
             if self.bluetooth.is_none() {
                 self.bluetooth = BluetoothWatch::new(self.tx.clone())
                     .inspect_err(|e| log::debug(&format!("bluetooth watch failed: {e}")))
@@ -1024,6 +1027,16 @@ impl App {
             taskbar::winwatch::open_search();
         } else if self.turn_to(PanelId::Search, c) {
             self.panel_action(&Action::Search(SearchAction::Focus));
+        }
+    }
+
+    /// The dock's processor and memory: the Watch tab, or Windows' Task
+    /// Manager when the notch can't show it.
+    fn open_watch(&mut self, c: Click) {
+        if self.panels.iter().any(|p| p.id() == PanelId::TaskMgr) && allows_island_action(self.paused, self.presence) {
+            self.turn_to(PanelId::TaskMgr, c);
+        } else {
+            crate::controls::system::open("taskmgr.exe");
         }
     }
 
@@ -2268,6 +2281,8 @@ impl App {
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls(c) => self.open_controls(c),
             AppEvent::OpenSearch(c) => self.open_search(c),
+            AppEvent::OpenWatch(c) => self.open_watch(c),
+            AppEvent::Batteries => taskbar::on_devices(),
             AppEvent::MusicButton(a) => {
                 let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd: self.tx.hwnd(), dev: &self.dev };
                 if let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Music) {
@@ -2364,6 +2379,9 @@ impl App {
             }
             AppEvent::BluetoothBattery { name, battery, audio } => {
                 if self.popups.renew(PopupKind::Bluetooth { name, battery: Some(battery), audio }) {
+                    // It came just before the end: time to read it.
+                    self.popups.linger(Self::now_ms());
+                    self.show_current_popup();
                     self.redraw();
                 }
             }
@@ -3353,7 +3371,9 @@ impl App {
             // Sideways (a tilted wheel, two fingers on a touchpad) goes from tab
             // to tab anywhere on the island: right is the next one.
             WM_MOUSEHWHEEL if self.size == SizeClass::Expanded => {
-                self.turn_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                let delta = self.swipe.turn(delta, Self::now_ms(), crate::ui::tabs::content_follows_fingers);
+                self.turn_tabs(delta);
                 Some(LRESULT(0))
             }
             WM_MOUSEWHEEL if self.size == SizeClass::Expanded => {

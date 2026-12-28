@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	Ноутбук очень горячий
 After a few minutes, at most once an hour	Через несколько минут, не чаще раза в час
 Your laptop is very hot	Ваш ноутбук очень горячий
+Processor and memory	Процессор и память
+How busy each is; a click opens Watch	Насколько они загружены; щелчок открывает «Следить»
+Both	Оба
+Connected devices	Подключённые устройства
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Кольцо заряда наушников, мышей и клавиатур Bluetooth, которые его сообщают

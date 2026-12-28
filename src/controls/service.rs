@@ -374,7 +374,13 @@ impl Names {
     /// battery is asked on another thread when the device changes, and
     /// again each minute.
     fn connected_device(&mut self) -> Option<(String, Option<u8>)> {
-        let (address, name) = bluetooth::connected()?;
+        // The dock's thread for batteries has looked already, LE ones too.
+        let known = super::batteries::known();
+        let first = bluetooth::connected().or_else(|| known.first().map(|d| (d.address.clone(), d.name.clone())))?;
+        let (address, name) = first;
+        if let Some(d) = known.iter().find(|d| d.address == address && d.percent.is_some()) {
+            return Some((name, d.percent));
+        }
         let stale = self.bt_asked.as_ref().is_none_or(|(a, at)| *a != address || at.elapsed().as_secs() >= BT_BATTERY_SECS);
         if stale && !self.bt_busy.swap(true, std::sync::atomic::Ordering::AcqRel) {
             self.bt_asked = Some((address.clone(), Instant::now()));

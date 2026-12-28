@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	लैपटॉप बहुत गर्म
 After a few minutes, at most once an hour	कुछ मिनट बाद, घंटे में ज़्यादा से ज़्यादा एक बार
 Your laptop is very hot	आपका लैपटॉप बहुत गर्म है
+Processor and memory	प्रोसेसर और मेमोरी
+How busy each is; a click opens Watch	दोनों कितने व्यस्त हैं; क्लिक से “नज़र रखें” खुलता है
+Both	दोनों
+Connected devices	कनेक्ट किए गए डिवाइस
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Bluetooth हेडफ़ोन, माउस और कीबोर्ड की बैटरी का घेरा, जो अपना स्तर बताते हैं

@@ -290,6 +290,9 @@ impl State {
     fn read_heat(&mut self, hot: &impl Fn(f32)) {
         let Some(zones) = &self.zones else { return };
         self.heat = self.picker.look(&zones.read());
+        if let Some(Heat::Known { celsius, .. }) = self.heat {
+            heat::note(celsius);
+        }
         if let Some(Heat::Known { celsius, .. }) = self.heat
             && self.heat_watch.step(celsius, crate::ui::glide::now_ms())
             && heat::says()

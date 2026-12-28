@@ -327,6 +327,47 @@ impl TabWheel {
     }
 }
 
+/// Which way a sideways swipe goes. Windows turns a touchpad's steps round
+/// when the content is to follow the fingers; the tabs always go the way the
+/// fingers do. A tilting mouse wheel keeps its own way.
+#[derive(Default)]
+pub struct Swipe {
+    /// When a touchpad last sent a step.
+    touched: Option<u64>,
+    turned: bool,
+}
+
+/// Steps closer together than this are one swipe.
+const SWIPE_MS: u64 = 500;
+
+impl Swipe {
+    /// `delta` counted towards the next tab. `follows`: whether Windows has
+    /// the content follow the fingers, read anew for each swipe.
+    pub fn turn(&mut self, delta: i32, now: u64, follows: impl FnOnce() -> bool) -> i32 {
+        let going = self.touched.is_some_and(|t| now.saturating_sub(t) < SWIPE_MS);
+        // Only touchpads send less than a whole notch.
+        if !going && delta % NOTCH == 0 {
+            return delta;
+        }
+        if !going {
+            self.turned = follows();
+        }
+        self.touched = Some(now);
+        if self.turned { -delta } else { delta }
+    }
+}
+
+/// Windows' touchpad setting: 0, or not set, has the content follow the
+/// fingers.
+pub fn content_follows_fingers() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    let mut v = 0u32;
+    let mut len = size_of::<u32>() as u32;
+    let key = windows::core::w!("Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad");
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, windows::core::w!("ScrollDirection"), RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) };
+    r.is_err() || v == 0
+}
+
 /// The tab `step` away from `active` among `count`, stopping at the ends.
 pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
     (active as i64 + step as i64).clamp(0, count.saturating_sub(1) as i64) as usize
@@ -340,6 +381,22 @@ mod tests {
 
     fn drawn(x: f32) -> TabSlide {
         TabSlide { last: Some((vec![R], RectF { x, ..R })), ..TabSlide::default() }
+    }
+
+    #[test]
+    fn the_tabs_go_the_way_the_fingers_do_in_both_windows_settings() {
+        // Fingers to the right: less than nothing when the content follows.
+        for (follows, right) in [(true, -30), (false, 30)] {
+            let mut s = Swipe::default();
+            // A whole notch in the middle of a swipe is still the touchpad's.
+            let sent = [right, right * 4, right];
+            let all: i32 = sent.iter().enumerate().map(|(i, d)| s.turn(*d, 1000 + 10 * i as u64, || follows)).sum();
+            assert_eq!(all, 180, "content follows: {follows}");
+            // Changed in Windows since: the next swipe knows.
+            assert_eq!(s.turn(-right, 9000, || !follows), 30);
+        }
+        // A mouse's wheel tilted right is always the next one.
+        assert_eq!(Swipe::default().turn(120, 0, || panic!("not a touchpad")), 120);
     }
 
     #[test]

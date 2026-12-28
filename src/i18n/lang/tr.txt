@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	Dizüstü çok sıcak
 After a few minutes, at most once an hour	Birkaç dakika sonra, saatte en çok bir kez
 Your laptop is very hot	Dizüstünüz çok sıcak
+Processor and memory	İşlemci ve bellek
+How busy each is; a click opens Watch	Her birinin ne kadar meşgul olduğu; tıklayınca “İzle” açılır
+Both	İkisi de
+Connected devices	Bağlı aygıtlar
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Doluluğunu bildiren Bluetooth kulaklık, fare ve klavyelerin pili için bir halka

@@ -757,14 +757,29 @@ pub enum StatusItem {
     Network,
     Sound,
     Language,
+    /// The processor and the memory.
+    Load,
     Battery,
+    /// The batteries of connected Bluetooth devices.
+    Devices,
     Quick,
     Clock,
 }
 
-pub const DEFAULT_STATUS_ORDER: [StatusItem; 8] = [
-    StatusItem::Tray, StatusItem::Mic, StatusItem::Language, StatusItem::Network,
-    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Clock,
+/// What the dock's processor and memory button shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LoadShow {
+    Off,
+    Processor,
+    Memory,
+    #[default]
+    Both,
+}
+
+pub const DEFAULT_STATUS_ORDER: [StatusItem; 10] = [
+    StatusItem::Tray, StatusItem::Mic, StatusItem::Language, StatusItem::Load, StatusItem::Network,
+    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Devices, StatusItem::Clock,
 ];
 
 /// Keep the first mention of each item, then fill in any left out.
@@ -778,7 +793,7 @@ pub fn normalize_status_order(configured: &[StatusItem]) -> Vec<StatusItem> {
     order
 }
 
-pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 8] {
+pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 10] {
     normalize_status_order(configured).try_into().expect("each status item appears once")
 }
 
@@ -827,6 +842,10 @@ pub struct TaskbarCfg {
     pub network: bool,
     /// The network's speed always shows beside its icon, not only on a click.
     pub net_speed: bool,
+    /// How busy the processor and the memory are; a click opens Watch.
+    pub load: LoadShow,
+    /// A ring for the battery of connected Bluetooth devices.
+    pub devices: bool,
     /// The speaker's button; a click opens the volume, the wheel turns it.
     pub sound: bool,
     /// The quick settings button; a click does what the battery's does.
@@ -891,6 +910,8 @@ impl Default for TaskbarCfg {
             mic: true,
             network: true,
             net_speed: false,
+            load: LoadShow::Both,
+            devices: true,
             sound: true,
             quick: QuickButton::Auto,
             battery: BatteryOpens::Island,
@@ -1305,8 +1326,8 @@ mod tests {
     #[test]
     fn the_dock_accepts_a_new_order_for_all_its_status_items() {
         use StatusItem::*;
-        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language']").unwrap().taskbar;
-        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language];
+        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language', 'devices', 'load']").unwrap().taskbar;
+        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language, Devices, Load];
         assert_eq!(t.status_order, order);
         assert_eq!(resolved_status_order(&t.status_order), order);
     }
@@ -1315,14 +1336,14 @@ mod tests {
     fn a_repeated_status_item_keeps_its_first_place() {
         use StatusItem::*;
         let t = parse("[taskbar]\nstatus_order = ['sound', 'clock', 'sound', 'tray', 'clock']").unwrap().taskbar;
-        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Network, Quick, Battery]);
+        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Load, Network, Quick, Battery, Devices]);
     }
 
     #[test]
     fn missing_status_items_follow_in_their_usual_order() {
         use StatusItem::*;
         let t = parse("[taskbar]\nstatus_order = ['battery', 'network']").unwrap().taskbar;
-        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Sound, Quick, Clock]);
+        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Load, Sound, Quick, Devices, Clock]);
     }
 
     #[test]

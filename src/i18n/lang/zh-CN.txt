@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	笔记本电脑很热
 After a few minutes, at most once an hour	持续几分钟后提示，每小时最多一次
 Your laptop is very hot	你的笔记本电脑很热
+Processor and memory	处理器和内存
+How busy each is; a click opens Watch	各自的占用情况；点击打开“观察”
+Both	两者
+Connected devices	已连接的设备
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	用圆环显示会报告电量的蓝牙耳机、鼠标和键盘的电池

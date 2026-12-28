@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	Laptop rất nóng
 After a few minutes, at most once an hour	Sau vài phút, nhiều nhất mỗi giờ một lần
 Your laptop is very hot	Laptop của bạn rất nóng
+Processor and memory	Bộ xử lý và bộ nhớ
+How busy each is; a click opens Watch	Mức độ bận của từng thứ; nhấp để mở “Theo dõi”
+Both	Cả hai
+Connected devices	Thiết bị đã kết nối
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Vòng pin cho tai nghe, chuột và bàn phím Bluetooth có báo mức pin

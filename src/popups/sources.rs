@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicI8, Ordering};
 use windows::Devices::Bluetooth::{BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice};
 use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationUpdate, DeviceWatcher};
 use windows::Networking::Connectivity::{NetworkInformation, NetworkStatusChangedEventHandler};
-use windows::Foundation::{IReference, TypedEventHandler};
+use windows::Foundation::TypedEventHandler;
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, PROPERTYKEY, WPARAM};
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
@@ -34,9 +34,9 @@ use windows::Win32::UI::Input::{
     RIM_TYPEKEYBOARD, RegisterRawInputDevices,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_WINDOW_HANDLE, PBT_POWERSETTINGCHANGE, RI_KEY_BREAK};
-use windows::core::{HSTRING, IInspectable, Interface, PCWSTR, Result, implement};
+use windows::core::{PCWSTR, Result, implement};
 
-use crate::controls::bluetooth;
+use crate::controls::{batteries, bluetooth};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 
@@ -292,9 +292,6 @@ pub fn brightness_from_broadcast(wparam: WPARAM, lparam: LPARAM) -> Option<u8> {
 
 // ------------------------------------------------------------ bluetooth
 
-/// `DEVPKEY_Bluetooth_Battery`, when the device exposes it.
-const BATTERY_KEY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
-
 /// Watches for Bluetooth devices connecting and going away (Classic and LE).
 pub struct BluetoothWatch {
     watchers: Vec<DeviceWatcher>,
@@ -307,9 +304,9 @@ impl BluetoothWatch {
             BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Connected)?,
         ];
         let mut watchers = Vec::new();
+        batteries::look(&tx);
         for sel in selectors {
-            let props: windows::Foundation::Collections::IIterable<HSTRING> = vec![HSTRING::from(BATTERY_KEY)].into();
-            let w = DeviceInformation::CreateWatcherAqsFilterAndAdditionalProperties(&sel, &props)?;
+            let w = DeviceInformation::CreateWatcherAqsFilter(&sel)?;
             // Devices already connected at startup arrive before
             // EnumerationCompleted; only later arrivals are "just connected".
             let ready = Arc::new(AtomicBool::new(false));
@@ -335,9 +332,10 @@ impl BluetoothWatch {
                 if ready.load(Ordering::Relaxed) {
                     let address = bluetooth::address_of_id(&id).map(str::to_string);
                     let audio = address.as_deref().is_some_and(bluetooth::is_audio);
-                    let battery = read_battery(info).filter(|b| *b <= 100);
-                    added_tx.send(AppEvent::BluetoothConnected { name: name.clone(), battery, audio });
-                    if let Some(address) = address.filter(|_| battery.is_none()) {
+                    batteries::look(&added_tx);
+                    // Shown at once; its battery is known a moment later.
+                    added_tx.send(AppEvent::BluetoothConnected { name: name.clone(), battery: None, audio });
+                    if let Some(address) = address {
                         find_battery(address, name, audio, added_tx.clone());
                     }
                 }
@@ -345,6 +343,7 @@ impl BluetoothWatch {
             }))?;
             w.Removed(&TypedEventHandler::new(move |_, update: windows::core::Ref<DeviceInformationUpdate>| {
                 let Some(id) = update.as_ref().and_then(|u| u.Id().ok()) else { return Ok(()) };
+                batteries::look(&gone_tx);
                 let name = names.lock().ok().and_then(|mut m| m.remove(&id.to_string_lossy()));
                 // Gone while the first list was still coming is no news.
                 if let Some(name) = name.filter(|_| gone_ready.load(Ordering::Relaxed)) {
@@ -359,26 +358,23 @@ impl BluetoothWatch {
     }
 }
 
-/// Headphones say how full they are a moment after they connect.
-const BATTERY_TRIES: u32 = 3;
-const BATTERY_WAIT: std::time::Duration = std::time::Duration::from_millis(1200);
+/// Headphones say how full they are a moment after they connect, at times
+/// first with the number from last time.
+const BATTERY_FOR: std::time::Duration = std::time::Duration::from_secs(6);
+const BATTERY_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
 fn find_battery(address: String, name: String, audio: bool, tx: EventSender) {
     crate::net::spawn("bluetooth-battery", move || {
-        for _ in 0..BATTERY_TRIES {
+        let (began, mut told) = (std::time::Instant::now(), None);
+        while began.elapsed() < BATTERY_FOR {
             std::thread::sleep(BATTERY_WAIT);
-            if let Some(battery) = bluetooth::battery_of(&address) {
-                tx.send(AppEvent::BluetoothBattery { name, battery, audio });
-                return;
+            let now = batteries::percent(&address);
+            if let Some(battery) = now.filter(|_| now != told) {
+                told = now;
+                tx.send(AppEvent::BluetoothBattery { name: name.clone(), battery, audio });
             }
         }
     });
-}
-
-fn read_battery(info: &DeviceInformation) -> Option<u8> {
-    let v: IInspectable = info.Properties().ok()?.Lookup(&HSTRING::from(BATTERY_KEY)).ok()?;
-    let r: IReference<u8> = v.cast().ok()?;
-    r.Value().ok()
 }
 
 impl Drop for BluetoothWatch {

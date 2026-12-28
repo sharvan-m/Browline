@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod audio;
+pub mod batteries;
 pub mod bluetooth;
 pub mod display;
 pub mod lanes;

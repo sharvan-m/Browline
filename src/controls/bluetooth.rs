@@ -10,6 +10,8 @@
 //! disconnect request on its kernel-streaming filter, which is what this
 //! uses; other devices (mice, keyboards) connect by themselves when used.
 
+use super::batteries::{Device, Kind};
+use windows::Devices::Bluetooth::{BluetoothConnectionStatus, BluetoothLEDevice};
 use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW, CR_SUCCESS,
@@ -37,7 +39,7 @@ pub struct BtDevice {
 pub fn address_in_path(address: &str, path: &str) -> bool {
     let hex: String = address.chars().filter(|c| c.is_ascii_hexdigit()).collect::<String>().to_ascii_lowercase();
     let path = path.to_ascii_lowercase();
-    hex.len() == 12 && (path.contains("bthenum") || path.contains("bthhfenum")) && path.contains(&hex)
+    hex.len() == 12 && (path.contains("bthenum") || path.contains("bthhfenum") || path.contains("bthle")) && path.contains(&hex)
 }
 
 const KSCATEGORY_AUDIO: GUID = GUID::from_u128(0x6994ad04_93ef_11d0_a3cc_00a0c9223196);
@@ -102,9 +104,9 @@ fn name_text(raw: &[u16]) -> String {
     String::from_utf16_lossy(&raw[..end])
 }
 
-/// (address, name, connected) of each paired device, from Windows' record:
+/// (address, name, connected, class) of each paired device, from Windows' record:
 /// no search, so it answers at once.
-fn paired() -> Vec<(String, String, bool)> {
+fn paired() -> Vec<(String, String, bool, u32)> {
     let params = BLUETOOTH_DEVICE_SEARCH_PARAMS {
         dwSize: size_of::<BLUETOOTH_DEVICE_SEARCH_PARAMS>() as u32,
         fReturnAuthenticated: true.into(),
@@ -117,7 +119,7 @@ fn paired() -> Vec<(String, String, bool)> {
     };
     let fresh = || BLUETOOTH_DEVICE_INFO { dwSize: size_of::<BLUETOOTH_DEVICE_INFO>() as u32, ..Default::default() };
     let mut info = fresh();
-    let mut out: Vec<(String, String, bool)> = Vec::new();
+    let mut out: Vec<(String, String, bool, u32)> = Vec::new();
     unsafe {
         // None paired, or no Bluetooth at all.
         let Ok(find) = BluetoothFindFirstDevice(&params, &mut info) else { return out };
@@ -125,7 +127,7 @@ fn paired() -> Vec<(String, String, bool)> {
             if info.fRemembered.as_bool() || info.fAuthenticated.as_bool() {
                 let address = address_text(info.Address.Anonymous.ullLong);
                 if !out.iter().any(|d| d.0 == address) {
-                    out.push((address, name_text(&info.szName), info.fConnected.as_bool()));
+                    out.push((address, name_text(&info.szName), info.fConnected.as_bool(), info.ulClassofDevice));
                 }
             }
             info = fresh();
@@ -158,19 +160,49 @@ const BATTERY_KEY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
 /// often do, through hands-free); None when it doesn't. A device search:
 /// slow, so not on the controls' own thread.
 pub fn battery_of(address: &str) -> Option<u8> {
+    reported().into_iter().find(|(id, n)| *n <= 100 && address_in_path(address, id)).map(|(_, n)| n)
+}
+
+/// Every connected device, classic and LE, each address once.
+pub fn connected_devices() -> Vec<Device> {
+    let mut on: Vec<Device> = paired()
+        .into_iter()
+        .filter(|d| d.2)
+        .map(|(address, name, _, class)| Device { address, name, kind: Kind::of_class(class), percent: None })
+        .collect();
+    const LOOKS_LIKE: &str = "System.Devices.Aep.Bluetooth.Le.Appearance";
+    let le = BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Connected);
+    for d in le.map(|aqs| aep_find(&aqs.to_string_lossy(), &[LOOKS_LIKE])).unwrap_or_default() {
+        let id = d.Id().map(|i| i.to_string_lossy()).unwrap_or_default();
+        let Some(address) = address_of_id(&id).map(str::to_ascii_lowercase) else { continue };
+        let name = d.Name().map(|n| n.to_string_lossy()).unwrap_or_default();
+        if name.is_empty() || on.iter().any(|o| o.address == address) {
+            continue;
+        }
+        let looks = d.Properties().and_then(|p| p.Lookup(&HSTRING::from(LOOKS_LIKE))).ok();
+        let looks = looks.and_then(|v| windows::core::Interface::cast::<windows::Foundation::IPropertyValue>(&v).ok()?.GetUInt16().ok());
+        on.push(Device { address, name, kind: Kind::of_appearance(looks.unwrap_or(0)), percent: None });
+    }
+    on
+}
+
+/// Every battery Windows holds for a Bluetooth device, with the id of the
+/// node it is on (the device's own, or its hands-free one): also old ones of
+/// devices that are away.
+pub fn reported() -> Vec<(String, u8)> {
     let props = windows::Foundation::Collections::IIterable::<HSTRING>::from(vec![HSTRING::from(BATTERY_KEY)]);
     let found = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
         &HSTRING::from("System.Devices.DeviceInstanceId:~<\"BTH\""),
         &props,
         DeviceInformationKind::Device,
     )
-    .and_then(|op| op.join())
-    .ok()?;
-    found.into_iter().filter(|d| d.Id().is_ok_and(|id| address_in_path(address, &id.to_string_lossy()))).find_map(|d| {
+    .and_then(|op| op.join());
+    found.map(|all| all.into_iter().collect::<Vec<_>>()).unwrap_or_default().into_iter().filter_map(|d| {
         let v = d.Properties().ok()?.Lookup(&HSTRING::from(BATTERY_KEY)).ok()?;
         let n = windows::core::Interface::cast::<windows::Foundation::IPropertyValue>(&v).ok()?.GetUInt8().ok()?;
-        (n <= 100).then_some(n)
+        Some((d.Id().ok()?.to_string_lossy(), n))
     })
+    .collect()
 }
 
 /// What the Bluetooth tile says: the connected device and its battery, or
@@ -188,7 +220,7 @@ pub fn devices() -> Vec<BtDevice> {
     let filters = audio_filters();
     let mut list: Vec<BtDevice> = paired()
         .into_iter()
-        .map(|(address, name, connected)| BtDevice { audio: filters.iter().any(|f| address_in_path(&address, f)), connected, address, name })
+        .map(|(address, name, connected, _)| BtDevice { audio: filters.iter().any(|f| address_in_path(&address, f)), connected, address, name })
         .collect();
     list.sort_by(|a, b| b.connected.cmp(&a.connected).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     list

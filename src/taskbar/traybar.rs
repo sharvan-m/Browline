@@ -431,6 +431,8 @@ impl Host {
             },
             // It changes while it shows.
             BarHit::Net => return self.start_speed(i),
+            BarHit::Load => self.meter.words(),
+            BarHit::Devices => crate::controls::batteries::words(&crate::controls::batteries::known()),
             BarHit::Sound => sound_words(self.level),
             BarHit::Quick => tr("Quick settings").into(),
             BarHit::Desktop => tr("Show desktop").into(),

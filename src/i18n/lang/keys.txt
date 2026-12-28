@@ -9,6 +9,7 @@ A button to find apps, files and more
 A habit, from now on
 A little less glass
 A note before events
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are
 A round pill that floats below the top edge, instead of the notch
 A thin strip at the end of the dock
 AI chip
@@ -69,6 +70,7 @@ Bluetooth devices disconnecting
 Bluetooth is off
 Bluetooth off
 Bluetooth on
+Both
 Bottom
 Brightness
 Brightness can't be changed on this screen
@@ -155,6 +157,7 @@ Complete looks
 Compressed memory
 Connect
 Connected
+Connected devices
 Connected, secured
 Convert
 Convert files
@@ -295,6 +298,7 @@ Holds the apps that are open. When it is nearly full, closing one helps.
 Hot
 Hours
 Hover
+How busy each is; a click opens Watch
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -584,6 +588,7 @@ Previous song
 Printers and scanners
 Privacy and security
 Processor
+Processor and memory
 Programs and Features
 Project
 Project page

@@ -29,8 +29,10 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
+use super::load::Load;
+use crate::controls::batteries::Kind;
 use super::frame::{self, Flow, Glass};
-use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
+use super::layout::{shorten, BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
@@ -149,6 +151,10 @@ pub enum BarHit {
     Lang,
     /// The network; a click shows its speed.
     Net,
+    /// The processor and the memory; a click opens Watch.
+    Load,
+    /// The batteries of connected devices.
+    Devices,
     /// The speaker; a click opens the volume, the wheel turns it.
     Sound,
     /// Quick settings, on a PC without a battery.
@@ -225,6 +231,10 @@ pub struct BarScene {
     pub net: Option<Net>,
     /// The speed each way (bytes a second), when it always shows.
     pub net_rates: Option<(f64, f64)>,
+    /// `None` when it is off.
+    pub load: Option<Load>,
+    /// The emptiest connected device and what it is.
+    pub devices: Option<(u8, Kind)>,
     /// `None` without a speaker, or when its button is off.
     pub sound: Option<Sound>,
     /// The quick settings button, in the battery's place on a PC.
@@ -254,6 +264,8 @@ impl BarScene {
             self.battery = None;
             self.net = None;
             self.net_rates = None;
+            self.load = None;
+            self.devices = None;
             self.sound = None;
             self.quick = false;
             self.desktop = false;
@@ -344,7 +356,7 @@ pub struct Bar {
     pub full: bool,
     /// Down a side: icons start at the top rather than being centred.
     top: bool,
-    status_order: [StatusItem; 8],
+    status_order: [StatusItem; 10],
     /// Two lenses and a bridge, unless it lies flat along the edge.
     frame: Option<Framed>,
 }
@@ -804,6 +816,13 @@ impl Bar {
         self.repaint(dev, text, theme);
     }
 
+    /// Only the numbers changed; their room is always the same.
+    pub fn set_load(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, load: Load) {
+        let Some(scene) = &mut self.scene else { return };
+        scene.load = Some(load);
+        self.repaint(dev, text, theme);
+    }
+
     pub fn set_status_order(&mut self, order: &[StatusItem]) {
         self.status_order = resolved_status_order(order);
     }
@@ -831,7 +850,13 @@ impl Bar {
         let s = self.monitor.scale;
         let vertical = self.side.is_vertical();
         let contents = contents_of(scene, self.status_order);
-        let (parts, glass) = frame::layout(self.thick, self.span(), vertical, contents, frame::Words::of(scene), frame::BUTTON * self.icons);
+        let (words, button) = (frame::Words::of(scene), frame::BUTTON * self.icons);
+        let contents = shorten(contents, |c, roomy| {
+            let p = frame::layout(self.thick, self.span(), vertical, c, words, button).0;
+            let full = p.tasks.first().is_none_or(|r| (if vertical { r.h } else { r.w }) >= button - 0.01);
+            p.more.is_none() && (full || !roomy)
+        });
+        let (parts, glass) = frame::layout(self.thick, self.span(), vertical, contents, words, button);
         let apps: Vec<String> = scene.tasks.iter().take(parts.tasks.len()).map(|t| t.key.clone()).collect();
         let front = scene.tasks.iter().position(|t| t.active);
         let front = front.and_then(|i| parts.tasks.get(i).copied().or(parts.more));
@@ -961,6 +986,7 @@ impl Bar {
         let span = if vertical { self.area.height() } else { self.area.width() } as f32 / s - 2.0 * self.shoulder();
         let contents = contents_of(scene, self.status_order);
         let swell = rest_swell() + bump(&self.lens);
+        let contents = shorten(contents, |c, _| layout_dock(self.thick + swell, span, vertical, c, BUTTON_W * self.icons).more.is_none());
         let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
         let parts = if self.full { stretch(&parts, span, vertical, self.top) } else { parts };
         let dock = self.dock_for(parts.len, swell);
@@ -1061,7 +1087,7 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Tray(_) | BarHit::Chevron | BarHit::Mic | BarHit::Sound | BarHit::Quick
-                | BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
+                | BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Net | BarHit::Load | BarHit::Devices => tray_highlight(cell, self.side),
                 BarHit::Desktop => wide_highlight(without_the_end(cell, self.side), self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => {
                     highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 })
@@ -1111,7 +1137,7 @@ impl Bar {
     }
 }
 
-fn contents_of(scene: &BarScene, status_order: [StatusItem; 8]) -> Contents {
+fn contents_of(scene: &BarScene, status_order: [StatusItem; 10]) -> Contents {
     Contents {
         no_start: !scene.start,
         tasks: scene.tasks.len(),
@@ -1122,6 +1148,9 @@ fn contents_of(scene: &BarScene, status_order: [StatusItem; 8]) -> Contents {
         lang: scene.lang.is_some(),
         net: scene.net.is_some(),
         net_speed: scene.net_rates.is_some(),
+        load: scene.load.is_some(),
+        load_short: false,
+        devices: scene.devices.is_some(),
         sound: scene.sound.is_some(),
         quick: scene.quick,
         battery: scene.battery.is_some(),
@@ -1213,6 +1242,8 @@ pub(super) fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.tray.iter().enumerate().map(|(i, r)| (*r, BarHit::Tray(i))));
     v.extend(p.mic.map(|r| (r, BarHit::Mic)));
     v.extend(p.net.map(|r| (r, BarHit::Net)));
+    v.extend(p.load.map(|r| (r, BarHit::Load)));
+    v.extend(p.devices.map(|r| (r, BarHit::Devices)));
     v.extend(p.sound.map(|r| (r, BarHit::Sound)));
     v.extend(p.quick.map(|r| (r, BarHit::Quick)));
     v.extend(p.lang.map(|r| (r, BarHit::Lang)));
@@ -1337,11 +1368,17 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let Some(cell) = parts.net {
         let icon = scene.net.map(|n| net_look(n, theme));
-        match (icon, scene.net_rates) {
+        match (icon, scene.net_rates.filter(|_| parts.speed)) {
             (_, Some(rates)) => net_speed(p, cell, icon, rates, theme, side.is_vertical()),
             (Some((glyph, color)), None) => p.icon(glyph, cell, MIC_ICON, color),
             (None, None) => {}
         }
+    }
+    if let (Some(cell), Some(l)) = (parts.load, scene.load) {
+        load(p, cell, l, parts.load_icon, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(d)) = (parts.devices, scene.devices) {
+        device_ring(p, cell, d, theme);
     }
     if let (Some(cell), Some(s)) = (parts.sound, scene.sound) {
         p.icon(s.glyph(), cell, MIC_ICON, theme.text);
@@ -1436,11 +1473,17 @@ fn paint_frame(p: &mut Painter, parts: &DockParts, glass: &Glass, line: &[Vector
     }
     if let Some(cell) = parts.net {
         let icon = scene.net.map(|n| net_look(n, theme));
-        match (icon, scene.net_rates) {
+        match (icon, scene.net_rates.filter(|_| parts.speed)) {
             (_, Some(rates)) => net_speed(p, cell, icon, rates, theme, vertical),
             (Some((glyph, color)), None) => p.icon(glyph, cell, FRAME_ICON, color),
             (None, None) => {}
         }
+    }
+    if let (Some(cell), Some(l)) = (parts.load, scene.load) {
+        load(p, cell, l, parts.load_icon, theme, vertical);
+    }
+    if let (Some(cell), Some(d)) = (parts.devices, scene.devices) {
+        device_ring(p, cell, d, theme);
     }
     if let (Some(cell), Some(s)) = (parts.sound, scene.sound) {
         p.icon(s.glyph(), cell, FRAME_ICON, theme.text);
@@ -1726,6 +1769,42 @@ fn net_speed(p: &mut Painter, cell: RectF, icon: Option<(char, Rgba)>, rates: (f
     p.text(&up, RectF { y: mid, h: line, ..rest }, &TextStyle { color: theme.subtext, ..st.clone() });
 }
 
+/// The processor over the memory, beside their icon (under it down a side,
+/// where only the numbers have room).
+fn load(p: &mut Painter, cell: RectF, l: Load, icon: bool, theme: &Theme, vertical: bool) {
+    const GLYPH_CHIP: char = '\u{E950}';
+    let icon_len = if icon { 22.0 } else { 0.0 };
+    let (spot, rest, align) = if vertical {
+        (RectF { h: icon_len, ..cell }, RectF { y: cell.y + icon_len, h: cell.h - icon_len, ..cell }, Align::Center)
+    } else {
+        // The words never move, however long the numbers get.
+        (RectF { x: cell.x + 3.0, w: icon_len - 3.0, ..cell }, RectF { x: cell.x + icon_len + 3.0, w: cell.w - icon_len - 3.0, ..cell }, Align::Left)
+    };
+    if icon {
+        p.icon(GLYPH_CHIP, spot, MIC_ICON, theme.text);
+    }
+    let lines: Vec<_> = [("CPU", l.cpu), ("RAM", l.memory)].into_iter().filter_map(|(n, l)| Some((n, l?))).collect();
+    let h = SPEED_TEXT + 3.0;
+    let top = rest.y + (rest.h - h * lines.len() as f32) / 2.0;
+    for (i, (name, line)) in lines.into_iter().enumerate() {
+        let color = match (line.high, i) {
+            (true, _) => MUTED,
+            (_, 0) => theme.text,
+            _ => theme.subtext,
+        };
+        let words = if vertical { line.number() } else { format!("{name} {}", line.number()) };
+        p.text(&words, RectF { y: top + h * i as f32, h, ..rest }, &TextStyle { size: SPEED_TEXT, color, align, ..TextStyle::default() });
+    }
+}
+
+/// A connected device's battery: a ring round what it is.
+fn device_ring(p: &mut Painter, cell: RectF, (pct, kind): (u8, Kind), theme: &Theme) {
+    let r = centred(cell, 20.0);
+    p.ring(r, 1.0, 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x30));
+    p.ring(r, f32::from(pct) / 100.0, 2.0, if pct <= frame::LOW { MUTED } else { theme.text });
+    p.icon(kind.glyph(), r, 10.0, theme.text);
+}
+
 fn clock(p: &mut Painter, cell: RectF, theme: &Theme, (time, date): &(String, String)) {
     let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Center, ..TextStyle::default() };
     let sub = TextStyle { color: theme.subtext, ..st.clone() };
@@ -1886,7 +1965,7 @@ mod tests {
             accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
-            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)), load: Some(sample_load()), devices: Some((81, Kind::Audio)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true,
             tasks: vec![TaskCell { key: "a".into(), windows: 1, icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
@@ -1898,7 +1977,7 @@ mod tests {
         assert!(second.start && second.search && second.tasks.len() == 1);
         assert!(second.tray.is_empty() && second.chevron.is_none());
         assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none());
-        assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
+        assert!(second.net.is_none() && second.net_rates.is_none() && second.load.is_none() && second.devices.is_none() && second.sound.is_none());
         assert!(!second.quick && !second.desktop && !second.desktop_line);
     }
 
@@ -2076,7 +2155,7 @@ mod tests {
         };
         let contents = Contents {
             search: true, tasks: 8, chevron: true, mic: true, lang: true, net: true,
-            net_speed: true, battery: true, clock: true, desktop: true, ..Contents::default()
+            net_speed: true, load: true, devices: true, battery: true, clock: true, desktop: true, ..Contents::default()
         };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
@@ -2106,6 +2185,7 @@ mod tests {
                 battery: Some((84, false)),
                 net: Some(Net::Wifi(Some(4))),
                 net_rates: Some((250.0, 125.0)),
+                load: Some(sample_load()), devices: Some((81, Kind::Audio)),
                 sound: Some(Sound::of(0.5, false)),
                 quick: false,
                 tasks,
@@ -2123,6 +2203,11 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_dock() {
         picture("dock", THICK, |_| Lens::default());
+    }
+
+    fn sample_load() -> Load {
+        let line = |n| Some(super::super::load::Line { percent: Some(n), high: false });
+        Load { cpu: line(23), memory: line(79) }
     }
 
     fn frame_apps(p: &mut Painter, n: usize) -> Vec<TaskCell> {
@@ -2158,7 +2243,7 @@ mod tests {
         let theme = shot::theme();
         let mut scene = BarScene {
             clock: Some(("21:47".into(), "28-12-2026".into())), accent: theme.accent, hover, search: true, mic: None, lang: None, start_logo: StartLogo::Accent,
-            start: true, battery: Some(battery), net: Some(Net::Wifi(Some(4))), net_rates: None, sound: Some(Sound::of(0.5, false)), quick: false,
+            start: true, battery: Some(battery), net: Some(Net::Wifi(Some(4))), net_rates: None, load: Some(sample_load()), devices: Some((81, Kind::Audio)), sound: Some(Sound::of(0.5, false)), quick: false,
             tasks: Vec::new(), tray: vec![None, None], chevron: Some(false), desktop: false, desktop_line: false,
         };
         let contents = Contents { tasks: apps, ..contents_of(&scene, crate::config::DEFAULT_STATUS_ORDER) };

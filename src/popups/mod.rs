@@ -150,6 +150,14 @@ impl PopupQueue {
         new
     }
 
+    /// The one that shows stays long enough to read what just came.
+    pub fn linger(&mut self, now_ms: u64) {
+        const READ_MS: u64 = 2000;
+        if let Some((_, until)) = &mut self.showing {
+            *until = (*until).max(now_ms + READ_MS);
+        }
+    }
+
     /// The popup to show at `now_ms`, advancing past expired ones.
     pub fn current(&mut self, now_ms: u64) -> Option<&PopupKind> {
         while let Some((_, deadline)) = self.showing {
@@ -310,7 +318,10 @@ fn draw_battery(p: &mut Painter, r: RectF, c: &PopupContent, percent: Option<u8>
     let theme = p.theme.clone();
     let d = (r.h - 28.0).min(48.0);
     let ring = RectF { x: r.x + 18.0, y: r.y + (r.h - d) / 2.0, w: d, h: d };
-    p.ring(ring, percent.map_or(0.0, |b| f32::from(b) / 100.0), 4.0, color);
+    // No empty ring for one that doesn't say.
+    if let Some(b) = percent {
+        p.ring(ring, f32::from(b) / 100.0, 4.0, color);
+    }
     p.icon(c.glyph, ring, 18.0, if percent.is_some() { color } else { theme.text });
     let mut end = r.x + r.w - 18.0;
     let mid = r.y + r.h / 2.0;

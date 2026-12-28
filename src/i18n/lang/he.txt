@@ -1019,3 +1019,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	המחשב הנייד חם מאוד
 After a few minutes, at most once an hour	אחרי כמה דקות, לכל היותר פעם בשעה
 Your laptop is very hot	המחשב הנייד שלך חם מאוד
+Processor and memory	מעבד וזיכרון
+How busy each is; a click opens Watch	כמה כל אחד עמוס; לחיצה פותחת את ״מעקב״
+Both	שניהם
+Connected devices	התקנים מחוברים
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	טבעת לסוללה של אוזניות, עכברים ומקלדות Bluetooth שמדווחים על מצבם

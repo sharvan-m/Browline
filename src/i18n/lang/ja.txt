@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	ノートPCがとても熱いとき
 After a few minutes, at most once an hour	数分続いたら、1時間に1回まで
 Your laptop is very hot	ノートPCがとても熱くなっています
+Processor and memory	プロセッサとメモリ
+How busy each is; a click opens Watch	それぞれの使用率。クリックで「見守る」を開きます
+Both	両方
+Connected devices	接続中のデバイス
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	残量を知らせる Bluetooth ヘッドホン、マウス、キーボードのバッテリーをリングで表示

@@ -268,6 +268,7 @@ impl Host {
         let done = if next.place() == Place::Out {
             // Drawn before it slides in: it may be out of date.
             let ready = self.bars[i].open_up();
+            self.arm_load();
             self.redraw(i);
             ready.and_then(|_| self.bars[i].slide_in())
         } else {

@@ -99,7 +99,7 @@ pub(super) fn kind_of(h: BarHit, opens: BatteryOpens) -> Option<NowKind> {
 
 /// The parts of the dock whose click is for quick settings, whoever's.
 pub(super) fn opens_quick(h: BarHit) -> bool {
-    matches!(h, BarHit::Battery | BarHit::Quick | BarHit::Sound | BarHit::Net)
+    matches!(h, BarHit::Battery | BarHit::Devices | BarHit::Quick | BarHit::Sound | BarHit::Net)
 }
 
 pub fn size(kind: NowKind, song: bool) -> (f32, f32) {

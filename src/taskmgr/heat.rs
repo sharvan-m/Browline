@@ -157,6 +157,21 @@ impl HeatWatch {
     }
 }
 
+/// The last reading and when: Watch's, for the dock's tip too.
+static LAST: std::sync::Mutex<Option<(f32, u64)>> = std::sync::Mutex::new(None);
+
+pub fn note(celsius: f32) {
+    if let Ok(mut l) = LAST.lock() {
+        *l = Some((celsius, crate::ui::glide::now_ms()));
+    }
+}
+
+/// The heat, if it was read just now.
+pub fn last() -> Option<f32> {
+    let (c, at) = (*LAST.lock().ok()?)?;
+    (crate::ui::glide::now_ms().saturating_sub(at) < 15_000).then_some(c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

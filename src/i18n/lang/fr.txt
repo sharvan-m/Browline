@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	PC portable très chaud
 After a few minutes, at most once an hour	Après quelques minutes, au plus une fois par heure
 Your laptop is very hot	Votre PC portable est très chaud
+Processor and memory	Processeur et mémoire
+How busy each is; a click opens Watch	Leur charge ; un clic ouvre « Surveiller »
+Both	Les deux
+Connected devices	Appareils connectés
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	Un anneau pour la batterie des casques, souris et claviers Bluetooth qui indiquent leur niveau

@@ -1018,3 +1018,8 @@ Windows is slowing the processor down to cool it. Click for what makes the heat.
 Laptop very hot	노트북이 매우 뜨거울 때
 After a few minutes, at most once an hour	몇 분 지속되면, 한 시간에 최대 한 번
 Your laptop is very hot	노트북이 매우 뜨겁습니다
+Processor and memory	프로세서와 메모리
+How busy each is; a click opens Watch	각각의 사용률. 클릭하면 ‘지켜보기’가 열립니다
+Both	둘 다
+Connected devices	연결된 장치
+A ring for the battery of Bluetooth headphones, mice and keyboards that say how full they are	잔량을 알려 주는 Bluetooth 헤드폰, 마우스, 키보드의 배터리를 고리로 표시

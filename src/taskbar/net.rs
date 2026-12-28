@@ -205,6 +205,7 @@ impl Host {
 
     /// Starts or stops the speed that always shows, as the settings say.
     pub(super) fn arm_live_speed(&mut self) {
+        self.arm_load();
         let want = self.cfg.net_speed;
         let Some(b) = self.bars.first() else { return };
         unsafe {

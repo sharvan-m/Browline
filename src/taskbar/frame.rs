@@ -13,7 +13,7 @@ use windows::Foundation::Numerics::Vector2;
 
 use super::bar::BarScene;
 use super::geometry::Side;
-use super::layout::{Contents, DockParts};
+use super::layout::{Contents, DockParts, load_len};
 use crate::config::StatusItem;
 use crate::layout::RectF;
 use crate::ui::lens;
@@ -90,6 +90,8 @@ pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, b
         StatusItem::Mic => when(c.mic, GROUPED),
         StatusItem::Language => when(c.lang, LANG),
         StatusItem::Network => net,
+        StatusItem::Load => when(c.load, load_len(c.load_short, vertical)),
+        StatusItem::Devices => when(c.devices, GROUPED),
         StatusItem::Sound => when(c.sound, GROUPED),
         StatusItem::Quick => when(c.quick, GROUPED),
         StatusItem::Battery => when(c.battery, battery),
@@ -116,7 +118,7 @@ pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, b
         at += len;
         r
     };
-    let mut parts = DockParts { search: c.search.then(|| take(button)), ..Default::default() };
+    let mut parts = DockParts { search: c.search.then(|| take(button)), speed: c.net_speed, load_icon: c.load && !c.load_short, ..Default::default() };
     parts.tasks = (0..tasks).map(|_| take(button)).collect();
     parts.more = more.then(|| take(button));
     let empty = !c.search && tasks == 0 && !more;
@@ -141,6 +143,8 @@ pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, b
             StatusItem::Mic => parts.mic = c.mic.then(|| take(GROUPED)),
             StatusItem::Language => parts.lang = c.lang.then(|| take(LANG)),
             StatusItem::Network => parts.net = (net > 0.0).then(|| take(net)),
+            StatusItem::Load => parts.load = c.load.then(|| take(load_len(c.load_short, vertical))),
+            StatusItem::Devices => parts.devices = c.devices.then(|| take(GROUPED)),
             StatusItem::Sound => parts.sound = c.sound.then(|| take(GROUPED)),
             StatusItem::Quick => parts.quick = c.quick.then(|| take(GROUPED)),
             StatusItem::Battery => parts.battery = c.battery.then(|| take(battery)),
@@ -395,7 +399,7 @@ fn for_each(p: &mut DockParts, g: &mut Glass, apps: &[String], mut f: impl FnMut
     }
     let one = [
         ("search", &mut p.search), ("more", &mut p.more), ("chevron", &mut p.chevron), ("mic", &mut p.mic), ("lang", &mut p.lang),
-        ("net", &mut p.net), ("sound", &mut p.sound), ("quick", &mut p.quick), ("battery", &mut p.battery), ("clock", &mut p.clock), ("desktop", &mut p.desktop),
+        ("net", &mut p.net), ("load", &mut p.load), ("devices", &mut p.devices), ("sound", &mut p.sound), ("quick", &mut p.quick), ("battery", &mut p.battery), ("clock", &mut p.clock), ("desktop", &mut p.desktop),
     ];
     for (key, r) in one {
         if let Some(r) = r {

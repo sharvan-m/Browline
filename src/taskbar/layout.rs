@@ -31,6 +31,40 @@ pub const SPEED_LEN: f32 = 46.0;
 pub const SPEED_LEN_V: f32 = 34.0;
 /// The speed on its own, with the network icon turned off.
 pub const SPEED_ALONE_LEN: f32 = 52.0;
+/// The processor and the memory: an icon and two lines, always as long as
+/// for 100%; without the icon when room is short. Down a side the numbers
+/// stand under the icon.
+pub const LOAD_LEN: f32 = 80.0;
+pub const LOAD_SHORT: f32 = 58.0;
+pub const LOAD_LEN_V: f32 = 52.0;
+pub const LOAD_SHORT_V: f32 = 32.0;
+
+pub fn load_len(short: bool, vertical: bool) -> f32 {
+    match (short, vertical) {
+        (false, false) => LOAD_LEN,
+        (true, false) => LOAD_SHORT,
+        (false, true) => LOAD_LEN_V,
+        (true, true) => LOAD_SHORT_V,
+    }
+}
+
+/// When the apps don't all fit, the status parts give way first, one after
+/// the other: the processor's icon, the network's speed, and only if apps
+/// would still be hidden the processor and memory. `fits` says whether a
+/// dock with these contents has every app, and (`true`) at full size.
+pub fn shorten(mut c: Contents, fits: impl Fn(Contents, bool) -> bool) -> Contents {
+    if fits(c, true) {
+        return c;
+    }
+    c.load_short = c.load;
+    if c.net && c.net_speed && !fits(c, true) {
+        c.net_speed = false;
+    }
+    if c.load && !fits(c, false) {
+        c.load = false;
+    }
+    c
+}
 /// The strip that shows the desktop, at the very end.
 pub const DESKTOP_W: f32 = 22.0;
 
@@ -55,6 +89,13 @@ pub struct DockParts {
     pub lang: Option<RectF>,
     /// The network: its speed on a click.
     pub net: Option<RectF>,
+    /// The network's speed has room.
+    pub speed: bool,
+    /// The processor and the memory, and whether their icon has room.
+    pub load: Option<RectF>,
+    pub load_icon: bool,
+    /// The batteries of connected devices.
+    pub devices: Option<RectF>,
     /// The speaker: its level, the volume on a click.
     pub sound: Option<RectF>,
     /// Quick settings, on a PC without a battery.
@@ -82,18 +123,22 @@ pub struct Contents {
     pub net: bool,
     /// The network's speed always shows: beside its icon, or alone.
     pub net_speed: bool,
+    pub load: bool,
+    /// Without its icon.
+    pub load_short: bool,
+    pub devices: bool,
     pub sound: bool,
     pub quick: bool,
     pub battery: bool,
     pub clock: bool,
     pub desktop: bool,
-    pub status_order: [StatusItem; 8],
+    pub status_order: [StatusItem; 10],
 }
 
 impl Contents {
     pub const EMPTY: Self = Self {
         no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
-        mic: false, lang: false, net: false, net_speed: false, sound: false,
+        mic: false, lang: false, net: false, net_speed: false, load: false, load_short: false, devices: false, sound: false,
         quick: false, battery: false, clock: false, desktop: false,
         status_order: DEFAULT_STATUS_ORDER,
     };
@@ -108,7 +153,7 @@ impl Default for Contents {
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, desktop, status_order } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, load, load_short, devices, sound, quick, battery, clock, desktop, status_order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -116,7 +161,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let battery_len = if battery { battery_len } else { 0.0 };
     let clock_len = if clock { clock_len } else { 0.0 };
     // With nothing after it, there is nothing to divide.
-    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || clock || desktop { DIVIDER } else { 0.0 };
+    let divider_len = if tray > 0 || chevron || mic || lang || net || net_speed || load || devices || sound || quick || battery || clock || desktop { DIVIDER } else { 0.0 };
     let desktop_len = if desktop { DESKTOP_W } else { 0.0 };
     let mic_len = if mic { TRAY_W } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
@@ -133,7 +178,9 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (true, false) => LANG_LEN,
         (true, true) => LANG_LEN_V,
     };
-    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + clock_len + desktop_len;
+    let load_len = load_len(load_short, vertical);
+    let extra = if load { load_len } else { 0.0 } + if devices { TRAY_W } else { 0.0 };
+    let tail = extra + divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + clock_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
@@ -156,7 +203,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let task_cells = (0..shown).map(|_| take(button)).collect();
     let more = more.then(|| take(button));
     let divider = take(divider_len);
-    let mut parts = DockParts { start, search, tasks: task_cells, more, divider, ..DockParts::default() };
+    let mut parts = DockParts { start, search, tasks: task_cells, more, divider, speed: net_speed, load_icon: load && !load_short, ..DockParts::default() };
     for item in status_order {
         match item {
             StatusItem::Tray => {
@@ -166,6 +213,8 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
             StatusItem::Mic => parts.mic = mic.then(|| take(mic_len)),
             StatusItem::Language => parts.lang = lang.then(|| take(lang_len)),
             StatusItem::Network => parts.net = net.then(|| take(net_len)),
+            StatusItem::Load => parts.load = load.then(|| take(load_len)),
+            StatusItem::Devices => parts.devices = devices.then(|| take(TRAY_W)),
             StatusItem::Sound => parts.sound = sound.then(|| take(TRAY_W)),
             StatusItem::Quick => parts.quick = quick.then(|| take(TRAY_W)),
             StatusItem::Battery => parts.battery = battery.then(|| take(battery_len)),
@@ -206,6 +255,10 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockP
         mic: parts.mic.map(t),
         lang: parts.lang.map(t),
         net: parts.net.map(t),
+        speed: parts.speed,
+        load: parts.load.map(t),
+        load_icon: parts.load_icon,
+        devices: parts.devices.map(t),
         sound: parts.sound.map(t),
         quick: parts.quick.map(t),
         battery: parts.battery.map(t),
@@ -231,6 +284,10 @@ impl DockParts {
             mic: self.mic.map(m),
             lang: self.lang.map(m),
             net: self.net.map(m),
+            speed: self.speed,
+            load: self.load.map(m),
+            load_icon: self.load_icon,
+            devices: self.devices.map(m),
             sound: self.sound.map(m),
             quick: self.quick.map(m),
             battery: self.battery.map(m),
@@ -277,9 +334,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_status_parts_give_way_before_the_apps_do() {
+        let c = Contents { load: true, devices: true, ..all_status_items() };
+        for vertical in [false, true] {
+            let mut seen = Vec::new();
+            for tasks in 0..60 {
+                let c = Contents { tasks, ..c };
+                let c = shorten(c, |c, _| layout_dock(48.0, 1920.0, vertical, c, BUTTON_W).more.is_none());
+                let p = layout_dock(48.0, 1920.0, vertical, c, BUTTON_W);
+                assert!(p.len <= 1920.0, "{tasks}");
+                let now = (c.load_short, !c.net_speed, !c.load);
+                assert!(p.more.is_none() || now == (true, true, true), "{tasks}: an app hidden too early");
+                if seen.last() != Some(&now) {
+                    seen.push(now);
+                }
+            }
+            assert_eq!(seen, [(false, false, false), (true, false, false), (true, true, false), (true, true, true)]);
+        }
+    }
+
     fn reordered_dock(vertical: bool) -> DockParts {
         use StatusItem::*;
-        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic];
+        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic, Load, Devices];
         layout_dock(48.0, 900.0, vertical, Contents { status_order, ..all_status_items() }, BUTTON_W)
     }
 

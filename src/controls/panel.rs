@@ -132,7 +132,10 @@ fn bt_rows(st: &ControlsState, pending: Option<&str>) -> Vec<DetailRow> {
         .enumerate()
         .map(|(i, d)| {
             // The connected device's battery, when it says.
-            let battery = st.bt_connected.as_ref().filter(|(name, _)| d.connected && *name == d.name).and_then(|(_, pct)| *pct);
+            // By its address; by name only when no other has the same one.
+            let alone = st.bt_devices.iter().filter(|o| o.name == d.name).count() == 1;
+            let named = st.bt_connected.as_ref().filter(|(name, _)| alone && *name == d.name).and_then(|(_, pct)| *pct);
+            let battery = super::batteries::percent(&d.address).or(named).filter(|_| d.connected);
             let sub = if pending == Some(d.address.as_str()) {
                 tr("Working on it…").to_string()
             } else if let Some(pct) = battery {
