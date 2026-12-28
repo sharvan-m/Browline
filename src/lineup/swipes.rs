@@ -9,6 +9,7 @@
 //! and on in Settings.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IServiceProvider};
@@ -95,12 +96,12 @@ impl Place for Pc {
     }
 }
 
-/// Switches Windows' swipes off; true when that changed something.
+/// Switches Windows' swipes off; true when they are off because of us.
 fn take_from(p: &impl Place) -> bool {
     match p.note() {
         Some(Note::Theirs) => return false,
         // From a run that ended early.
-        Some(Note::Was(_)) if p.now() == Some(0) => return false,
+        Some(Note::Was(_)) if p.now() == Some(0) => return true,
         _ => {}
     }
     let now = p.now();
@@ -137,33 +138,44 @@ fn look_at(p: &impl Place) {
     }
 }
 
-pub fn take() {
-    if take_from(&Pc) {
-        tell_shell();
-    }
+/// One at a time: what is just being given back is no change of the user's.
+static BUSY: Mutex<()> = Mutex::new(());
+
+fn alone<T>(f: impl FnOnce() -> T) -> T {
+    let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    f()
+}
+
+/// Switches them off. False while the shell doesn't listen yet (Browline can
+/// be there before it as Windows starts): then it may still answer a swipe,
+/// and this is to be tried again.
+pub fn take() -> bool {
+    !alone(|| take_from(&Pc)) || tell().is_ok()
 }
 
 pub fn give_back() {
-    if give_back_to(&Pc) {
+    if alone(|| give_back_to(&Pc)) {
         tell_shell();
     }
 }
 
 /// While Windows ends: it reads the setting again at the next start.
 pub fn give_back_quietly() {
-    give_back_to(&Pc);
+    alone(|| give_back_to(&Pc));
 }
 
 /// Ours were switched off in Settings: the next time counts anew.
 pub fn forget() {
     give_back();
-    if Pc.note() == Some(Note::Theirs) {
-        Pc.keep(None);
-    }
+    alone(|| {
+        if Pc.note() == Some(Note::Theirs) {
+            Pc.keep(None);
+        }
+    });
 }
 
 pub fn look() {
-    look_at(&Pc);
+    alone(|| look_at(&Pc));
 }
 
 /// Whether there is anything to put back or forget.
@@ -247,7 +259,7 @@ mod tests {
             assert!(take_from(&p));
             assert_eq!(p.now(), Some(0));
             // It crashed, and starts again: still the first one counts.
-            assert!(!take_from(&p));
+            assert!(take_from(&p));
             assert!(give_back_to(&p));
             assert_eq!((p.now(), p.note()), (was, None));
             assert!(!give_back_to(&p), "once");

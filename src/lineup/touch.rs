@@ -357,6 +357,44 @@ fn pads() -> Vec<Pad> {
 /// were lifted unheard.
 const SILENT_MS: u32 = 3000;
 
+/// As Windows starts, neither its shell nor the touchpad need be there yet:
+/// it is tried again for a while.
+#[derive(Default)]
+struct Tries {
+    settled: bool,
+    made: u32,
+    next: Option<Instant>,
+}
+
+impl Tries {
+    const MOST: u32 = 60;
+    const APART: Duration = Duration::from_secs(2);
+
+    fn over(&self) -> bool {
+        self.settled || self.made >= Tries::MOST
+    }
+
+    fn due(&self, now: Instant) -> bool {
+        !self.over() && self.next.is_none_or(|n| now >= n)
+    }
+
+    /// True when it is given up.
+    fn tried(&mut self, settled: bool, now: Instant) -> bool {
+        self.settled = settled;
+        self.made += 1;
+        self.next = Some(now + Tries::APART);
+        !settled && self.over()
+    }
+
+    /// How long until the next one (ms).
+    fn wait(&self, now: Instant) -> u32 {
+        match self.next {
+            Some(n) if !self.over() => n.saturating_duration_since(now).as_millis() as u32 + 1,
+            _ => INFINITE,
+        }
+    }
+}
+
 fn run(ready: &Sender<u32>) {
     let mut msg = MSG::default();
     let _ = ready.send(unsafe {
@@ -371,19 +409,26 @@ fn run(ready: &Sender<u32>) {
     }
     let made = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) };
     if let (Ok(hwnd), Ok(changed)) = (made, unsafe { CreateEventW(None, false, false, None) }) {
-        // Windows' swipes rest only where ours can be heard.
-        if !pads().is_empty() {
-            swipes::take();
-        }
+        let mut tries = Tries::default();
         let mut ear = Ear::default();
         let mut hears = false;
         let mut look = true;
         'all: loop {
+            if tries.due(Instant::now()) {
+                // Windows' swipes rest only where ours can be heard.
+                let settled = !pads().is_empty() && swipes::take();
+                if tries.tried(settled, Instant::now()) {
+                    log::keep("three-finger swipes: left to Windows");
+                    swipes::give_back();
+                }
+                look = true;
+            }
             if look {
                 look = false;
                 let _ = unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, Some(changed), true) };
                 swipes::look();
-                ear.ways = ways(setting);
+                // Not before Windows is sure to leave them alone.
+                ear.ways = if tries.settled { ways(setting) } else { Ways::default() };
                 let want = ear.ways != Ways::default();
                 if want != hears {
                     hears = want;
@@ -391,7 +436,7 @@ fn run(ready: &Sender<u32>) {
                     listen(hwnd, want);
                 }
             }
-            let wait = if ear.choice.is_some() { SILENT_MS } else { INFINITE };
+            let wait = if ear.choice.is_some() { SILENT_MS } else { tries.wait(Instant::now()) };
             let woke = unsafe { MsgWaitForMultipleObjectsEx(Some(&[changed]), wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) }.0;
             match woke {
                 0 => look = true,
@@ -474,6 +519,21 @@ mod tests {
         let (n, x, _) = f.add(2, [(true, 0.4, 0.5), (false, 0.9, 0.5), (true, 0.0, 0.0)].into_iter()).unwrap();
         assert!(n == 1 && (x - 0.4).abs() < 1e-5);
         assert_eq!(f.add(0, [(true, 0.3, 0.5)].into_iter()), None, "of no moment");
+    }
+
+    #[test]
+    fn at_windows_start_it_is_tried_until_the_shell_is_there() {
+        let t0 = Instant::now();
+        let mut t = Tries::default();
+        assert!(t.due(t0));
+        assert!(!t.tried(false, t0) && !t.due(t0) && t.wait(t0) <= 2001);
+        let later = t0 + Tries::APART;
+        assert!(t.due(later) && !t.tried(true, later) && t.settled);
+        assert!(!t.due(later + Tries::APART) && t.wait(later) == INFINITE, "then it sleeps");
+        // Nothing there for two minutes: once is said so, and no more tries.
+        let mut t = Tries::default();
+        let given_up = (0..Tries::MOST).filter(|i| t.tried(false, t0 + Tries::APART * *i)).count();
+        assert!(given_up == 1 && !t.settled && !t.due(t0 + Tries::APART * 100) && t.wait(t0) == INFINITE);
     }
 
     #[test]
