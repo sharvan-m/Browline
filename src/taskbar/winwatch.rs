@@ -306,6 +306,32 @@ fn user_is_pressing() -> bool {
     [VK_LBUTTON, VK_MENU, VK_TAB].into_iter().any(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } < 0)
 }
 
+/// Tries `bring`, and once more after `had_input`. Windows lets only the
+/// program that had the last input choose the window in front. A click on the
+/// dock is one; keys heard by a hook (Alt+Tab) aren't, and the window would
+/// stay behind. Start and Search (`panel`) are got past another way.
+fn set_front(bring: impl Fn() -> bool, panel: impl FnOnce() -> bool, had_input: impl FnOnce()) -> bool {
+    if bring() {
+        return true;
+    }
+    if panel() {
+        return false;
+    }
+    had_input();
+    let done = bring();
+    crate::log::debug(&format!("front: refused at first; after input of ours: {done}"));
+    done
+}
+
+/// An input of our own that does nothing: the mouse moved by no distance.
+fn had_input() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+    let none = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+    unsafe {
+        SendInput(&[none], size_of::<INPUT>() as i32);
+    }
+}
+
 fn bring_forward(h: isize) {
     let hwnd = HWND(h as *mut _);
     unsafe {
@@ -325,7 +351,7 @@ fn bring_forward(h: isize) {
                 show(SW_MAXIMIZE);
             }
         }
-        if SetForegroundWindow(hwnd).as_bool() {
+        if set_front(|| SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd, || shell_panel_in_front().is_some(), had_input) {
             // ShowWindow does nothing to the windows of a program run as
             // administrator: it would be in front, and still minimised.
             if IsIconic(hwnd).as_bool() {
@@ -558,6 +584,26 @@ pub fn stop(hwnd: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_windows_keeps_behind_gets_a_second_try_with_input_of_ours() {
+        use std::cell::Cell;
+        let run = |ours: bool, panel: bool, stubborn: bool| {
+            let (input, tries) = (Cell::new(ours), Cell::new(0));
+            let bring = || {
+                tries.set(tries.get() + 1);
+                input.get() && !stubborn
+            };
+            (set_front(bring, || panel, || input.set(true)), tries.get())
+        };
+        // A click on the dock: at once, and nothing is sent.
+        assert_eq!(run(true, false, false), (true, 1));
+        // Alt+Tab: refused, then done.
+        assert_eq!(run(false, false, false), (true, 2));
+        // Start is open: closed first, as before.
+        assert_eq!(run(false, true, false), (false, 1));
+        assert_eq!(run(false, false, true), (false, 2));
+    }
     use crate::taskbar::tasks::TaskList;
 
     #[test]
