@@ -1782,7 +1782,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Backup => if backup_words(&backup::state()).is_some() { 134.0 } else { 108.0 },
         Control::Updates => {
             let rows = button_rows(&update_buttons(&crate::update::status()).map(|(label, _)| label), w - 2.0 * INSET).last().map_or(0, |last| *last);
-            112.0 + rows as f32 * BUTTON_ROW
+            112.0 + rows as f32 * BUTTON_ROW + MAKER_H
         }
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -1910,6 +1910,31 @@ fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits:
         let b = widgets::button(p, ptr, x, r.y + 68.0 + rows[i] as f32 * BUTTON_ROW, label);
         hits.push((b, hit));
         x += b.w + BUTTON_GAP;
+    }
+    draw_maker(p, RectF { y: r.y + r.h - MAKER_H, h: MAKER_H - 12.0, ..r });
+}
+
+/// Room for who made it, under the buttons.
+const MAKER_H: f32 = 36.0;
+
+/// "by Sharvan", small and in the middle; the name goes from cyan over
+/// violet to pink, as in the maker's other apps.
+fn draw_maker(p: &mut Painter, r: RectF) {
+    const NAME: &str = "Sharvan";
+    const TURNS: [(f32, f32, f32); 3] = [(92.0, 225.0, 255.0), (156.0, 124.0, 255.0), (255.0, 122.0, 217.0)];
+    let by = TextStyle { size: 12.5, color: faint(0x80), ..TextStyle::default() };
+    let name = TextStyle { weight: 600, ..by };
+    let gap = p.text_width("by", &by) + 4.0;
+    let mut x = r.x + (r.w - gap - p.text_width(NAME, &name)) / 2.0;
+    p.text("by", RectF { x, w: gap + 4.0, ..r }, &by);
+    x += gap;
+    for (i, c) in NAME.char_indices() {
+        let t = i as f32 / (NAME.len() - 1) as f32 * 2.0;
+        let (a, b, f) = (TURNS[t as usize], TURNS[(t as usize + 1).min(2)], t.fract());
+        let mix = |a: f32, b: f32| (a + (b - a) * f) as u8;
+        let color = Rgba(mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2), 0xFF);
+        let at = x + p.text_width(&NAME[..i], &name);
+        p.text(c.encode_utf8(&mut [0; 4]), RectF { x: at, w: 20.0, ..r }, &TextStyle { color, ..name });
     }
 }
 

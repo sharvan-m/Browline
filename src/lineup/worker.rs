@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::SystemInformation::GetTickCount;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{GetCurrentThreadId, THREAD_PRIORITY_HIGHEST};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyboardLayout, HKL, ToUnicodeEx, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -134,6 +134,7 @@ impl Worker {
                     let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
                     GetCurrentThreadId()
                 };
+                crate::window::keyhook::hurry(THREAD_PRIORITY_HIGHEST);
                 line.worker.store(id, Ordering::Release);
                 line.caught_up();
                 let _ = tx.send(id);
@@ -180,6 +181,7 @@ fn run(line: &Line, world: &impl World) {
     let mut names = buttons::AppNames::default();
     let mut choice: Option<Choice> = None;
     let mut msg = MSG::default();
+    let mut seen = 0;
     'all: loop {
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
             if msg.message == WM_QUIT {
@@ -193,6 +195,12 @@ fn run(line: &Line, world: &impl World) {
             on_message(line, world, &mut choice, msg.message, msg.wParam.0, msg.lParam.0, late);
         }
         line.caught_up();
+        // Another window in front: known before the next Alt+Tab.
+        let front = world.front();
+        if front != seen {
+            seen = front;
+            line.set_game(world.game());
+        }
         // Names and icons one by one, so that a key is never kept waiting.
         if let Some(c) = &mut choice
             && c.learn(world, &mut names)
@@ -239,7 +247,9 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
     match msg {
         SAY => match (Say::unpack(a & 0xFF, b), choice.as_mut()) {
             (Some(Say::Ready(n)), _) => {
-                if !world.game() {
+                let game = world.game();
+                line.set_game(game);
+                if !game {
                     line.answer(n);
                 }
             }
@@ -734,6 +744,7 @@ mod tests {
             d.key(ALT, true);
             d.free();
             // It hangs now: this Alt+Tab is Windows' own, press and release.
+            std::thread::sleep(Duration::from_millis(300));
             d.alt_unheard();
             assert!(!d.key(TAB, false) && !d.key(TAB, true), "Windows gets it");
             assert_eq!(d.got.iter().filter(|k| **k == TAB).count(), 1);
@@ -774,6 +785,25 @@ mod tests {
             d.pc.see(|s| s.alt = false);
             std::thread::sleep(Duration::from_millis(50));
             assert!(d.pc.see(|s| s.went_to.is_empty()), "nothing comes to the front late");
+            d.free();
+        });
+    }
+
+    #[test]
+    fn a_tab_that_comes_before_the_worker_answers_is_still_ours() {
+        within(LIMIT, || {
+            let mut d = Desk::new(3);
+            d.until("it runs", |_| true);
+            // It is busy for a moment, as on a loaded PC.
+            let pc = d.pc.clone();
+            let hold = pc.0.lock().unwrap();
+            let press = |d: &mut Desk, vk, up| d.line.hear(&mut d.keys, Press { vk, scan: 0, up, alt: true }, now_ms(), Mods::default, |_| true, || {});
+            assert!(!press(&mut d, ALT, false));
+            assert!(press(&mut d, TAB, false), "Windows' switcher never sees it");
+            assert!(press(&mut d, TAB, true));
+            assert!(!press(&mut d, ALT, true));
+            drop(hold);
+            d.until("it switches", |s| s.went_to == [2]);
             d.free();
         });
     }

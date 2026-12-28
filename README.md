@@ -6,6 +6,8 @@
 
 **A light island for Windows 11, styled like a pair of browline glasses. Your music, search, tools and quick settings, one glance up.**
 
+by **Sharvan**
+
 [![Latest release](https://img.shields.io/github/v/release/sharvan-m/Browline?color=F6A93B)](https://github.com/sharvan-m/Browline/releases/latest)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Windows 11 x64](https://img.shields.io/badge/Windows%2011-x64-0078D4)

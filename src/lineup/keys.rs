@@ -5,9 +5,12 @@
 //! No key may ever seem held down: a press that was taken takes its release
 //! too, and a release whose press got through always gets through.
 //!
-//! Nothing here waits. As Alt goes down the worker is asked whether it is
-//! there; without an answer by the time Tab comes, Windows gets the key. A
+//! Nothing here waits. As Alt goes down the worker is asked whether it may
+//! open; without an answer by the time Tab comes, its last one counts. A
 //! worker that stops answering loses the keyboard (see `Line::stuck`).
+//!
+//! Only one switcher is ever on the screen: once Windows got a Tab, it keeps
+//! them all until Alt comes up.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -95,6 +98,8 @@ pub struct Keys {
     /// Those whose press an app has: it gets the release too, whatever
     /// happened in between (Tab held down before Alt).
     through: Vec<u32>,
+    /// Windows' own switcher got a Tab, and is open until Alt comes up.
+    windows: bool,
 }
 
 impl Keys {
@@ -104,6 +109,10 @@ impl Keys {
         let (taken, say) = self.decide(k, open, mods, may);
         if !k.up && !taken {
             self.let_through(k.vk);
+            self.windows |= k.alt && k.vk == TAB;
+        }
+        if is_alt(k.vk) && k.up {
+            self.windows = false;
         }
         (taken, say)
     }
@@ -137,7 +146,7 @@ impl Keys {
                 return (false, None);
             }
             let m = mods();
-            if m.other || !may(same) {
+            if m.other || self.windows || !may(same) {
                 return (false, None);
             }
             self.taken.push(k.vk);
@@ -170,6 +179,8 @@ pub struct Line {
     /// The last time Alt went down, by number, and the last one answered.
     asked: AtomicU32,
     answered: AtomicU32,
+    /// A fullscreen game held the screen when the worker last looked.
+    game: AtomicBool,
     /// Something went to the worker at this time and it hasn't got to the end
     /// of its messages since; 0: it has.
     waiting: AtomicU64,
@@ -177,7 +188,7 @@ pub struct Line {
 
 impl Line {
     pub const fn new() -> Self {
-        Line { worker: AtomicU32::new(0), open: AtomicU32::new(0), newest: AtomicU32::new(0), asked: AtomicU32::new(0), answered: AtomicU32::new(0), waiting: AtomicU64::new(0) }
+        Line { worker: AtomicU32::new(0), open: AtomicU32::new(0), newest: AtomicU32::new(0), asked: AtomicU32::new(0), answered: AtomicU32::new(0), game: AtomicBool::new(false), waiting: AtomicU64::new(0) }
     }
 
     pub fn is_open(&self, n: u32) -> bool {
@@ -192,6 +203,11 @@ impl Line {
     /// The worker is there and may open.
     pub fn answer(&self, n: u32) {
         self.answered.store(n, Ordering::Release);
+    }
+
+    /// Whether a game holds the screen, whose keys stay Windows'.
+    pub fn set_game(&self, on: bool) {
+        self.game.store(on, Ordering::Release);
     }
 
     /// The worker has dealt with every message.
@@ -212,9 +228,11 @@ impl Line {
         since != 0 && now.saturating_sub(since) > STUCK_MS
     }
 
+    /// It may open. A worker that hasn't got to this Alt yet (a busy PC, a
+    /// quick hand) still gets the key: it is dealt with a moment later.
     pub fn ready(&self) -> bool {
         let n = self.asked.load(Ordering::Relaxed);
-        self.worker.load(Ordering::Relaxed) != 0 && n != 0 && self.answered.load(Ordering::Acquire) == n
+        self.worker.load(Ordering::Relaxed) != 0 && n != 0 && (self.answered.load(Ordering::Acquire) == n || !self.game.load(Ordering::Acquire))
     }
 
     fn send(&self, say: Say, n: u32, now: u64) -> bool {
@@ -261,6 +279,7 @@ impl Line {
             // Nobody there: Windows' own switcher gets the key.
             if taken && !k.up {
                 keys.let_through(k.vk);
+                keys.windows |= k.vk == TAB;
             }
             return false;
         }
@@ -379,6 +398,26 @@ mod tests {
         }
         let mut b = Board::new();
         assert_eq!(b.key(0x46, false), (false, None), "Alt+F is the app's");
+    }
+
+    #[test]
+    fn once_windows_switcher_is_open_ours_stays_away_until_alt_comes_up() {
+        let mut b = Board { may: false, ..Board::new() };
+        assert_eq!(b.key(TAB, false), (false, None));
+        assert_eq!(b.key(TAB, true), (false, None));
+        b.may = true;
+        for _ in 0..3 {
+            assert_eq!(b.key(TAB, false), (false, None), "never both");
+            assert_eq!(b.key(TAB, true), (false, None));
+        }
+        assert_eq!(b.key(ALT, true), (false, None));
+        assert!(matches!(b.key(TAB, false), (true, Some(Say::Start { .. }))), "the next one is ours");
+        // A plain Tab in a form says nothing about the next Alt+Tab.
+        let mut b = Board { alt: false, ..Board::new() };
+        b.key(TAB, false);
+        b.key(TAB, true);
+        b.alt = true;
+        assert!(b.key(TAB, false).0);
     }
 
     #[test]

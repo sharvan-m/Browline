@@ -6,7 +6,7 @@ use std::thread::JoinHandle;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY, THREAD_PRIORITY_TIME_CRITICAL};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
 };
@@ -42,8 +42,18 @@ impl Drop for KeyHook {
     }
 }
 
+/// This thread goes before others. Windows waits only a moment for a hook,
+/// then does with the key what it likes, taken or not: on a busy PC a hook
+/// that waits its turn loses keys. It has next to nothing to do for each.
+pub fn hurry(how: THREAD_PRIORITY) {
+    unsafe {
+        let _ = SetThreadPriority(GetCurrentThread(), how);
+    }
+}
+
 fn run(proc: HookProc, ready: &Sender<windows::core::Result<u32>>) {
     let mut msg = MSG::default();
+    hurry(THREAD_PRIORITY_TIME_CRITICAL);
     let id = unsafe {
         // Give the thread its message queue before anyone posts to it.
         let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);

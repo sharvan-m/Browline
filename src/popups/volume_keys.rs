@@ -154,6 +154,7 @@ fn run(ready: &Sender<Result<u32, String>>) {
         GetCurrentThreadId()
     };
     THREAD.store(id, Ordering::Relaxed);
+    crate::window::keyhook::hurry(windows::Win32::System::Threading::THREAD_PRIORITY_HIGHEST);
     let hook = unsafe {
         GetModuleHandleW(None).and_then(|m| SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), Some(m.into()), 0))
     };
