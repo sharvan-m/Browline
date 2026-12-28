@@ -11,6 +11,7 @@
 mod keys;
 mod layout;
 mod order;
+mod pulse;
 mod swipes;
 mod touch;
 mod window;
@@ -26,6 +27,7 @@ use crate::layout::RectF;
 use crate::taskbar::tasks::TaskWindow;
 use crate::ui::glide::now_ms;
 
+pub use pulse::watch as watch_pulse;
 pub use swipes::give_back as give_back_swipes;
 pub use window::{shutdown, sync};
 

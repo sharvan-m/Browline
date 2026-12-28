@@ -75,7 +75,7 @@ These eight tabs are on at first:
 |---|---|
 | **Listen**: what plays on your PC, with a seek bar, volume and optional synced lyrics. Click the song to go to its tab or player. Several at once? Pick one from the list.<br>![Listen tab](docs/pictures/music.png) | **Find**: apps, settings and files, and it does things for you (see below).<br>![Find tab](docs/pictures/search.png) |
 | **Make**: area and full screenshots, text copied straight from the screen, and a converter for pictures, sound, video and documents.<br>![Make tab](docs/pictures/tools.png) | **Watch**: how busy your PC is, in plain words, and which apps use the most. Click a number for its graph, or ✕ to close an app.<br>![Watch tab](docs/pictures/taskmgr.png) |
-| **Paste**: what you copied, with pictures side by side, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more.<br>![Adjust tab](docs/pictures/controls.png) |
+| **Paste**: what you copied, with pictures side by side, to paste, pin, search or drag out.<br>![Paste tab](docs/pictures/clipboard.png) | **Adjust**: volume, brightness, Wi-Fi, Bluetooth and more. Scroll over the volume or the brightness to change it.<br>![Adjust tab](docs/pictures/controls.png) |
 | **Glance**: the weather, free space on your drives and a timer. Click the hours for the whole weather page.<br>![Glance tab](docs/pictures/weather.png) | **Keep**: drag files onto the notch, go to another folder or app, and drag them out again.<br>![Keep tab](docs/pictures/shelf.png) |
 | **Do**: tasks with days, typed as you say them. Off at first.<br>![Do tab](docs/pictures/todo.png) | **Plan**: the month, your day and reminders. Off at first.<br>![Plan tab](docs/pictures/calendar.png) |
 
@@ -175,7 +175,8 @@ too. Choose one in **Settings, Look**.
 With Browline's Alt+Tab switched on, three fingers on the touchpad open it too: slide
 to choose, lift to switch. Windows' own three-finger swipes are switched off for that
 time, also those up and down, and put back as they were when you switch this off in
-**Settings, Recent apps** or quit Browline.
+**Settings, Recent apps** or quit Browline. Should Browline ever freeze, Windows has them
+back after a few seconds.
 
 You can change or switch off the Find and screenshot keys in Settings, and give Win+A
 back to Windows.

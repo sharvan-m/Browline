@@ -4,16 +4,17 @@
 //!
 //! What it was is written to a file first, and put back when ours are
 //! switched off or Browline ends: by itself, by the watchdog after a crash,
-//! or at the latest by the next start. Whoever switches Windows' swipes on
+//! or at the latest by the next start. While Browline is frozen the watchdog
+//! lends them to Windows (see `pulse`). Whoever switches Windows' swipes on
 //! again meanwhile keeps them; ours then wait until they are switched off
 //! and on in Settings.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
-use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IServiceProvider};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 use windows::core::{GUID, HRESULT, IUnknown, PCWSTR, interface, w};
 
 use crate::log;
@@ -31,6 +32,8 @@ pub fn setting(name: PCWSTR) -> Option<u32> {
 enum Note {
     /// We switched them off; it was this before (None: never chosen).
     Was(Option<u32>),
+    /// Browline is frozen: Windows has them back for now, as they were.
+    Lent(Option<u32>),
     /// The user switched them on again while ours were on.
     Theirs,
 }
@@ -40,6 +43,8 @@ impl Note {
         match self {
             Note::Was(Some(v)) => v.to_string(),
             Note::Was(None) => "none".into(),
+            Note::Lent(Some(v)) => format!("lent {v}"),
+            Note::Lent(None) => "lent none".into(),
             Note::Theirs => "theirs".into(),
         }
     }
@@ -48,7 +53,10 @@ impl Note {
     fn parse(s: &str) -> Note {
         match s.trim() {
             "theirs" => Note::Theirs,
-            v => Note::Was(v.parse().ok()),
+            v => match v.strip_prefix("lent ") {
+                Some(v) => Note::Lent(v.parse().ok()),
+                None => Note::Was(v.parse().ok()),
+            },
         }
     }
 }
@@ -102,6 +110,13 @@ fn take_from(p: &impl Place) -> bool {
         Some(Note::Theirs) => return false,
         // From a run that ended early.
         Some(Note::Was(_)) if p.now() == Some(0) => return true,
+        // Off all the same: what it was before stays noted.
+        Some(Note::Lent(was)) if p.now() == Some(0) => return p.keep(Some(Note::Was(was))),
+        // Changed while they were lent: that was the user.
+        Some(Note::Lent(was)) if p.now() != was => {
+            p.keep(Some(Note::Theirs));
+            return false;
+        }
         _ => {}
     }
     let now = p.now();
@@ -122,13 +137,37 @@ fn take_from(p: &impl Place) -> bool {
 
 /// Puts back what it was; true when that changed something.
 fn give_back_to(p: &impl Place) -> bool {
-    let Some(Note::Was(was)) = p.note() else { return false };
+    let Some(Note::Was(was) | Note::Lent(was)) = p.note() else { return false };
     // Changed meanwhile: that stays.
     let changed = p.now() == Some(0) && p.set(was);
     if changed || p.now() != Some(0) {
         p.keep(None);
     }
     changed
+}
+
+/// Windows gets them back for as long as Browline is frozen; true when it
+/// did. The note says so first: then nobody takes it for the user's doing.
+fn lend_to(p: &impl Place) -> bool {
+    let Some(Note::Was(was)) = p.note() else { return false };
+    if p.now() != Some(0) || !p.keep(Some(Note::Lent(was))) {
+        return false;
+    }
+    if !p.set(was) {
+        p.keep(Some(Note::Was(was)));
+        return false;
+    }
+    true
+}
+
+/// Browline answers again; true when they are off because of us.
+fn take_again_from(p: &impl Place) -> bool {
+    match p.note() {
+        Some(Note::Lent(_)) => take_from(p),
+        // Taken already, but the shell hadn't heard it.
+        Some(Note::Was(_)) => p.now() == Some(0),
+        _ => false,
+    }
 }
 
 /// Windows' swipes were switched on while ours had them off: they stay on.
@@ -139,11 +178,21 @@ fn look_at(p: &impl Place) {
 }
 
 /// One at a time: what is just being given back is no change of the user's.
-static BUSY: Mutex<()> = Mutex::new(());
-
+/// The watchdog is another process, so it is Windows' own lock.
 fn alone<T>(f: impl FnOnce() -> T) -> T {
-    let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
-    f()
+    unsafe {
+        let lock = CreateMutexW(None, false, w!("Local\\BrowlineTouchpadSwipes"));
+        // A process frozen in here must not stop the other one for good.
+        let held = lock.as_ref().is_ok_and(|h| matches!(WaitForSingleObject(*h, 2000), WAIT_OBJECT_0 | WAIT_ABANDONED));
+        let r = f();
+        if let Ok(h) = lock {
+            if held {
+                let _ = ReleaseMutex(h);
+            }
+            let _ = CloseHandle(h);
+        }
+        r
+    }
 }
 
 /// Switches them off. False while the shell doesn't listen yet (Browline can
@@ -157,6 +206,30 @@ pub fn give_back() {
     if alone(|| give_back_to(&Pc)) {
         tell_shell();
     }
+}
+
+/// By the watchdog, while Browline is frozen; true when Windows has them.
+pub fn lend() -> bool {
+    let lent = alone(|| lend_to(&Pc));
+    if lent {
+        tell_shell();
+    }
+    lent
+}
+
+/// It answers again. False: to be tried again.
+pub fn take_again() -> bool {
+    !alone(|| take_again_from(&Pc)) || tell().is_ok()
+}
+
+/// Whether Windows has them only for now.
+pub fn lent() -> bool {
+    matches!(Pc.note(), Some(Note::Lent(_)))
+}
+
+/// Whether they are off because of us (cheap: asked every few seconds).
+pub fn taken() -> bool {
+    setting(SWIPES) == Some(0) && matches!(Pc.note(), Some(Note::Was(_)))
 }
 
 /// While Windows ends: it reads the setting again at the next start.
@@ -285,6 +358,71 @@ mod tests {
         let p = Fake { now: Cell::new(Some(5)), note: Cell::new(Some(Note::Was(Some(1)))), ..Fake::default() };
         assert!(!give_back_to(&p));
         assert_eq!((p.now(), p.note()), (Some(5), None));
+    }
+
+    #[test]
+    fn a_freeze_lends_them_and_what_it_was_survives_the_whole_cycle() {
+        for was in [Some(1), Some(0xFFFF), None] {
+            let p = Fake { now: Cell::new(was), ..Fake::default() };
+            take_from(&p);
+            for _ in 0..3 {
+                assert!(lend_to(&p));
+                assert_eq!(p.now(), was);
+                // Browline hears of the change, also in the middle of it.
+                look_at(&p);
+                assert_eq!(p.note(), Some(Note::Lent(was)), "not the user's doing");
+                assert!(!lend_to(&p));
+                assert!(take_again_from(&p));
+                look_at(&p);
+                assert_eq!((p.now(), p.note()), (Some(0), Some(Note::Was(was))));
+            }
+            assert!(give_back_to(&p));
+            assert_eq!((p.now(), p.note()), (was, None));
+        }
+    }
+
+    #[test]
+    fn a_crash_during_a_freeze_leaves_everything_as_it_was() {
+        for was in [Some(1), None] {
+            let lent = || {
+                let p = Fake { now: Cell::new(was), ..Fake::default() };
+                take_from(&p);
+                lend_to(&p);
+                p
+            };
+            // The watchdog sees it end, or it was switched off or quit.
+            let p = lent();
+            give_back_to(&p);
+            assert_eq!((p.now(), p.note()), (was, None));
+            assert!(!take_again_from(&p), "nothing is taken for a Browline that is gone");
+            // The watchdog ended too: the next start goes on from there.
+            let p = lent();
+            assert!(take_from(&p) && give_back_to(&p));
+            assert_eq!((p.now(), p.note()), (was, None));
+            // Cut off between the note and the setting.
+            let both: [fn(&Fake) -> bool; 2] = [|p| take_from(p), |p| give_back_to(p)];
+            for after in both {
+                let p = Fake { now: Cell::new(Some(0)), note: Cell::new(Some(Note::Lent(was))), ..Fake::default() };
+                assert!(after(&p));
+                give_back_to(&p);
+                assert_eq!((p.now(), p.note()), (was, None));
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_change_of_the_users_during_a_freeze_is_theirs() {
+        let p = Fake { now: Cell::new(Some(1)), ..Fake::default() };
+        take_from(&p);
+        lend_to(&p);
+        p.now.set(Some(5));
+        assert!(!take_again_from(&p));
+        assert_eq!((p.now(), p.note()), (Some(5), Some(Note::Theirs)));
+        // Swipes that are theirs, or off by them, are never lent.
+        assert!(!lend_to(&p));
+        let p = Fake { now: Cell::new(Some(0)), ..Fake::default() };
+        assert!(!lend_to(&p) && !take_again_from(&p));
+        assert_eq!((p.now(), p.note()), (Some(0), None));
     }
 
     #[test]

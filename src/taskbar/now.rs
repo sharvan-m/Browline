@@ -4,8 +4,9 @@
 //! one is ever open: both are the dock's flyout.
 
 use windows::Foundation::Numerics::Vector2;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, VK_LWIN};
 use windows::Win32::UI::WindowsAndMessaging::{WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL};
@@ -28,6 +29,7 @@ use crate::panels::Live;
 use crate::ui::hit::{Action, HitRegion, drag_action, hit_test};
 use crate::ui::lens;
 use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::ui::tabs::towards_more;
 
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -391,7 +393,11 @@ impl Host {
                 let by = i32::from((wp.0 >> 16) as u16 as i16);
                 match kind {
                     NowKind::Quick => {
-                        if n.controls.wheel(by) {
+                        // The wheel tells where on the screen.
+                        let mut at = POINT { x: px, y: py };
+                        let _ = unsafe { ScreenToClient(hwnd, &mut at) };
+                        let (x, y) = f.to_dip(at.x, at.y);
+                        if n.controls.turn(x, y, towards_more(by)).unwrap_or_else(|| n.controls.wheel(by)) {
                             self.draw_now();
                         }
                     }

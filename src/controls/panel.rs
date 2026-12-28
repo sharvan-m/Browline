@@ -363,6 +363,29 @@ pub fn should_send(last: Option<u64>, now: u64, done: bool) -> bool {
     done || last.is_none_or(|t| now.saturating_sub(t) >= SEND_EVERY_MS)
 }
 
+/// How much a notch of the wheel is, as over the dock.
+const TURN_STEP: f32 = 0.02;
+/// Turns closer together than this are one, and the devices' news wait so
+/// long.
+const TURN_MS: u64 = 700;
+
+fn whole(v: f32) -> f32 {
+    (v * 100.0).round() / 100.0
+}
+
+/// A slider's value after a turn of the wheel: whole notches go from even
+/// step to even step, a touchpad's small ones as far as the fingers do.
+fn after_turn(v: f32, delta: i32) -> f32 {
+    let to = if delta % 120 == 0 {
+        let at = v / TURN_STEP;
+        let from = if delta > 0 { (at + 0.01).floor() } else { (at - 0.01).ceil() };
+        (from + (delta / 120) as f32) * TURN_STEP
+    } else {
+        v + delta as f32 / 120.0 * TURN_STEP
+    };
+    to.clamp(0.0, 1.0)
+}
+
 /// A fresh state from the service, keeping the value under the pointer so a
 /// slider being dragged doesn't jump back.
 pub fn merged(mut incoming: ControlsState, dragging: Option<(Slider, f32)>) -> ControlsState {
@@ -498,6 +521,11 @@ pub struct ControlsPanel {
     still: bool,
     dragging: Option<(Slider, f32)>,
     last_send: Option<u64>,
+    /// Volume and brightness as they stand now, for the wheel.
+    pills: Vec<(RectF, Slider)>,
+    /// What the wheel turns, how far it is (finer than what goes out), and
+    /// when it last did.
+    turning: Option<(Slider, f32, u64)>,
     outputs_open: bool,
     outputs_scroll: f32,
     apps_open: bool,
@@ -522,6 +550,8 @@ impl ControlsPanel {
             still: false,
             dragging: None,
             last_send: None,
+            pills: Vec::new(),
+            turning: None,
             outputs_open: false,
             outputs_scroll: 0.0,
             apps_open: false,
@@ -566,6 +596,40 @@ impl ControlsPanel {
             self.last_send = if done { None } else { Some(now) };
         }
         true
+    }
+
+    /// The wheel turned by `delta` (positive: more) at a point; None when
+    /// neither volume nor brightness is there. True: draw again.
+    pub fn turn(&mut self, x: f32, y: f32, delta: i32) -> Option<bool> {
+        let s = self.pills.iter().find(|(r, _)| r.contains(x, y))?.1;
+        Some(self.turn_slider(s, delta, tick_ms()))
+    }
+
+    fn turn_slider(&mut self, s: Slider, delta: i32, now: u64) -> bool {
+        let (level, muted) = match s {
+            Slider::Volume => self.state.volume,
+            _ => self.state.brightness.map(|b| (b, false)),
+        }
+        .unwrap_or_default();
+        if self.dragging.is_some() || delta == 0 {
+            return false;
+        }
+        let from = self.turning.filter(|t| t.0 == s && now.saturating_sub(t.2) < TURN_MS).map_or(level, |t| t.1);
+        let to = after_turn(from, delta);
+        self.turning = Some((s, to, now));
+        // Whole percents go out, and only new ones; the lane takes the last
+        // of those that came while it was busy.
+        let to = whole(to);
+        if to == whole(level) && !(muted && delta > 0) {
+            return false;
+        }
+        self.slide(s, to, true)
+    }
+
+    /// The slider in someone's hand, and its value: news of the devices are
+    /// older than that.
+    fn held(&self, now: u64) -> Option<(Slider, f32)> {
+        self.dragging.or_else(|| self.turning.filter(|t| now.saturating_sub(t.2) < TURN_MS).map(|t| (t.0, whole(t.1))))
     }
 
     fn pick_output(&mut self, i: usize) -> bool {
@@ -900,6 +964,7 @@ impl ControlsPanel {
         let st = self.state.clone();
         let volume = RectF { h: PILL_H, ..area };
         let brightness = RectF { y: volume.y + PILL_H + GAP, ..volume };
+        self.pills = pills(volume, brightness, &st);
         self.draw_volume(p, volume, &st, hits);
         self.draw_brightness(p, brightness, &st, hits);
         let foot = RectF { y: area.y + area.h - FOOT_H, h: FOOT_H, ..area };
@@ -1061,6 +1126,12 @@ fn top_pills(top: RectF) -> (RectF, RectF) {
     (RectF { w, ..top }, RectF { x: top.x + w + GAP, w, ..top })
 }
 
+/// Those of the two that can be changed here.
+fn pills(volume: RectF, brightness: RectF, st: &ControlsState) -> Vec<(RectF, Slider)> {
+    let all = [(st.volume.is_some(), volume, Slider::Volume), (st.brightness.is_some(), brightness, Slider::Brightness)];
+    all.into_iter().filter(|a| a.0).map(|a| (a.1, a.2)).collect()
+}
+
 /// What stands inside a thick slider.
 struct Pill<'a> {
     glyph: char,
@@ -1192,6 +1263,7 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
 
 impl ControlsPanel {
     fn draw_all(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        self.pills.clear();
         let st = self.state.clone();
         if let Some(kind) = self.detail {
             return self.draw_detail(p, area, kind, &st, hits);
@@ -1206,6 +1278,7 @@ impl ControlsPanel {
         } else {
             let top = RectF { h: PILL_H, ..body };
             let (volume, brightness) = top_pills(top);
+            self.pills = pills(volume, brightness, &st);
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
             let y = top.y + top.h + GAP;
@@ -1321,12 +1394,12 @@ impl ControlsPanel {
                     }
                 }
                 new.error = s.error.clone();
-                self.state = merged(new, self.dragging);
+                self.state = merged(new, self.held(tick_ms()));
                 self.open && before != (self.state.clone(), self.pending.is_some())
             }
             AppEvent::Volume { level, muted, .. } => {
                 self.shared.note(|st| st.volume = Some((*level, *muted)));
-                if !matches!(self.dragging, Some((Slider::Volume, _))) {
+                if !matches!(self.held(tick_ms()), Some((Slider::Volume, _))) {
                     self.state.volume = Some((*level, *muted));
                 }
                 true
@@ -1339,7 +1412,7 @@ impl ControlsPanel {
             AppEvent::Brightness(b) => {
                 let level = f32::from(*b) / 100.0;
                 self.shared.note(|st| st.brightness = Some(level));
-                if !matches!(self.dragging, Some((Slider::Brightness, _))) {
+                if !matches!(self.held(tick_ms()), Some((Slider::Brightness, _))) {
                     self.state.brightness = Some(level);
                 }
                 true
@@ -1376,6 +1449,8 @@ impl Panel for ControlsPanel {
         self.still = false;
         self.dragging = None;
         self.last_send = None;
+        self.pills.clear();
+        self.turning = None;
         self.outputs_open = false;
         self.outputs_scroll = 0.0;
         self.apps_open = false;
@@ -1408,6 +1483,10 @@ impl Panel for ControlsPanel {
 
     fn on_wheel(&mut self, delta: i32) -> bool {
         self.wheel(delta)
+    }
+
+    fn on_turn(&mut self, x: f32, y: f32, delta: i32) -> Option<bool> {
+        self.turn(x, y, delta)
     }
 
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
@@ -1695,6 +1774,73 @@ mod tests {
         // Wi-Fi: the button switches, the name opens its networks.
         assert_eq!(at(41.0, 76.0), Some(Action::Ctl(CtlAction::Toggle(TileId::Wifi))));
         assert_eq!(at(41.0, 108.0), Some(Action::Ctl(CtlAction::More(TileId::Wifi))));
+    }
+
+    #[test]
+    fn the_wheel_turns_the_slider_under_the_pointer_and_nothing_else() {
+        let mut c = ControlsPanel::made_up();
+        let area = RectF { x: 0.0, y: 0.0, w: 500.0, h: 218.0 };
+        crate::ui::painter::shot::take("controls-wheel", 500, 218, |p| c.draw(p, area, &mut Vec::new()));
+        let (v, b) = top_pills(RectF { h: PILL_H, ..area });
+        // Anywhere on them: the picture, the name, the number.
+        for x in [v.x + 5.0, v.x + v.w / 2.0, v.x + v.w - 5.0] {
+            assert_eq!(c.turn(x, 20.0, 120), Some(true));
+        }
+        assert_eq!((c.state.volume, c.state.brightness), (Some((0.68, false)), Some(0.8)));
+        assert_eq!(c.turn(b.x + 5.0, 20.0, -240), Some(true));
+        assert_eq!((c.state.volume, c.state.brightness), (Some((0.68, false)), Some(0.76)));
+        // The switches, and a list over the whole tab, scroll as before.
+        assert_eq!(c.turn(41.0, 100.0, 120), None);
+        c.act_on(&CtlAction::ShowApps);
+        crate::ui::painter::shot::take("controls-wheel", 500, 218, |p| c.draw(p, area, &mut Vec::new()));
+        assert_eq!(c.turn(100.0, 20.0, 120), None);
+        // A screen that can't be changed.
+        let mut c = ControlsPanel::made_up();
+        c.state.brightness = None;
+        crate::ui::painter::shot::take("controls-wheel", 500, 218, |p| c.draw(p, area, &mut Vec::new()));
+        assert_eq!(c.turn(b.x + 5.0, 20.0, 120), None);
+        // In a narrow panel they stand one above the other.
+        let mut c = ControlsPanel::made_up();
+        let tall = RectF { w: 320.0, h: ControlsPanel::TALL, ..area };
+        crate::ui::painter::shot::take("controls-wheel", 320, 400, |p| c.draw_tall(p, tall, &mut Vec::new()));
+        assert_eq!(c.turn(100.0, PILL_H + GAP + 5.0, 120), Some(true));
+        assert_eq!(c.state.brightness, Some(0.82));
+    }
+
+    #[test]
+    fn notches_are_even_steps_and_a_touchpad_is_smooth_between_0_and_100() {
+        let mut c = ControlsPanel::made_up();
+        c.state.brightness = Some(0.47);
+        let mut turn = |by: i32, t: u64| {
+            c.turn_slider(Slider::Brightness, by, t);
+            (c.state.brightness.unwrap() * 100.0).round() as i32
+        };
+        assert_eq!([turn(120, 1000), turn(120, 1100), turn(-120, 1200), turn(-240, 1300)], [48, 50, 48, 44]);
+        // Forty small steps are as far as the notch they add up to.
+        let path: Vec<i32> = (0..40).map(|i| turn(30, 1400 + i * 10)).collect();
+        assert_eq!(path.last(), Some(&64));
+        assert!(path.windows(2).all(|w| (0..=1).contains(&(w[1] - w[0]))), "{path:?}");
+        assert_eq!([turn(12000, 2000), turn(120, 2100), turn(-120, 2200)], [100, 100, 98]);
+        assert_eq!([turn(-12000, 2300), turn(-30, 2400), turn(120, 2500)], [0, 0, 2]);
+    }
+
+    #[test]
+    fn a_turning_slider_does_not_jump_back_and_later_news_count() {
+        let mut c = ControlsPanel::made_up();
+        c.turn_slider(Slider::Brightness, 240, tick_ms());
+        c.take(&AppEvent::Brightness(80));
+        assert_eq!(c.state.brightness, Some(0.84), "an answer to an earlier step");
+        // Changed elsewhere a while later: it goes on from there.
+        c.turning = c.turning.map(|t| (t.0, t.1, t.2.saturating_sub(TURN_MS)));
+        c.take(&AppEvent::Brightness(30));
+        assert_eq!(c.state.brightness, Some(0.3));
+        c.turn_slider(Slider::Brightness, 120, tick_ms());
+        assert_eq!(c.state.brightness, Some(0.32));
+        // Turned up, a muted speaker sounds; at the top nothing new goes out.
+        c.state.volume = Some((1.0, true));
+        assert!(!c.turn_slider(Slider::Volume, 0, 0));
+        c.turn_slider(Slider::Volume, 120, tick_ms());
+        assert_eq!(c.state.volume.map(|v| v.0), Some(1.0));
     }
 
     #[test]

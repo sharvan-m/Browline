@@ -3432,6 +3432,13 @@ impl App {
                     self.turn_tabs(-delta);
                     return Some(LRESULT(0));
                 }
+                // Over a slider it turns that, and nothing scrolls.
+                if let Some(draw) = self.panels[self.active].on_turn(x, y, crate::ui::tabs::towards_more(delta)) {
+                    if draw {
+                        self.redraw();
+                    }
+                    return Some(LRESULT(0));
+                }
                 self.panels[self.active].on_hover(x, y);
                 if let Some(info) = self.scroll.filter(|i| i.over(x, y)).filter(|_| self.panels[self.active].smooth_wheel() && crate::ui::hover::animations_on()) {
                     // The tab glides to where the turn takes it; a turn in the

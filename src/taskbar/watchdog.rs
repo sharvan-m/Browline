@@ -3,7 +3,7 @@
 //! hidden (the marker file exists), restores it. It holds no windows.
 
 use windows::Win32::Foundation::CloseHandle;
-use windows::Win32::System::Threading::{INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
 
 use super::explorer;
@@ -40,12 +40,13 @@ pub fn spawn() -> Result<Watchdog, String> {
 }
 
 /// Watchdog mode: wait for `pid` to end, then restore Windows' taskbar if
-/// it was left hidden, and its three-finger swipes.
+/// it was left hidden, and its three-finger swipes; those also while it is
+/// frozen.
 pub fn run(pid: u32) {
     unsafe {
         match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
             Ok(h) => {
-                WaitForSingleObject(h, INFINITE);
+                crate::lineup::watch_pulse(h, pid);
                 let _ = CloseHandle(h);
             }
             Err(e) => log::debug(&format!("watchdog: can't watch {pid}: {e}")),

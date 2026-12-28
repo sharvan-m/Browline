@@ -254,6 +254,12 @@ pub trait Panel {
     fn on_wheel(&mut self, _delta: i32) -> bool {
         false
     }
+    /// The wheel turned at a point (120 per notch, positive: more). `None`
+    /// when nothing there takes it, else whether to draw again; then nothing
+    /// scrolls.
+    fn on_turn(&mut self, _x: f32, _y: f32, _delta: i32) -> Option<bool> {
+        None
+    }
     /// The island was shown or hidden (fullscreen app, paused).
     fn on_visibility(&mut self, _visible: bool) {}
     /// Popups the panel wants shown (new notifications).

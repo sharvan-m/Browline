@@ -41,7 +41,7 @@ use crate::ui::motion::Spring;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::window::keyhook::KeyHook;
 
-const CLASS: PCWSTR = w!("BrowlineLineUp");
+pub(super) const CLASS: PCWSTR = w!("BrowlineLineUp");
 /// The worker has something new (see `VIEW`).
 pub const NEWS: u32 = WM_APP + 1;
 

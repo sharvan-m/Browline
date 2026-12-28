@@ -25,8 +25,8 @@ use windows::Win32::UI::Input::{
     RIDI_PREPARSEDDATA, RIM_TYPEHID, RegisterRawInputDevices,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, DispatchMessageW, HWND_MESSAGE, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_NOREMOVE, PM_REMOVE,
-    PeekMessageW, PostThreadMessageW, QS_ALLINPUT, WINDOW_EX_STYLE, WINDOW_STYLE, WM_INPUT, WM_QUIT,
+    DispatchMessageW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_NOREMOVE, PM_REMOVE,
+    PeekMessageW, PostThreadMessageW, QS_ALLINPUT, WM_INPUT, WM_QUIT,
 };
 use windows::core::{PCWSTR, w};
 
@@ -407,8 +407,9 @@ fn run(ready: &Sender<u32>) {
     if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, KEY, None, KEY_NOTIFY | KEY_QUERY_VALUE, &mut key) }.is_err() {
         return;
     }
-    let made = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None) };
-    if let (Ok(hwnd), Ok(changed)) = (made, unsafe { CreateEventW(None, false, false, None) }) {
+    let made = super::pulse::Ear::new(super::pulse::TOUCH);
+    if let (Ok(ear), Ok(changed)) = (made, unsafe { CreateEventW(None, false, false, None) }) {
+        let hwnd = ear.0;
         let mut tries = Tries::default();
         let mut ear = Ear::default();
         let mut hears = false;
@@ -461,7 +462,6 @@ fn run(ready: &Sender<u32>) {
         swipes::give_back();
         unsafe {
             let _ = CloseHandle(changed);
-            let _ = DestroyWindow(hwnd);
         }
     }
     unsafe {

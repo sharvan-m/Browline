@@ -138,6 +138,8 @@ impl Worker {
                 line.worker.store(id, Ordering::Release);
                 line.caught_up();
                 let _ = tx.send(id);
+                // By this the watchdog sees whether it is stuck.
+                let _ear = super::pulse::Ear::new(super::pulse::WORKER);
                 run(line, &world());
                 line.gone(id);
             })
