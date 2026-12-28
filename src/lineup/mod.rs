@@ -18,7 +18,7 @@ mod window;
 mod worker;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
@@ -54,6 +54,31 @@ pub struct View {
     /// As it opens, this one is large, and from it the choice moves on to
     /// `chosen`: with a swipe there is no second Tab to see it by.
     pub from: Option<usize>,
+    /// With a swipe: how many windows on the choice has gone (back: less).
+    /// The fingers are usually a little further (see `lean`).
+    pub steps: Option<i32>,
+}
+
+/// How far the fingers have slid since it opened, in windows: f32 bits.
+static TRAVEL: AtomicU32 = AtomicU32::new(0);
+/// The window is about to look at `TRAVEL`.
+static NUDGED: AtomicBool = AtomicBool::new(false);
+/// Whether there is a window before the chosen one, and one after it.
+static ROOM: [AtomicBool; 2] = [const { AtomicBool::new(true) }; 2];
+
+fn travelled() -> f32 {
+    f32::from_bits(TRAVEL.load(Ordering::Acquire))
+}
+
+/// The window is told once, however often the fingers are heard until it
+/// looks.
+fn travel(to: f32) {
+    if TRAVEL.swap(to.to_bits(), Ordering::AcqRel) != to.to_bits() && !NUDGED.swap(true, Ordering::AcqRel) {
+        let on = HWND(WINDOW.load(Ordering::Acquire) as *mut _);
+        if on.is_invalid() || unsafe { PostMessageW(Some(on), window::LEANS, WPARAM(0), LPARAM(0)) }.is_err() {
+            NUDGED.store(false, Ordering::Release);
+        }
+    }
 }
 
 /// The newest view, from the worker for the window; None: go away.

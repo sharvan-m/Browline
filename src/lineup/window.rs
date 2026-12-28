@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Once;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WM_ENDSESSION, 
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, PostMessageW, WINDOWPLACEMENT, WM_ENDSESSION, 
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WM_APP, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
@@ -33,6 +33,7 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::taskbar::buttons;
 use crate::taskbar::icons::IconCache;
+use crate::taskbar::tasks::TaskWindow;
 use crate::taskbar::watchdog::{self, Watchdog};
 use crate::taskbar::peek::{Thumb, fitted};
 use crate::ui::glide::Frames;
@@ -44,6 +45,12 @@ use crate::window::keyhook::KeyHook;
 pub(super) const CLASS: PCWSTR = w!("BrowlineLineUp");
 /// The worker has something new (see `VIEW`).
 pub const NEWS: u32 = WM_APP + 1;
+/// The fingers slid on (see `TRAVEL`).
+pub const LEANS: u32 = WM_APP + 2;
+/// Time to find one more icon.
+const ICONS: u32 = WM_APP + 3;
+/// So long an icon is taken for the right one.
+const ICON_AGE: Duration = Duration::from_secs(120);
 
 const RADIUS: f32 = 20.0;
 const TILE_RADIUS: f32 = 8.0;
@@ -65,6 +72,9 @@ struct LineUp {
     theme: Theme,
     pace: f32,
     icons: IconCache,
+    /// What was found out about the open windows' icons: that takes a while
+    /// for each, so it is kept from one time to the next.
+    known: HashMap<isize, Known>,
     shown: Option<Shown>,
     // The hook first, then the thread it talks to.
     _hook: KeyHook,
@@ -143,7 +153,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     if msg == WM_MOUSEACTIVATE {
         return LRESULT(MA_NOACTIVATE as isize);
     }
-    let ours = matches!(msg, NEWS | WM_APP_FRAME | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEWHEEL | WM_MOUSEMOVE);
+    let ours = matches!(msg, NEWS | LEANS | ICONS | WM_APP_FRAME | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEWHEEL | WM_MOUSEMOVE);
     if ours {
         LINE_UP.with(|l| {
             if let Ok(mut l) = l.try_borrow_mut()
@@ -180,6 +190,7 @@ impl LineUp {
             theme: cfg.active_theme().clone(),
             pace: cfg.taskbar.speed.pace(),
             icons: IconCache::default(),
+            known: HashMap::new(),
             shown: None,
             _hook: hook,
             _touch: touch,
@@ -205,9 +216,18 @@ impl LineUp {
             }
             WM_APP_FRAME => {
                 if let Some(s) = &mut self.shown {
-                    s.frame(&self.dev, &self.text, &self.theme, self.pace);
+                    s.frame(&self.known, &self.dev, &self.text, &self.theme, self.pace);
+                }
+                self.rest();
+            }
+            LEANS => {
+                super::NUDGED.store(false, Ordering::Release);
+                if let Some(s) = &mut self.shown {
+                    s.aim(false);
+                    s.start();
                 }
             }
+            ICONS => self.learn_icon(),
             WM_MOUSEWHEEL => {
                 worker::tell(worker::WHEEL, 0, isize::from((wp.0 >> 16) as u16 as i16));
             }
@@ -228,12 +248,66 @@ impl LineUp {
         }
     }
 
+    /// Nothing moves: a good moment to look for the next icon.
+    fn rest(&self) {
+        if self.shown.as_ref().is_none_or(|s| s.frames.is_none()) && self.known.values().any(Known::is_due) {
+            unsafe {
+                let _ = PostMessageW(Some(self.hwnd), ICONS, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+
+    /// Finds one icon: those never seen first. The others wait for their
+    /// turn, so that nothing is held up for long.
+    fn learn_icon(&mut self) {
+        if self.shown.as_ref().is_some_and(|s| s.frames.is_some()) {
+            return;
+        }
+        let Some(k) = self.known.values_mut().filter(|k| k.is_due()).min_by_key(|k| k.found) else { return };
+        let from = buttons::window_icon_sources(&k.window);
+        let key = format!("{}#{}", crate::taskbar::tasks::window_key(&k.window), from.first().cloned().unwrap_or_default());
+        let mut get = |size: f32| self.icons.get(&self.dev, &key, &from, (size * k.scale).round() as i32);
+        k.small = get(layout::ICON);
+        k.large = if k.bare { get(LARGE_ICON) } else { None };
+        k.found = Some(Instant::now());
+        if let Some(s) = &self.shown
+            && let Err(e) = s.draw(&self.known, &self.dev, &self.text, &self.theme)
+        {
+            log::debug(&format!("line-up draw failed: {e}"));
+        }
+        self.rest();
+    }
+
+    /// The windows of a new view; those gone are forgotten.
+    fn meet(&mut self) {
+        let Some(s) = &self.shown else { return };
+        if s.view.typed.is_empty() {
+            let there: std::collections::HashSet<isize> = s.view.items.iter().map(|w| w.hwnd).collect();
+            self.known.retain(|h, _| there.contains(h));
+        }
+        for w in &s.view.items {
+            let Some(t) = &w.window else { continue };
+            let bare = !matches!(s.pictures.get(&w.hwnd), Some(Some(_)));
+            let new = || Known { window: t.clone(), scale: s.scale, bare, small: None, large: None, found: None };
+            let k = self.known.entry(w.hwnd).or_insert_with(new);
+            // The number belongs to another window now, or it is on a screen
+            // with another scale.
+            if k.window.exe != t.exe || k.window.aumid != t.aumid || k.scale != s.scale {
+                *k = new();
+            }
+            if bare && !k.bare {
+                (k.bare, k.found) = (true, None);
+            }
+        }
+    }
+
     fn hide(&mut self) {
         SHOWN.store(false, Ordering::Release);
         self.shown = None;
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
+        self.rest();
     }
 
     fn show(&mut self, view: View) -> Result<()> {
@@ -244,16 +318,19 @@ impl LineUp {
         let Some(s) = &mut self.shown else { return Ok(()) };
         let from = view.from.filter(|f| fresh && *f != view.chosen && *f < view.items.len() && animations_on());
         if let Some(chosen) = from {
-            s.take(View { chosen, ..view.clone() }, &self.dev, &mut self.icons, true);
+            s.take(View { chosen, ..view.clone() }, true);
         }
-        s.take(view, &self.dev, &mut self.icons, fresh && from.is_none());
-        s.draw(&self.dev, &self.text, &self.theme)?;
+        s.take(view, fresh && from.is_none());
+        self.meet();
+        let Some(s) = &mut self.shown else { return Ok(()) };
+        s.draw(&self.known, &self.dev, &self.text, &self.theme)?;
         if fresh {
             let r = s.rect;
             unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW)? };
         }
         s.start();
         SHOWN.store(true, Ordering::Release);
+        self.rest();
         Ok(())
     }
 }
@@ -267,6 +344,37 @@ impl Drop for LineUp {
             let _ = DestroyWindow(self.hwnd);
         }
     }
+}
+
+/// What is known of a window's icon.
+struct Known {
+    window: TaskWindow,
+    scale: f32,
+    /// It has no live picture: its icon stands there, large.
+    bare: bool,
+    small: Option<ID2D1Bitmap1>,
+    large: Option<ID2D1Bitmap1>,
+    /// When it was looked for.
+    found: Option<Instant>,
+}
+
+impl Known {
+    fn is_due(&self) -> bool {
+        self.found.is_none_or(|f| f.elapsed() > ICON_AGE)
+    }
+}
+
+/// How much of the next window's size and place goes to where the fingers
+/// lean, 0..=1: it holds on to a window a little, and is the same seen from
+/// either side.
+fn pull(lean: f32) -> f32 {
+    let t = lean.abs().min(1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn between(a: RectF, b: RectF, t: f32) -> RectF {
+    let m = |a: f32, b: f32| a + (b - a) * t;
+    RectF { x: m(a.x, b.x), y: m(a.y, b.y), w: m(a.w, b.w), h: m(a.h, b.h) }
 }
 
 /// A window's picture on its way to its place.
@@ -299,10 +407,12 @@ struct Shown {
     stand: Stand,
     view: View,
     places: Vec<RectF>,
+    /// The windows' shapes, and where all would be with this one chosen.
+    shapes: Vec<f32>,
+    beside: Option<(usize, Vec<RectF>)>,
     moving: HashMap<isize, Moving>,
     /// Their live pictures; None: Windows has none, or it is minimised.
     pictures: HashMap<isize, Option<Thumb>>,
-    icons: HashMap<isize, (Option<ID2D1Bitmap1>, Option<ID2D1Bitmap1>)>,
     /// The brow: its left end, its line and its length.
     brow: [Spring; 3],
     /// The glass's height (DIP).
@@ -319,6 +429,8 @@ struct Tile<'a> {
     r: RectF,
     /// It has a live picture there.
     live: bool,
+    /// Its icon is still being looked for: nothing stands in for it.
+    sought: bool,
     icon: Option<&'a ID2D1Bitmap1>,
     large: Option<&'a ID2D1Bitmap1>,
     light: f32,
@@ -347,9 +459,10 @@ impl Shown {
             stand,
             view: View::default(),
             places: Vec::new(),
+            shapes: Vec::new(),
+            beside: None,
             moving: HashMap::new(),
             pictures,
-            icons: HashMap::new(),
             brow: Default::default(),
             tall: Spring::still(stand.size.1),
             pointed: None,
@@ -360,7 +473,7 @@ impl Shown {
     }
 
     /// Everything sets off for where `view` has it.
-    fn take(&mut self, view: View, dev: &RenderDevice, cache: &mut IconCache, fresh: bool) {
+    fn take(&mut self, view: View, fresh: bool) {
         let shapes = shapes(&view, &self.pictures);
         let (places, rows) = layout::places(&self.stand, &shapes, view.chosen);
         let still = fresh || !animations_on();
@@ -373,27 +486,9 @@ impl Shown {
                 p.hide();
             }
         }
-        let small = (layout::ICON * self.scale).round() as i32;
-        let large = (LARGE_ICON * self.scale).round() as i32;
-        for (i, (w, r)) in view.items.iter().zip(&places).enumerate() {
-            let light = if i == view.chosen { 100.0 } else { 100.0 * OTHERS };
+        for (w, r) in view.items.iter().zip(&places) {
             // One that comes back starts where it belongs, dark.
-            let m = self.moving.entry(w.hwnd).or_insert_with(|| Moving { r: [r.x, r.y, r.w, r.h].map(Spring::still), light: Spring::still(0.0) });
-            m.send(*r, light, still && !fresh);
-            if fresh && !animations_on() {
-                m.light.jump(light);
-            }
-            if let Some(t) = &w.window {
-                let bare = !matches!(self.pictures.get(&w.hwnd), Some(Some(_)));
-                let have = self.icons.get(&w.hwnd).is_some_and(|(_, l)| l.is_some() || !bare);
-                if !have {
-                    let from = buttons::window_icon_sources(t);
-                    let key = format!("{}#{}", crate::taskbar::tasks::window_key(t), from.first().cloned().unwrap_or_default());
-                    let one = cache.get(dev, &key, &from, small);
-                    let big = if bare { cache.get(dev, &key, &from, large) } else { None };
-                    self.icons.insert(w.hwnd, (one, big));
-                }
-            }
+            self.moving.entry(w.hwnd).or_insert_with(|| Moving { r: [r.x, r.y, r.w, r.h].map(Spring::still), light: Spring::still(0.0) });
         }
         // With nothing left, the glass closes to a line; the live pictures
         // come back on a whole one.
@@ -403,16 +498,43 @@ impl Shown {
             _ => self.tall.jump(self.stand.size.1),
         }
         self.line();
-        if let Some(r) = places.get(view.chosen) {
-            for (s, to) in self.brow.iter_mut().zip(brow_over(*r)) {
-                if still { s.jump(to) } else { s.send(to) }
-            }
-        }
         if let Ok(mut p) = PLACES.lock() {
             *p = (places.clone(), rows);
         }
-        self.places = places;
-        self.view = view;
+        (self.places, self.shapes, self.beside, self.view) = (places, shapes, None, view);
+        self.aim(still);
+        if fresh && animations_on() {
+            // They come out of the dark.
+            self.moving.values_mut().for_each(|m| m.light.at = 0.0);
+        }
+    }
+
+    /// Sends everything to where the choice and the fingers have it.
+    fn aim(&mut self, still: bool) {
+        let chosen = self.view.chosen;
+        let lean = match self.view.steps {
+            Some(n) if animations_on() => super::travelled() - n as f32,
+            _ => 0.0,
+        };
+        let next = if lean > 0.0 { chosen + 1 } else { chosen.wrapping_sub(1) };
+        let t = if lean != 0.0 && next < self.places.len() { pull(lean) } else { 0.0 };
+        if t > 0.0 && self.beside.as_ref().is_none_or(|b| b.0 != next) {
+            self.beside = Some((next, layout::places(&self.stand, &self.shapes, next).0));
+        }
+        let beside = self.beside.as_ref().filter(|_| t > 0.0).map(|b| &b.1);
+        for (i, w) in self.view.items.iter().enumerate() {
+            let (Some(m), Some(r)) = (self.moving.get_mut(&w.hwnd), self.places.get(i)) else { continue };
+            let r = beside.map_or(*r, |b| between(*r, b[i], t));
+            let near = if i == chosen { 1.0 - t } else if i == next { t } else { 0.0 };
+            m.send(r, 100.0 * (OTHERS + (1.0 - OTHERS) * near), still);
+        }
+        if let Some(r) = self.places.get(chosen) {
+            let (a, b) = (brow_over(*r), beside.map_or(brow_over(*r), |b| brow_over(b[next])));
+            for (i, s) in self.brow.iter_mut().enumerate() {
+                let to = a[i] + (b[i] - a[i]) * t;
+                if still { s.jump(to) } else { s.send(to) }
+            }
+        }
     }
 
     fn start(&mut self) {
@@ -435,7 +557,7 @@ impl Shown {
         self.tall.moving() || self.brow.iter().any(Spring::moving) || self.moving.values().any(|m| m.light.moving() || m.r.iter().any(Spring::moving))
     }
 
-    fn frame(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, pace: f32) {
+    fn frame(&mut self, known: &HashMap<isize, Known>, dev: &RenderDevice, text: &TextCache, theme: &Theme, pace: f32) {
         let now = Instant::now();
         let dt = self.last.replace(now).map_or(1.0 / 60.0, |l| (now - l).as_secs_f32());
         let mut moves = false;
@@ -446,7 +568,7 @@ impl Shown {
             moves |= self.tall.step(dt, pace);
             self.line();
         }
-        if let Err(e) = self.draw(dev, text, theme) {
+        if let Err(e) = self.draw(known, dev, text, theme) {
             log::debug(&format!("line-up draw failed: {e}"));
         }
         if let Some(f) = &self.frames {
@@ -457,7 +579,7 @@ impl Shown {
         }
     }
 
-    fn draw(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<()> {
+    fn draw(&self, known: &HashMap<isize, Known>, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<()> {
         let s = self.scale;
         let mut tiles = Vec::with_capacity(self.view.items.len());
         for w in &self.view.items {
@@ -471,8 +593,8 @@ impl Shown {
                 let px = |v: f32| (v * s).round() as i32;
                 p.place(RECT { left: px(at.x), top: px(at.y), right: px(at.x + at.w), bottom: px(at.y + at.h) }, (light * 255.0) as u8)?;
             }
-            let icons = self.icons.get(&w.hwnd);
-            tiles.push(Tile { r, live: live.is_some(), icon: icons.and_then(|i| i.0.as_ref()), large: icons.and_then(|i| i.1.as_ref()), light });
+            let k = known.get(&w.hwnd);
+            tiles.push(Tile { r, live: live.is_some(), sought: k.is_none_or(|k| k.found.is_none()), icon: k.and_then(|k| k.small.as_ref()), large: k.and_then(|k| k.large.as_ref()), light });
         }
         let brow = self.brow.map(|b| b.at);
         draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, self.stand.size, &tiles, brow, &self.view, theme))
@@ -540,6 +662,7 @@ fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view
             let at = RectF { x: t.r.x + (t.r.w - side) / 2.0, y: t.r.y + (t.r.h - side) / 2.0, w: side, h: side };
             match t.large {
                 Some(b) => p.scaled_image(b, at),
+                None if t.sought => {}
                 None => p.icon(APP_GLYPH, at, side * 0.8, theme.subtext),
             }
         }
@@ -547,7 +670,7 @@ fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view
         let at = layout::icon_under(t.r);
         match t.icon.filter(|_| t.live) {
             Some(b) => p.crisp_image(b, at),
-            None if t.live => p.icon(APP_GLYPH, at, layout::ICON * 0.8, theme.subtext),
+            None if t.live && !t.sought => p.icon(APP_GLYPH, at, layout::ICON * 0.8, theme.subtext),
             None => {}
         }
     }
@@ -621,7 +744,7 @@ mod tests {
         let s = layout::stand(&shapes, room);
         let (places, _) = layout::places(&s, &shapes, chosen);
         let items = pick.iter().copied().map(|i| Item { hwnd: i as isize, app: APPS[i % 8].0.into(), title: APPS[i % 8].1.into(), minimised: away(i), window: None }).collect();
-        let view = View { items, chosen, typed: typed.into(), front: 0, from: None };
+        let view = View { items, chosen, typed: typed.into(), front: 0, from: None, steps: None };
         let m = 24.0;
         shot::clear(name, (s.size.0 + 2.0 * m) as u32, (s.size.1 + 2.0 * m) as u32, |p| {
             p.block(RectF { x: 0.0, y: 0.0, w: s.size.0 + 2.0 * m, h: s.size.1 + 2.0 * m }, Rgba(0x3C, 0x5A, 0x86, 0xFF));
@@ -631,7 +754,7 @@ mod tests {
                 p.lens(glass, RADIUS, theme.tint);
                 p.lens_edge(glass, RADIUS, 1.0, Rgba(255, 255, 255, 0x2A));
                 let icons: Vec<_> = pick.iter().map(|i| (shot::app_icon(p, 40, APPS[i % 8].2, APPS[i % 8].3), shot::app_icon(p, 96, APPS[i % 8].2, APPS[i % 8].3))).collect();
-                let tiles: Vec<Tile> = places.iter().enumerate().map(|(i, r)| Tile { r: *r, live: !away(pick[i]), icon: Some(&icons[i].0), large: Some(&icons[i].1), light: if i == chosen { 1.0 } else { OTHERS } }).collect();
+                let tiles: Vec<Tile> = places.iter().enumerate().map(|(i, r)| Tile { r: *r, live: !away(pick[i]), sought: false, icon: Some(&icons[i].0), large: Some(&icons[i].1), light: if i == chosen { 1.0 } else { OTHERS } }).collect();
                 for (i, t) in tiles.iter().enumerate().filter(|(_, t)| t.live) {
                     p.moved(glass, (0.0, 0.0), t.light, |p| page(p, t.r, pick[i]));
                 }
@@ -642,10 +765,81 @@ mod tests {
     }
 
     #[test]
+    fn leaning_is_the_same_from_either_window() {
+        for t in [0.0, 0.2, 0.4, 0.5, 0.6, 1.0] {
+            assert!((pull(t) + pull(t - 1.0) - 1.0).abs() < 1e-5, "{t}");
+        }
+        assert!(pull(0.2) < 0.2 && pull(3.0) == 1.0);
+        let (a, b) = (RectF { x: 0.0, y: 10.0, w: 100.0, h: 50.0 }, RectF { x: 40.0, y: 0.0, w: 130.0, h: 65.0 });
+        assert_eq!((between(a, b, 0.0), between(a, b, 1.0)), (a, b));
+    }
+
+    #[test]
     fn a_minimised_windows_stub_is_no_picture() {
         assert!(is_whole((1920.0, 1080.0), (1067.0, 800.0)), "it was maximised");
         assert!(is_whole((900.0, 640.0), (1125.0, 800.0)), "another scale");
         assert!(!is_whole((199.0, 34.0), (1125.0, 800.0)));
+    }
+
+    /// How long each part of opening takes with this PC's windows; its own
+    /// window is never shown, and nothing of the others is printed.
+    #[test]
+    #[ignore = "looks at this PC's windows"]
+    fn live_opening_is_quick() {
+        let _queue = crate::ui_thread().unwrap();
+        register_class();
+        let dev = RenderDevice::new().unwrap();
+        let ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP;
+        let hwnd = unsafe { CreateWindowExW(ex, CLASS, w!("Browline test"), WS_POPUP, 0, 0, 16, 16, None, None, Some(GetModuleHandleW(None).unwrap().into()), None) }.unwrap();
+        let theme = Config::default().active_theme().clone();
+        let mut names = buttons::AppNames::default();
+        let items: Vec<Item> = crate::taskbar::winwatch::task_handles().into_iter().map(|h| {
+            let t = crate::taskbar::winwatch::describe(HWND(h as *mut _));
+            Item { hwnd: h, title: "a window".into(), app: t.as_ref().map(|t| names.of(t)).unwrap_or_default(), minimised: crate::taskbar::winwatch::is_minimised(h), window: t }
+        }).collect();
+        println!("{} windows", items.len());
+        let view = View { front: items.first().map_or(0, |i| i.hwnd), items, ..View::default() };
+        let (known, text) = (HashMap::new(), TextCache::default());
+        for round in 0..4 {
+            let t = Instant::now();
+            let lap = |what: &str, t: Instant| println!("  {what} {:.1} ms", t.elapsed().as_secs_f32() * 1000.0);
+            println!("round {round}");
+            let pictures: Vec<_> = view.items.iter().map(|w| picture_of(hwnd, w)).collect();
+            lap("pictures", t);
+            drop(pictures);
+            let t = Instant::now();
+            let mut v = IslandVisual::new(&dev, hwnd).unwrap();
+            lap("visual", t);
+            let t = Instant::now();
+            v.set_theme(&dense(&theme)).unwrap();
+            lap("theme", t);
+            let t = Instant::now();
+            v.resize_content(&dev, 1500.0, 400.0).unwrap();
+            lap("surface", t);
+            let t = Instant::now();
+            v.set_lens(Vector2 { x: 1500.0, y: 400.0 }, 20.0).unwrap();
+            lap("lens", t);
+            drop(v);
+            let t = Instant::now();
+            let mut s = Shown::open(hwnd, &dev, &theme, 1.0, &view).unwrap();
+            lap("OPEN", t);
+            let t = Instant::now();
+            s.take(view.clone(), true);
+            lap("take", t);
+            assert!(t.elapsed().as_millis() < 30, "opening is held up");
+            let t = Instant::now();
+            s.draw(&known, &dev, &text, &theme).unwrap();
+            lap("draw", t);
+            let t = Instant::now();
+            for _ in 0..20 {
+                s.draw(&known, &dev, &text, &theme).unwrap();
+            }
+            lap("20 more draws", t);
+            let t = Instant::now();
+            drop(s);
+            lap("gone", t);
+        }
+        unsafe { DestroyWindow(hwnd) }.unwrap();
     }
 
     #[test]

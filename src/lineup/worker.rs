@@ -290,7 +290,14 @@ fn on_message(line: &Line, world: &impl World, choice: &mut Option<Choice>, msg:
                 c.due = Some(c.began + GLIMPSE);
             }
             (Some(Say::Commit), Some(_)) => switch(line, world, choice),
-            (Some(Say::Step { back, held }), Some(c)) => c.go(world, order::step(c.chosen, c.left.len(), back, held)),
+            (Some(Say::Step { back, held }), Some(c)) => {
+                let (to, was) = (order::step(c.chosen, c.left.len(), back, held), c.chosen);
+                c.steps += if back { -1 } else { 1 };
+                c.go(world, to);
+                if c.swipe && to == was {
+                    c.tell(world);
+                }
+            }
             (Some(Say::Key { vk, scan, shift }), Some(c)) => match vk {
                 VK_ESCAPE if !c.typed.is_empty() => c.type_in(world, |t| t.clear()),
                 VK_ESCAPE => leave(line, world, choice),
@@ -365,6 +372,8 @@ struct Choice {
     number: u32,
     /// Fingers on the touchpad hold it open, not Alt.
     swipe: bool,
+    /// See `View::steps`.
+    steps: i32,
     /// The fingers were lifted; it switches then.
     due: Option<Instant>,
     /// Every window, by last use.
@@ -401,6 +410,7 @@ impl Choice {
         Some(Choice {
             number,
             swipe: false,
+            steps: 0,
             due: None,
             left: (0..all.len()).collect(),
             chosen: order::first(all.len(), one_in_front, back),
@@ -510,9 +520,13 @@ impl Choice {
 
     /// The window draws what is chosen now.
     fn tell(&self, world: &impl World) {
+        if self.swipe {
+            super::ROOM[0].store(self.chosen > 0, Ordering::Release);
+            super::ROOM[1].store(self.chosen + 1 < self.left.len(), Ordering::Release);
+        }
         if self.asked.is_some() {
             let items = self.left.iter().map(|i| self.all[*i].clone()).collect();
-            world.publish(Some(View { items, chosen: self.chosen, typed: self.typed.clone(), front: self.front, from: self.from() }));
+            world.publish(Some(View { items, chosen: self.chosen, typed: self.typed.clone(), front: self.front, from: self.from(), steps: self.swipe.then_some(self.steps) }));
         }
     }
 }
