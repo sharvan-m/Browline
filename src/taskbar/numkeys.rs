@@ -96,6 +96,11 @@ impl Drop for WinA {
     }
 }
 
+/// A press of Win+A just now, on the clock the notch opens and closes by.
+pub fn win_a_now() -> AppEvent {
+    AppEvent::WinA(crate::ui::press::now())
+}
+
 /// What becomes of a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fate {
@@ -213,7 +218,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
                 Fate::WinA => {
                     press_nothing();
                     if let Some(to) = to {
-                        to.send(AppEvent::WinA(crate::ui::glide::now_ms()));
+                        to.send(win_a_now());
                     }
                     return LRESULT(1);
                 }

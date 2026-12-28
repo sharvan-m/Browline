@@ -1272,7 +1272,7 @@ impl App {
     }
 
     fn now_ms() -> u64 {
-        unsafe { GetTickCount64() }
+        crate::ui::press::now()
     }
 
     /// Queues a popup and shows it unless the island is open, hidden or paused.
@@ -4219,6 +4219,19 @@ mod tests {
                 wait(250);
             }
         }
+        // Win+A, again and again, also after the notch closed by itself.
+        for (i, open) in [true, false, true, false, true].into_iter().enumerate() {
+            app().tx.send(taskbar::numkeys::win_a_now());
+            wait(300);
+            assert_eq!(app().open_tab(), open.then_some(PanelId::Controls), "press {i}");
+        }
+        app().collapse();
+        wait(300);
+        app().tx.send(taskbar::numkeys::win_a_now());
+        wait(300);
+        assert_eq!(app().open_tab(), Some(PanelId::Controls), "after it closed by itself");
+        app().collapse();
+        wait(600);
         // Clicks that all waited while something held the app up.
         let send = |ago: u64| app().tx.send(AppEvent::OpenControls(Click { at: App::now_ms() - ago, from: RectI::default() }));
         for clicks in [&[3_000u64, 1_000][..], &[3_000, 2_000, 1_000], &[300, 100]] {

@@ -55,6 +55,11 @@ impl<T: Copy + PartialEq> Turns<T> {
     }
 }
 
+/// Now, on the clock presses are compared by (ms since the PC started).
+pub fn now() -> u64 {
+    unsafe { GetTickCount64() }
+}
+
 /// Windows' double-click time (ms).
 pub fn double_click_ms() -> u64 {
     u64::from(unsafe { GetDoubleClickTime() })
