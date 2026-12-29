@@ -163,9 +163,29 @@ pub fn battery_of(address: &str) -> Option<u8> {
     reported().into_iter().find(|(id, n)| *n <= 100 && address_in_path(address, id)).map(|(_, n)| n)
 }
 
+/// Phones and computers, by a classic device's class.
+fn is_phone_or_pc(class: u32) -> bool {
+    matches!((class >> 8) & 0x1F, 1 | 2)
+}
+
+/// Whether an LE link is only the quiet one a phone or computer keeps up by
+/// itself (Phone Link, Dynamic lock): Windows can hold it for hours while
+/// the device isn't connected in anyone's eyes, and nothing here ends it.
+/// `looks`: what it says it looks like, 0 when that isn't known.
+fn is_background(address: &str, name: &str, looks: u16, paired: &[(String, String, bool, u32)]) -> bool {
+    matches!(looks >> 6, 1 | 2) || paired.iter().any(|(a, n, _, class)| is_phone_or_pc(*class) && (a.eq_ignore_ascii_case(address) || n == name))
+}
+
+/// The same for an LE device that has just come.
+pub fn comes_quietly(id: &str, name: &str) -> bool {
+    id.starts_with("BluetoothLE#") && is_background(address_of_id(id).unwrap_or(""), name, 0, &paired())
+}
+
 /// Every connected device, classic and LE, each address once.
 pub fn connected_devices() -> Vec<Device> {
-    let mut on: Vec<Device> = paired()
+    let all = paired();
+    let mut on: Vec<Device> = all
+        .clone()
         .into_iter()
         .filter(|d| d.2)
         .map(|(address, name, _, class)| Device { address, name, kind: Kind::of_class(class), percent: None })
@@ -181,7 +201,11 @@ pub fn connected_devices() -> Vec<Device> {
         }
         let looks = d.Properties().and_then(|p| p.Lookup(&HSTRING::from(LOOKS_LIKE))).ok();
         let looks = looks.and_then(|v| windows::core::Interface::cast::<windows::Foundation::IPropertyValue>(&v).ok()?.GetUInt16().ok());
-        on.push(Device { address, name, kind: Kind::of_appearance(looks.unwrap_or(0)), percent: None });
+        let looks = looks.unwrap_or(0);
+        if is_background(&address, &name, looks, &all) {
+            continue;
+        }
+        on.push(Device { address, name, kind: Kind::of_appearance(looks), percent: None });
     }
     on
 }
@@ -257,6 +281,36 @@ mod tests {
         assert!(!address_in_path("00:11:22:33:44:55", path));
         let usb = r"\\?\USB#VID_1234&PID_5678&MI_00#A1B2C3D4E5F6#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\global";
         assert!(!address_in_path("a1:b2:c3:d4:e5:f6", usb));
+    }
+
+    #[test]
+    fn a_phones_quiet_link_is_no_connection() {
+        let (phone, buds, me) = ("a1:b2:c3:d4:e5:f6", "00:00:00:00:00:02", "00:00:00:00:00:03");
+        let paired = [(phone.to_string(), "Phone".to_string(), false, 0x5A020C), (buds.into(), "Buds".into(), false, 0x240404), (me.into(), "PC".into(), true, 0x2A010C)];
+        assert!(is_background(phone, "Phone", 0, &paired));
+        assert!(is_background("11:22:33:44:55:66", "Phone", 0, &paired), "phones use another address there");
+        assert!(is_background("A1:B2:C3:D4:E5:F6", "Renamed", 0, &paired) && is_background(me, "PC", 0, &paired));
+        assert!(!is_background(buds, "Buds", 0, &paired), "LE Audio is a real connection");
+        assert!(!is_background("11:22:33:44:55:66", "Mouse", 962, &paired));
+        // Paired only that way: it says itself what it is.
+        assert!(is_background("11:22:33:44:55:66", "Other phone", 64, &[]) && !is_background("11:22:33:44:55:66", "Mouse", 962, &[]));
+    }
+
+    /// Counts only.
+    #[test]
+    #[ignore = "reads this PC's Bluetooth"]
+    fn live_quiet_links_are_left_out() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        let le = BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Connected).unwrap();
+        let ids: Vec<_> = aep_find(&le.to_string_lossy(), &[]).iter().map(|d| (d.Id().unwrap().to_string_lossy(), d.Name().unwrap().to_string_lossy())).collect();
+        let le = BluetoothLEDevice::GetDeviceSelectorFromPairingState(true).unwrap();
+        for d in aep_find(&le.to_string_lossy(), &[]) {
+            let (id, name) = (d.Id().unwrap().to_string_lossy(), d.Name().unwrap().to_string_lossy());
+            println!("paired LE device, named as a paired classic one: {}, quiet: {}", paired().iter().any(|p| p.1 == name), comes_quietly(&id, &name));
+        }
+        println!("LE links: {}, quiet: {}, said to be connected: {}", ids.len(), ids.iter().filter(|(i, n)| comes_quietly(i, n)).count(), connected_devices().len());
     }
 
     #[test]

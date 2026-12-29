@@ -326,6 +326,9 @@ impl BluetoothWatch {
                     return Ok(());
                 }
                 let id = info.Id().map(|i| i.to_string_lossy()).unwrap_or_default();
+                if bluetooth::comes_quietly(&id, &name) {
+                    return Ok(());
+                }
                 if let Ok(mut m) = known.lock() {
                     m.insert(id.clone(), name.clone());
                 }
