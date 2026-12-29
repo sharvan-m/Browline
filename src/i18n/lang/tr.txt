@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A “Ayarla” bölümünü açar
 Off: Win+A opens Windows' quick settings again	Kapalı: Win+A yine Windows'un hızlı ayarlarını açar
 Three-finger swipe	Üç parmakla kaydırma
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Seçmek için sola veya sağa kaydır, geçmek için kaldır. Windows'taki gibi aşağısı masaüstünü, yukarısı Görev Görünümü'nü gösterir
+For every time Browline shows, on the dock too	Browline'ın gösterdiği her saat için, dock'ta da
+Time format	Saat biçimi

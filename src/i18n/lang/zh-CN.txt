@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A 打开“调节”
 Off: Win+A opens Windows' quick settings again	关闭：Win+A 重新打开 Windows 的快速设置
 Three-finger swipe	三指滑动
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	左右滑动选择，抬起切换。与 Windows 一样，向下显示桌面，向上显示任务视图
+For every time Browline shows, on the dock too	适用于 Browline 显示的所有时间，包括程序坞
+Time format	时间格式

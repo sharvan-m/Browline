@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A で「調整」を開く
 Off: Win+A opens Windows' quick settings again	オフ: Win+A は再び Windows のクイック設定を開きます
 Three-finger swipe	3 本指スワイプ
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	左右に滑らせて選び、離すと切り替わります。Windows と同じく、下でデスクトップ、上でタスク ビューを表示します
+For every time Browline shows, on the dock too	Browline が表示するすべての時刻（ドックも含む）
+Time format	時刻の形式

@@ -132,6 +132,19 @@ pub enum Idle {
     Hidden,
 }
 
+/// "1:47 PM" or "13:47".
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+pub enum Hours {
+    /// As Windows' own clock.
+    #[default]
+    #[serde(rename = "windows")]
+    Windows,
+    #[serde(rename = "12")]
+    Twelve,
+    #[serde(rename = "24")]
+    TwentyFour,
+}
+
 /// What stands beside the time on the closed island's clock.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -197,6 +210,8 @@ pub struct General {
     /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
     /// follows Windows too.
     pub language: String,
+    /// How every time of day is written.
+    pub hours: Hours,
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
     pub windows_accent: bool,
@@ -204,7 +219,7 @@ pub struct General {
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: false, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
+        Self { start_with_windows: false, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), hours: Hours::Windows, windows_accent: false }
     }
 }
 

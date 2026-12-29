@@ -5,9 +5,52 @@ use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FOR
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{PCWSTR, w};
 
-use crate::config::ClockDate;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use crate::config::{ClockDate, Hours};
 
 const MINUTE_MS: u32 = 60_000;
+
+/// The chosen `Hours`, for whoever writes a time.
+static HOURS: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_hours(h: Hours) {
+    HOURS.store(h as u8, Ordering::Relaxed);
+}
+
+/// How much of a time is written.
+#[derive(Clone, Copy)]
+enum Part {
+    /// "1:47 PM"
+    Full,
+    /// "1:47", as Windows does where it is narrow.
+    Bare,
+    /// "1 PM"
+    Hour,
+}
+
+/// `at` (now if none), in the user's format or the chosen one.
+fn write_time(at: Option<&SYSTEMTIME>, part: Part, hours: u8) -> String {
+    let none = TIME_FORMAT_FLAGS(0);
+    let (flags, picture) = match (hours, part) {
+        (1, Part::Full) => (none, w!("h:mm tt")),
+        (1, Part::Bare) => (none, w!("h:mm")),
+        (1, Part::Hour) => (none, w!("h tt")),
+        (2, Part::Hour) => (none, w!("HH")),
+        (2, _) => (none, w!("HH:mm")),
+        (_, Part::Full) => (TIME_NOSECONDS, PCWSTR::null()),
+        (_, Part::Bare) => (TIME_NOSECONDS | TIME_NOTIMEMARKER, PCWSTR::null()),
+        (_, Part::Hour) => (TIME_NOMINUTESORSECONDS, PCWSTR::null()),
+    };
+    let mut buf = [0u16; 64];
+    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), flags, at.map(std::ptr::from_ref), picture, Some(&mut buf)) };
+    // Some languages have no word for AM and PM.
+    wide_to_string(&buf, n).trim_end().to_string()
+}
+
+fn time_text(at: Option<&SYSTEMTIME>, part: Part) -> String {
+    write_time(at, part, HOURS.load(Ordering::Relaxed))
+}
 
 /// Milliseconds from `sec:ms` past the minute to the next minute (1..=60000).
 pub fn ms_to_next_minute(sec: u16, ms: u16) -> u32 {
@@ -23,29 +66,25 @@ pub fn delay_now() -> u32 {
 
 /// (time, date) in the user's own formats, e.g. ("8:45 PM", "12/6/2026").
 pub fn clock_text() -> (String, String) {
-    (time_text(TIME_NOSECONDS), date_text())
+    (time_text(None, Part::Full), date_text())
 }
 
 /// The narrow bar's clock, as Windows shows it there: ("8:45", "12/6").
 pub fn clock_text_short() -> (String, String) {
     let year = unsafe { GetLocalTime() }.wYear;
-    (time_text(TIME_NOSECONDS | TIME_NOTIMEMARKER), strip_year(&date_text(), year))
+    (time_text(None, Part::Bare), strip_year(&date_text(), year))
 }
 
 /// A time of day (minutes from midnight) in the user's format.
 pub fn time_of(minute: u16) -> String {
     let t = SYSTEMTIME { wHour: minute / 60 % 24, wMinute: minute % 60, ..Default::default() };
-    let mut buf = [0u16; 64];
-    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
-    wide_to_string(&buf, n)
+    time_text(Some(&t), Part::Full)
 }
 
 /// A whole hour as short as the user's format allows ("14", "2 PM").
 pub fn hour_of(hour: u8) -> String {
     let t = SYSTEMTIME { wHour: u16::from(hour % 24), ..Default::default() };
-    let mut buf = [0u16; 32];
-    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOMINUTESORSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
-    wide_to_string(&buf, n)
+    time_text(Some(&t), Part::Hour)
 }
 
 /// A day's short name in the user's language ("Mon").
@@ -57,12 +96,6 @@ pub fn weekday_of(year: u16, month: u16, day: u16) -> String {
 }
 
 // A null locale name is LOCALE_NAME_USER_DEFAULT.
-fn time_text(flags: TIME_FORMAT_FLAGS) -> String {
-    let mut buf = [0u16; 64];
-    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), flags, None, PCWSTR::null(), Some(&mut buf)) };
-    wide_to_string(&buf, n)
-}
-
 fn date_text() -> String {
     let mut buf = [0u16; 64];
     let n = unsafe { GetDateFormatEx(PCWSTR::null(), DATE_SHORTDATE, None, PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
@@ -137,6 +170,18 @@ fn wide_to_string(buf: &[u16], n: i32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_time_is_written_with_the_chosen_hours() {
+        let at = |h, m| SYSTEMTIME { wHour: h, wMinute: m, ..Default::default() };
+        let two = |t: &SYSTEMTIME, hours| [Part::Full, Part::Bare, Part::Hour].map(|p| write_time(Some(t), p, hours));
+        let [full, bare, hour] = two(&at(13, 47), Hours::Twelve as u8);
+        assert!(full.starts_with("1:47") && bare == "1:47" && hour.starts_with('1') && !hour.contains("13"), "{full} {bare} {hour}");
+        assert!(write_time(Some(&at(0, 5)), Part::Full, Hours::Twelve as u8).starts_with("12:05"));
+        assert_eq!(two(&at(13, 47), Hours::TwentyFour as u8), ["13:47", "13:47", "13"]);
+        assert_eq!(two(&at(9, 5), Hours::TwentyFour as u8), ["09:05", "09:05", "09"]);
+        assert!(two(&at(13, 47), Hours::Windows as u8).iter().all(|t| !t.is_empty()));
+    }
 
     #[test]
     fn next_minute_delay_counts_to_the_top_of_the_minute() {

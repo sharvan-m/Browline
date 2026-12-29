@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A से “समायोजित करें” ख�
 Off: Win+A opens Windows' quick settings again	बंद: Win+A फिर से Windows की त्वरित सेटिंग खोलता है
 Three-finger swipe	तीन उंगलियों से स्वाइप
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	चुनने के लिए बाएँ या दाएँ सरकाएँ, बदलने के लिए उठाएँ। नीचे सरकाने पर डेस्कटॉप और ऊपर सरकाने पर टास्क व्यू दिखता है, जैसे Windows में
+For every time Browline shows, on the dock too	Browline में दिखने वाले हर समय के लिए, डॉक पर भी
+Time format	समय का प्रारूप

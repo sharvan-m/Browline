@@ -1028,3 +1028,5 @@ Win+A opens Adjust	Win+A פותח את ״כוונון״
 Off: Win+A opens Windows' quick settings again	כבוי: Win+A פותח שוב את ההגדרות המהירות של Windows
 Three-finger swipe	החלקה בשלוש אצבעות
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	מחליקים שמאלה או ימינה כדי לבחור, מרימים כדי לעבור. למטה מציג את שולחן העבודה ולמעלה את תצוגת המשימות, כמו ב-Windows
+For every time Browline shows, on the dock too	לכל שעה ש-Browline מציג, גם בסרגל
+Time format	תבנית שעה

@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A ouvre « Régler »
 Off: Win+A opens Windows' quick settings again	Désactivé : Win+A ouvre de nouveau les paramètres rapides de Windows
 Three-finger swipe	Balayage à trois doigts
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Glissez à gauche ou à droite pour choisir, levez pour changer. Vers le bas : le bureau ; vers le haut : la vue des tâches, comme dans Windows
+For every time Browline shows, on the dock too	Pour toutes les heures affichées par Browline, aussi sur le dock
+Time format	Format de l’heure

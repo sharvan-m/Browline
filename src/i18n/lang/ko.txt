@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A로 ‘조절’ 열기
 Off: Win+A opens Windows' quick settings again	끔: Win+A가 다시 Windows의 빠른 설정을 엽니다
 Three-finger swipe	세 손가락 살짝 밀기
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	왼쪽이나 오른쪽으로 밀어서 고르고 떼면 전환됩니다. Windows처럼 아래로 밀면 바탕 화면, 위로 밀면 작업 보기가 나타납니다
+For every time Browline shows, on the dock too	Browline에 표시되는 모든 시간에 적용되며 독에도 적용됩니다
+Time format	시간 형식

@@ -1054,6 +1054,7 @@ impl Win {
     fn save(&mut self, saved: std::result::Result<(Config, Before), SaveError>) {
         match saved {
             Ok((c, before)) => {
+                crate::taskbar::clock::set_hours(c.general.hours);
                 // The words change at once; the island follows when it reads the file.
                 if crate::i18n::apply(&c.general.language) {
                     self.retitle();

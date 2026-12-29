@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A открывает «Настроить»
 Off: Win+A opens Windows' quick settings again	Выкл.: Win+A снова открывает быстрые настройки Windows
 Three-finger swipe	Жест тремя пальцами
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Ведите влево или вправо, чтобы выбрать, отпустите, чтобы перейти. Вниз — рабочий стол, вверх — представление задач, как в Windows
+For every time Browline shows, on the dock too	Для любого времени в Browline, и на панели тоже
+Time format	Формат времени

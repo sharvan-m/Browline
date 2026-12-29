@@ -131,6 +131,7 @@ fn run() -> Result<()> {
         // A run that ended without restoring Windows' taskbar left a marker.
         // With the dock on, it takes over the taskbar as it is, still hidden.
         let (cfg, cfg_err) = app::load_startup_config();
+        taskbar::clock::set_hours(cfg.general.hours);
         if !taskbar::takes_over(&cfg.taskbar) {
             taskbar::explorer::recover_at_startup();
         }

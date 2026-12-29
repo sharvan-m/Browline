@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A öffnet „Einstellen“
 Off: Win+A opens Windows' quick settings again	Aus: Win+A öffnet wieder die Schnelleinstellungen von Windows
 Three-finger swipe	Wischen mit drei Fingern
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Nach links oder rechts schieben wählt, Loslassen wechselt. Nach unten zeigt den Desktop, nach oben die Taskansicht, wie in Windows
+For every time Browline shows, on the dock too	Für jede Uhrzeit in Browline, auch im Dock
+Time format	Zeitformat

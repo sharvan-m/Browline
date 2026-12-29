@@ -1027,3 +1027,5 @@ Win+A opens Adjust	Win+A abre “Ajustar”
 Off: Win+A opens Windows' quick settings again	Desativado: Win+A volta a abrir as configurações rápidas do Windows
 Three-finger swipe	Deslizar com três dedos
 Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Deslize para a esquerda ou direita para escolher, levante para trocar. Para baixo mostra a área de trabalho e para cima a Visão de Tarefas, como no Windows
+For every time Browline shows, on the dock too	Para todas as horas que o Browline mostra, também no dock
+Time format	Formato de hora

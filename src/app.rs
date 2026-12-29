@@ -2586,6 +2586,7 @@ impl App {
     }
 
     fn apply_config(&mut self) {
+        crate::taskbar::clock::set_hours(self.cfg.current.general.hours);
         // Settings may have switched it already; the words are drawn again below.
         if crate::i18n::apply(&self.cfg.current.general.language) {
             // Changed in the file: an open Settings window follows too.

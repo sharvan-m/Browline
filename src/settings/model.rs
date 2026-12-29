@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, LoadShow, SearchOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, Transparency, VerticalAlign, with_panel, ClockStyle};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, LoadShow, SearchOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Hours, Idle, OpenOn, PANELS, Shape, SortBy, Transparency, VerticalAlign, with_panel, ClockStyle};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -325,6 +325,20 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
+                row(
+                    k!("Time format"),
+                    k!("For every time Browline shows, on the dock too"),
+                    Control::Choice {
+                        table: "general",
+                        key: "hours",
+                        options: &[("windows", k!("Windows")), ("12", "1:47 PM"), ("24", "13:47")],
+                        get: |c| match c.general.hours {
+                            Hours::Windows => "windows",
+                            Hours::Twelve => "12",
+                            Hours::TwentyFour => "24",
+                        },
+                    },
+                ),
                 row(
                     k!("Clock style"),
                     k!("How the closed island writes the time"),
@@ -1009,7 +1023,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..15, 15..16, 16..17]);
         // The Dynamic Island and the theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..7, 7..12, 12..15]);
+        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..6, 6..8, 8..13, 13..16]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
