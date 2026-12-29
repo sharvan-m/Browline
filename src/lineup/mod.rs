@@ -8,7 +8,6 @@
 //! a fullscreen game, nothing drawn, Browline gone) the keys go to Windows,
 //! whose own switcher then answers.
 
-mod home;
 mod keys;
 mod layout;
 mod order;
