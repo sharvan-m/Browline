@@ -60,8 +60,23 @@ use windows::core::{Result, w};
 fn main() {
     if let Err(e) = run() {
         log::debug(&format!("fatal: {e}"));
-        std::process::exit(1);
+        end(1);
     }
+    end(0);
+}
+
+/// Ends the process, once everything is put back. Not the usual way: that
+/// stops the other threads first and then lets go of what is drawn with, and
+/// Intel's graphics driver can wait for ever for a thread of its own that is
+/// gone by then, keeping a whole processor core busy.
+fn end(code: i32) -> ! {
+    use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    unsafe {
+        let _ = TerminateProcess(GetCurrentProcess(), code as u32);
+    }
+    std::process::exit(code)
 }
 
 /// What windows with glass need on their thread. Keep it while they are there.
@@ -94,7 +109,7 @@ fn run() -> Result<()> {
     let exe = std::env::current_exe().unwrap_or_default();
     let args = &args[1.min(args.len())..];
     if let Some(job) = setup::job(&exe, args) {
-        std::process::exit(setup::run(job));
+        end(setup::run(job));
     }
     unsafe {
         let mutex = CreateMutexW(None, true, w!("Local\\Browline.Personal.SingleInstance"))?;
