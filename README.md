@@ -173,10 +173,11 @@ too. Choose one in **Settings, Look**.
 | Alt+Tab, and Alt with the key above Tab | Your windows, and those of one app (when switched on) |
 
 With Browline's Alt+Tab switched on, three fingers on the touchpad open it too: slide
-to choose, lift to switch. Windows' own three-finger swipes are switched off for that
-time, also those up and down, and put back as they were when you switch this off in
-**Settings, Recent apps** or quit Browline. Should Browline ever freeze, Windows has them
-back after a few seconds.
+left or right to choose, lift to switch. Down shows the desktop, and up brings your windows
+back or opens Task View, as in Windows. Windows' own three-finger swipes are switched off
+for that time and put back as they were when you switch this off in **Settings, Recent
+apps** or quit Browline. Should Browline ever freeze, Windows has them back after a few
+seconds.
 
 You can change or switch off the Find and screenshot keys in Settings, and give Win+A
 back to Windows.

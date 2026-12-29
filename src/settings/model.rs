@@ -649,7 +649,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("One app's windows"), k!("Alt and the key above Tab"), toggle("recent", "same_app", |c| c.recent.same_app)),
                 row(
                     k!("Three-finger swipe"),
-                    k!("Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down"),
+                    k!("Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows"),
                     toggle("recent", "swipe", |c| c.recent.swipe),
                 ),
             ],

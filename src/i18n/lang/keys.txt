@@ -680,7 +680,7 @@ Sign-in options
 Simple
 Size
 Slide away
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows
 Slowed down
 Small jobs that Browline does by itself, each time something happens
 Snow

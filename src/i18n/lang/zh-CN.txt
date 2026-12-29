@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A 打开“调节”
 Off: Win+A opens Windows' quick settings again	关闭：Win+A 重新打开 Windows 的快速设置
 Three-finger swipe	三指滑动
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	滑动选择，抬起切换。在此期间 Windows 自己的三指滑动会关闭，包括上下滑动
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	左右滑动选择，抬起切换。与 Windows 一样，向下显示桌面，向上显示任务视图

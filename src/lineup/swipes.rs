@@ -232,6 +232,15 @@ pub fn taken() -> bool {
     setting(SWIPES) == Some(0) && matches!(Pc.note(), Some(Note::Was(_)))
 }
 
+/// What Windows' setting was, where we switched it off (inner None: never
+/// chosen).
+pub fn was() -> Option<Option<u32>> {
+    match Pc.note() {
+        Some(Note::Was(v)) => Some(v),
+        _ => None,
+    }
+}
+
 /// While Windows ends: it reads the setting again at the next start.
 pub fn give_back_quietly() {
     alone(|| give_back_to(&Pc));

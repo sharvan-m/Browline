@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A ouvre « Régler »
 Off: Win+A opens Windows' quick settings again	Désactivé : Win+A ouvre de nouveau les paramètres rapides de Windows
 Three-finger swipe	Balayage à trois doigts
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Glissez pour choisir, levez pour changer. Les balayages à trois doigts de Windows sont désactivés pendant ce temps, aussi vers le haut et le bas
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Glissez à gauche ou à droite pour choisir, levez pour changer. Vers le bas : le bureau ; vers le haut : la vue des tâches, comme dans Windows

@@ -1,7 +1,8 @@
 //! Three fingers on the touchpad open the switcher: sliding on chooses,
 //! lifting them switches. Windows' own three-finger swipes rest meanwhile
 //! (see `swipes`). Where they are on all the same, nothing is taken here, so
-//! there are never two switchers.
+//! there are never two switchers. Windows has one setting for all four ways,
+//! so what its swipes down and up did is done here (see `home`).
 //!
 //! A thread of its own hears the touchpad (raw input), and only while a
 //! swipe is ours: otherwise it sleeps until the settings change.
@@ -36,22 +37,43 @@ use super::swipes::{self, KEY, setting};
 use crate::log;
 use crate::ui::glide::now_ms;
 
-/// Which three-finger swipes Windows leaves alone.
+/// Which three-finger swipes are ours.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Ways {
+    /// Set to nothing in Windows: they open the switcher.
     sideways: bool,
+    /// Windows showed the desktop and Task View for them until we switched
+    /// its swipes off.
     up: bool,
+    down: bool,
 }
 
-/// `get` reads one of the touchpad's settings; 0 is "Nothing".
-fn ways(get: impl Fn(PCWSTR) -> Option<u32>) -> Ways {
+/// Windows' choices for all four ways: its usual ones, and with virtual
+/// desktops to the sides. Both have Task View up and the desktop down.
+const APPS: u32 = 1;
+const DESKTOPS: u32 = 2;
+/// Each way has its own.
+const EACH: u32 = 0xFFFF;
+const TASK_VIEW: u32 = 2;
+const DESKTOP: u32 = 3;
+
+/// `get` reads one of the touchpad's settings; 0 is "Nothing". `was`: what
+/// the one for all was before we switched it off, if we did.
+fn ways(get: impl Fn(PCWSTR) -> Option<u32>, was: Option<Option<u32>>) -> Ways {
     let nothing = |v| get(v) == Some(0);
     let none = nothing(w!("ThreeFingerSlideEnabled"));
-    Ways { sideways: none || nothing(w!("ThreeFingerLeft")) && nothing(w!("ThreeFingerRight")), up: none || nothing(w!("ThreeFingerUp")) }
+    let (up, down) = match was.filter(|_| none) {
+        Some(None | Some(APPS | DESKTOPS)) => (true, true),
+        Some(Some(EACH)) => (get(w!("ThreeFingerUp")) == Some(TASK_VIEW), get(w!("ThreeFingerDown")) == Some(DESKTOP)),
+        _ => (false, false),
+    };
+    Ways { sideways: none || nothing(w!("ThreeFingerLeft")) && nothing(w!("ThreeFingerRight")), up, down }
 }
 
 /// This far (of the pad's width) and it is a swipe.
 const OPENS: f32 = 0.03;
+/// Down or up it takes more: three fingers often sink a little.
+const TURNS_UP: f32 = 0.05;
 /// From one window to the next.
 const STEP: f32 = 0.055;
 /// So much of a step, and the next one is chosen. More than half: resting
@@ -71,6 +93,8 @@ enum Out {
     /// The fingers were lifted.
     Commit,
     Cancel,
+    Down,
+    Up,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -126,14 +150,19 @@ impl Track {
             (Track::Three(sx, sy), 3) => {
                 let (dx, dy) = (x - sx, y - sy);
                 let sideways = dx.abs() > dy.abs();
-                if dx.abs().max(dy.abs()) < OPENS {
+                if dx.abs().max(dy.abs()) < if sideways { OPENS } else { TURNS_UP } {
                     return None;
                 }
-                if sideways && ways.sideways || !sideways && dy < 0.0 && ways.up {
+                if sideways && ways.sideways {
                     *self = Track::Open(x);
-                    return Some(Out::Open { back: sideways && dx < 0.0 });
+                    return Some(Out::Open { back: dx < 0.0 });
                 }
                 *self = Track::Over;
+                return match (sideways, dy < 0.0) {
+                    (false, true) if ways.up => Some(Out::Up),
+                    (false, false) if ways.down => Some(Out::Down),
+                    _ => None,
+                };
             }
             (Track::Open(at), 3) => {
                 let d = x - at;
@@ -274,6 +303,8 @@ struct Ear {
     opened: u64,
     steps: i32,
     ways: Ways,
+    /// The last swipe down showed the desktop.
+    home: bool,
     /// (count said, touching in this report) -> how often; and frames.
     #[cfg(test)]
     heard: std::collections::BTreeMap<(&'static str, usize, usize), usize>,
@@ -344,6 +375,8 @@ impl Ear {
                 Out::Step { .. } => "step",
                 Out::Commit => "commit",
                 Out::Cancel => "cancel",
+                Out::Down => "down",
+                Out::Up => "up",
             };
             *self.heard.entry((what, 0, 0)).or_default() += 1;
         }
@@ -355,9 +388,16 @@ impl Ear {
             self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe { back }, now_ms()) };
             return;
         }
+        if matches!(o, Out::Down | Out::Up) {
+            // The live test only counts them.
+            if !cfg!(test) {
+                super::home::swiped(o == Out::Down, &mut self.home);
+            }
+            return;
+        }
         let Some(n) = self.choice else { return };
         match o {
-            Out::Open { .. } => {}
+            Out::Open { .. } | Out::Down | Out::Up => {}
             Out::Step { back } => LINE.tell(Say::Step { back, held: true }, n, now_ms()),
             Out::Commit => {
                 self.choice = None;
@@ -506,7 +546,7 @@ fn run(ready: &Sender<u32>) {
                 let _ = unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, Some(changed), true) };
                 swipes::look();
                 // Not before Windows is sure to leave them alone.
-                ear.ways = if tries.settled { ways(setting) } else { Ways::default() };
+                ear.ways = if tries.settled { ways(setting, swipes::was()) } else { Ways::default() };
                 let want = ear.ways != Ways::default();
                 if want != hears {
                     hears = want;
@@ -550,7 +590,8 @@ fn run(ready: &Sender<u32>) {
 mod tests {
     use super::*;
 
-    const ALL: Ways = Ways { sideways: true, up: true };
+    const ALL: Ways = Ways { sideways: true, up: true, down: true };
+    const SIDES: Ways = Ways { sideways: true, up: false, down: false };
 
     /// The middle of three fingers goes along `path`; then they are lifted.
     fn swipe(path: &[(f32, f32)], ways: Ways) -> Vec<Out> {
@@ -568,9 +609,18 @@ mod tests {
         assert_eq!(swipe(&[(0.3, 0.3), (0.335, 0.3), (0.36, 0.3)], ALL), [Out::Open { back: false }, Out::Commit], "a short swipe is a quick Alt+Tab");
         let far = [(0.3, 0.3), (0.37, 0.3), (0.47, 0.3), (0.57, 0.3), (0.4, 0.3)];
         assert_eq!(swipe(&far, ALL), [Out::Open { back: false }, Out::Step { back: false }, Out::Step { back: false }, Out::Step { back: true }, Out::Commit]);
-        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.3)], ALL), [Out::Open { back: false }, Out::Commit], "up as well");
         let left = [(0.6, 0.3), (0.56, 0.3), (0.5, 0.3)];
         assert_eq!(swipe(&left, ALL), [Out::Open { back: true }, Out::Step { back: true }, Out::Commit], "to the left it goes the other way");
+    }
+
+    #[test]
+    fn down_and_up_are_said_once_and_never_open_the_switcher() {
+        assert_eq!(swipe(&[(0.5, 0.2), (0.5, 0.23), (0.5, 0.26), (0.5, 0.5), (0.8, 0.5)], ALL), [Out::Down], "whatever comes after");
+        assert_eq!(swipe(&[(0.5, 0.4), (0.51, 0.3), (0.5, 0.1), (0.5, 0.4)], ALL), [Out::Up]);
+        // A little down first is still a swipe to the side.
+        assert_eq!(swipe(&[(0.5, 0.2), (0.5, 0.24), (0.55, 0.24)], ALL), [Out::Open { back: false }, Out::Commit]);
+        assert_eq!(swipe(&[(0.5, 0.2), (0.5, 0.5)], SIDES), []);
+        assert_eq!(swipe(&[(0.5, 0.5), (0.5, 0.2)], SIDES), []);
     }
 
     /// Where the fingers are never jumps, step or no step.
@@ -600,9 +650,7 @@ mod tests {
 
     #[test]
     fn what_windows_answers_and_every_other_touch_is_left_alone() {
-        assert_eq!(swipe(&[(0.3, 0.3), (0.5, 0.3)], Ways { up: true, sideways: false }), []);
-        assert_eq!(swipe(&[(0.5, 0.4), (0.5, 0.2)], Ways { up: false, sideways: true }), []);
-        assert_eq!(swipe(&[(0.5, 0.2), (0.5, 0.4), (0.8, 0.4)], ALL), [], "down, whatever comes after");
+        assert_eq!(swipe(&[(0.3, 0.3), (0.5, 0.3)], Ways { sideways: false, ..ALL }), []);
         assert_eq!(swipe(&[(0.5, 0.3), (0.52, 0.31)], ALL), [], "a tap");
         let mut t = Track::default();
         assert!([(1, 0.1), (2, 0.2), (2, 0.8), (4, 0.2), (4, 0.7), (3, 0.1), (0, 0.0)].iter().all(|(n, x)| t.feed(*n, *x, 0.3, ALL).is_none()), "scrolling, four fingers");
@@ -646,12 +694,23 @@ mod tests {
 
     #[test]
     fn only_a_swipe_set_to_nothing_is_ours() {
-        let with = |set: &'static [(&'static str, u32)]| ways(move |n| set.iter().find(|s| s.0 == unsafe { n.to_string() }.unwrap()).map(|s| s.1));
-        assert_eq!(with(&[]), Ways::default(), "Windows' usual ones");
-        assert_eq!(with(&[("ThreeFingerSlideEnabled", 1), ("ThreeFingerLeft", 1), ("ThreeFingerRight", 1), ("ThreeFingerUp", 2)]), Ways::default());
-        assert_eq!(with(&[("ThreeFingerSlideEnabled", 0), ("ThreeFingerLeft", 1)]), ALL);
-        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 0), ("ThreeFingerUp", 2)]), Ways { sideways: true, up: false });
-        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 1), ("ThreeFingerUp", 0)]), Ways { sideways: false, up: true });
+        let with = |set: &'static [(&'static str, u32)], was| ways(move |n| set.iter().find(|s| s.0 == unsafe { n.to_string() }.unwrap()).map(|s| s.1), was);
+        assert_eq!(with(&[], None), Ways::default(), "Windows' usual ones");
+        assert_eq!(with(&[("ThreeFingerSlideEnabled", 1), ("ThreeFingerLeft", 1), ("ThreeFingerRight", 1), ("ThreeFingerUp", 2)], None), Ways::default());
+        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 0), ("ThreeFingerUp", 2)], None), SIDES, "up is Windows' own");
+        assert_eq!(with(&[("ThreeFingerLeft", 0), ("ThreeFingerRight", 1), ("ThreeFingerUp", 0)], None), Ways::default());
+    }
+
+    #[test]
+    fn down_and_up_do_what_windows_did_for_them() {
+        let with = |up, down, was| ways(move |n| match unsafe { n.to_string() }.unwrap().as_str() { "ThreeFingerSlideEnabled" => Some(0), "ThreeFingerUp" => Some(up), "ThreeFingerDown" => Some(down), _ => None }, was);
+        for usual in [None, Some(1), Some(2)] {
+            assert_eq!(with(9, 9, Some(usual)), ALL);
+        }
+        assert_eq!(with(2, 3, Some(Some(0xFFFF))), ALL);
+        assert_eq!(with(0, 3, Some(Some(0xFFFF))), Ways { up: false, ..ALL }, "one the user had off stays off");
+        assert_eq!(with(2, 3, Some(Some(3))), SIDES, "the volume, or one we don't know");
+        assert_eq!(with(2, 3, None), SIDES, "off by the user's own choice");
     }
 
     /// Listens for `BROWLINE_LISTEN` seconds, without a window, and says how
@@ -689,7 +748,7 @@ mod tests {
             let _ = unsafe { HidP_GetCaps(p.data(), &mut caps) };
             println!("usage {:x}/{:x} {} fingers a report, {} wide, {:.3} high", caps.UsagePage, caps.Usage, p.fingers.len(), p.wide, p.tall * p.wide);
         }
-        println!("{:?}", ways(setting));
+        println!("{:?}", ways(setting, swipes::was()));
         assert!(!pads.is_empty());
     }
 }

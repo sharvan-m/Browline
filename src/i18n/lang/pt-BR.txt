@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A abre “Ajustar”
 Off: Win+A opens Windows' quick settings again	Desativado: Win+A volta a abrir as configurações rápidas do Windows
 Three-finger swipe	Deslizar com três dedos
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Deslize para escolher, levante para trocar. Enquanto isso, os gestos de três dedos do Windows ficam desativados, também para cima e para baixo
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Deslize para a esquerda ou direita para escolher, levante para trocar. Para baixo mostra a área de trabalho e para cima a Visão de Tarefas, como no Windows

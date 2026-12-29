@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A открывает «Настроить»
 Off: Win+A opens Windows' quick settings again	Выкл.: Win+A снова открывает быстрые настройки Windows
 Three-finger swipe	Жест тремя пальцами
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Ведите, чтобы выбрать, отпустите, чтобы перейти. Жесты тремя пальцами Windows на это время выключены, в том числе вверх и вниз
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Ведите влево или вправо, чтобы выбрать, отпустите, чтобы перейти. Вниз — рабочий стол, вверх — представление задач, как в Windows

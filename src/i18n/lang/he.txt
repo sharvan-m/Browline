@@ -1027,4 +1027,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A פותח את ״כוונון״
 Off: Win+A opens Windows' quick settings again	כבוי: Win+A פותח שוב את ההגדרות המהירות של Windows
 Three-finger swipe	החלקה בשלוש אצבעות
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	מחליקים כדי לבחור, מרימים כדי לעבור. בינתיים ההחלקות בשלוש אצבעות של Windows כבויות, גם למעלה ולמטה
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	מחליקים שמאלה או ימינה כדי לבחור, מרימים כדי לעבור. למטה מציג את שולחן העבודה ולמעלה את תצוגת המשימות, כמו ב-Windows

@@ -1026,4 +1026,4 @@ What a click on the network, sound or battery opens: Browline's own panel, the i
 Win+A opens Adjust	Win+A mở “Điều chỉnh”
 Off: Win+A opens Windows' quick settings again	Tắt: Win+A lại mở cài đặt nhanh của Windows
 Three-finger swipe	Vuốt ba ngón
-Slide to choose, lift to switch. Windows' own three-finger swipes are off meanwhile, also up and down	Trượt để chọn, nhấc lên để chuyển. Trong lúc đó, thao tác vuốt ba ngón của Windows bị tắt, cả lên và xuống
+Slide left or right to choose, lift to switch. Down shows the desktop and up Task View, as in Windows	Trượt sang trái hoặc phải để chọn, nhấc lên để chuyển. Vuốt xuống hiện màn hình nền, vuốt lên hiện Chế độ xem tác vụ, như trong Windows
