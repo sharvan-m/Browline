@@ -306,6 +306,9 @@ impl Ear {
                 {
                     *self.heard.entry(("frame", n, 0)).or_default() += 1;
                 }
+                if n >= 3 {
+                    crate::window::calm::keep();
+                }
                 let early = now_ms().saturating_sub(self.opened) < FLICK_MS;
                 self.track.hold(n, x, |back| early || !super::ROOM[usize::from(!back)].load(Ordering::Acquire));
                 let o = self.track.feed(n, x, y);

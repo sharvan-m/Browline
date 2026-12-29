@@ -29,6 +29,7 @@ use crate::events::WM_APP_FOREGROUND;
 use crate::layout::RectI;
 use crate::monitors::{is_desktop, is_fullscreen};
 use crate::taskbar::tasks::counts_as_task;
+use super::calm;
 use crate::taskbar::winwatch::{class_of, facts};
 
 thread_local! {
@@ -42,6 +43,8 @@ thread_local! {
     static LOC_HOOK: Cell<isize> = const { Cell::new(0) };
     static LOC_PID: Cell<u32> = const { Cell::new(0) };
     static MOVED_AT: Cell<u64> = const { Cell::new(0) };
+    /// The desktop was the last to come to the front.
+    static AT_DESKTOP: Cell<bool> = const { Cell::new(false) };
 }
 
 /// A window being dragged says so at every step of the pointer; the app looks
@@ -229,8 +232,13 @@ unsafe extern "system" fn on_event(
 ) {
     if event == EVENT_SYSTEM_FOREGROUND {
         rehook_location_for(Some(hwnd));
+        AT_DESKTOP.set(is_desktop(&class_of(hwnd)));
         post(GONE_OR_COME);
         return;
+    }
+    // The windows come back from the desktop, one after the other.
+    if event == EVENT_SYSTEM_MINIMIZEEND && (AT_DESKTOP.get() || calm::left().is_some()) {
+        calm::keep();
     }
     if event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND {
         post(GONE_OR_COME);

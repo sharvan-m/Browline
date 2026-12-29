@@ -61,7 +61,7 @@ use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
-use crate::window::{foreground, overlay};
+use crate::window::{calm, foreground, overlay};
 
 /// How strong the highlight under the pointer is (alpha of the text colour).
 const HOVER_ALPHA: u8 = 0x1C;
@@ -111,6 +111,8 @@ const TIMER_CONTENT: usize = 20;
 /// Windows says that a window goes before it has gone: looks again very soon,
 /// a few times.
 const TIMER_LOOK: usize = 21;
+/// A swipe is over: what waited for it (see `calm`).
+const TIMER_CALM: usize = 26;
 const LOOK_MS: u32 = 40;
 const QUICK_LOOKS: u32 = 6;
 const GPU_CHECK_MS: u32 = 2000;
@@ -3120,6 +3122,30 @@ impl App {
                 self.finish_shrink();
                 Some(LRESULT(0))
             }
+            WM_APP_FOREGROUND if let Some(ms) = calm::left() => {
+                taskbar::note_desktop();
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_CALM, ms, None);
+                }
+                Some(LRESULT(0))
+            }
+            // Windows' animation is over: what came meanwhile.
+            WM_TIMER if wparam.0 == TIMER_CALM => {
+                unsafe {
+                    match calm::left() {
+                        Some(ms) => {
+                            SetTimer(Some(self.hwnd()), TIMER_CALM, ms, None);
+                        }
+                        None => {
+                            let _ = KillTimer(Some(self.hwnd()), TIMER_CALM);
+                            let _ = PostMessageW(Some(self.hwnd()), WM_APP_FOREGROUND, WPARAM(foreground::GONE_OR_COME), LPARAM(0));
+                        }
+                    }
+                }
+                Some(LRESULT(0))
+            }
+            // The looks from before the swipe wait with it.
+            WM_TIMER if matches!(wparam.0, TIMER_LOOK | TIMER_RECHECK | TIMER_SETTLE) && calm::left().is_some() => Some(LRESULT(0)),
             WM_APP_FOREGROUND => {
                 log::mark("told");
                 // Once more in a moment: some change after they have said so.

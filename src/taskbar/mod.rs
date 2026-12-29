@@ -76,6 +76,7 @@ use windows::core::w;
 use crate::config::{BatteryOpens, Config, SearchOpens, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
 use crate::ui::press;
+use crate::window::calm;
 use crate::events::{AppEvent, Click, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS, WM_APP_FRAME};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
@@ -125,6 +126,8 @@ const TIMER_LOAD: usize = 31;
 const TIMER_TRAY_MENU: usize = 17;
 /// The docks come above other topmost windows once the windows have settled.
 const TIMER_RAISE: usize = 18;
+/// Windows' animation is over: what waited for it.
+const TIMER_CALM: usize = 32;
 /// Longer than Windows takes to bring every window back after Win+D.
 const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
@@ -179,6 +182,7 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
 enum Deferred {
     Sync(Box<Config>, RenderDevice, EventSender),
     Foreground,
+    Desktop,
     /// Is a dock that has gone for a fullscreen app still to stay away?
     Gone,
     Displays,
@@ -228,6 +232,7 @@ thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
     /// True while the host runs; see the module notes.
     static BUSY: Cell<bool> = const { Cell::new(false) };
+    static HELD: RefCell<Vec<Deferred>> = const { RefCell::new(Vec::new()) };
     static QUEUE: RefCell<VecDeque<Deferred>> = const { RefCell::new(VecDeque::new()) };
     /// Whether our bar is replacing Windows' (readable while busy).
     static ENABLED: Cell<bool> = const { Cell::new(false) };
@@ -406,6 +411,7 @@ fn run(job: Deferred) {
     enter(|slot| match job {
         Deferred::Sync(cfg, dev, tx) => sync_slot(slot, &cfg, &dev, &tx),
         Deferred::Foreground => slot.iter_mut().for_each(Host::on_foreground),
+        Deferred::Desktop => slot.iter_mut().for_each(Host::keep_ordinary),
         Deferred::Gone => slot.iter_mut().for_each(Host::look_if_gone),
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
@@ -543,6 +549,14 @@ pub fn on_foreground() {
     run(Deferred::Foreground);
 }
 
+/// During a swipe: the desktop may show only for a moment, and `ontop` has
+/// to know which windows went away for it.
+pub fn note_desktop() {
+    if winwatch::foreground().is_some_and(|f| monitors::is_desktop(&winwatch::class_of(HWND(f as *mut _)))) {
+        run(Deferred::Desktop);
+    }
+}
+
 /// A moment after the windows changed: some leave fullscreen late, and tell
 /// nobody.
 pub fn look_if_gone() {
@@ -574,8 +588,65 @@ pub(super) fn paused() -> bool {
     PAUSED.with(|p| p.get())
 }
 
+/// News of windows that waits until Windows' animation is over (see `calm`):
+/// each only once, and of the ones that came to the front only the last.
+fn hold(held: &mut Vec<Deferred>, news: Deferred) {
+    let front = |d: &Deferred| matches!(d, Deferred::Shell(code, lp) if matches!(tasks::shell_event(*code, *lp), Some(ShellEvent::Activated(_))));
+    let same = |d: &Deferred| match (d, &news) {
+        (Deferred::Shell(a, b), Deferred::Shell(c, e)) => (a, b) == (c, e),
+        (Deferred::Window(a), Deferred::Window(b)) => a == b,
+        _ => false,
+    };
+    let of_front = front(&news);
+    held.retain(|d| !(same(d) || of_front && front(d)));
+    held.push(news);
+}
+
+/// True when the message waits.
+fn wait_for_calm(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
+    let left = calm::left();
+    if left.is_none() && !HELD.with_borrow(Vec::is_empty) {
+        // Before anything newer. Taken out first: they can bring more.
+        for d in HELD.take() {
+            run(d);
+        }
+    }
+    if msg == WM_TIMER && wp.0 == TIMER_CALM {
+        unsafe {
+            match left {
+                Some(ms) => {
+                    SetTimer(Some(hwnd), TIMER_CALM, ms, None);
+                }
+                None => {
+                    let _ = KillTimer(Some(hwnd), TIMER_CALM);
+                }
+            }
+        }
+        return true;
+    }
+    let Some(ms) = left else { return false };
+    // They come again.
+    if msg == WM_TIMER && matches!(wp.0, TIMER_RAISE | TIMER_LOOK) {
+        return true;
+    }
+    let news = match msg {
+        // Windows waits for the answer to this one.
+        m if m != 0 && m == SHELL_MSG.get() && wp.0 as u32 != HSHELL_GETMINRECT => Deferred::Shell(wp.0, lp.0),
+        WM_APP_TASKS => Deferred::Window(wp.0 as isize),
+        _ => return false,
+    };
+    HELD.with_borrow_mut(|h| hold(h, news));
+    unsafe {
+        SetTimer(Some(hwnd), TIMER_CALM, ms, None);
+    }
+    true
+}
+
 /// Window procedure hook for every taskbar window.
 pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+    if wait_for_calm(hwnd, msg, wp, lp) {
+        return Some(LRESULT(0));
+    }
     if BUSY.get() {
         if msg == WM_TIMER && wp.0 == TIMER_CLOCK {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Clock));
@@ -1862,8 +1933,27 @@ mod tests {
     }
 
     #[test]
+    fn during_a_swipe_each_news_waits_once_and_only_the_last_front_counts() {
+        use windows::Win32::UI::WindowsAndMessaging::{HSHELL_REDRAW, HSHELL_WINDOWACTIVATED};
+        let shell = |code: u32, w: isize| Deferred::Shell(code as usize, w);
+        let mut held = Vec::new();
+        for d in [shell(HSHELL_WINDOWACTIVATED, 1), Deferred::Window(1), shell(HSHELL_REDRAW, 1), shell(HSHELL_WINDOWACTIVATED, 2), Deferred::Window(1), Deferred::Window(2), shell(HSHELL_REDRAW, 1)] {
+            hold(&mut held, d);
+        }
+        let told: Vec<_> = held
+            .iter()
+            .map(|d| match d {
+                Deferred::Shell(c, w) => (*c as u32, *w),
+                Deferred::Window(w) => (0, *w),
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(told, [(HSHELL_WINDOWACTIVATED, 2), (0, 1), (0, 2), (HSHELL_REDRAW, 1)]);
+    }
+
+    #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_LOAD, TIMER_TRAY_MENU, TIMER_RAISE, tuck::TIMER_EDGE, tuck::TIMER_AWAY, tuck::TIMER_REST];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_LOAD, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_CALM, tuck::TIMER_EDGE, tuck::TIMER_AWAY, tuck::TIMER_REST];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows,

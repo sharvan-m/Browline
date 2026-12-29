@@ -1,3 +1,4 @@
+pub mod calm;
 pub mod foreground;
 pub mod overlay;
 pub mod tray;
