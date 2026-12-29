@@ -2,14 +2,13 @@
 //! app or the dock, and "more"), the windows flyout, and where a minimised
 //! window animates to.
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::System::Threading::GetCurrentThreadStackLimits;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    IsWindow, KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER,
+    KillTimer, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER,
 };
 
 use super::bar::{BarHit, ICON, TaskCell};
@@ -1181,41 +1180,6 @@ impl Host {
         Some(LRESULT(0))
     }
 
-    /// `HSHELL_GETMINRECT`: a window is minimising; it animates into its
-    /// app's button on the first dock (or into "more").
-    ///
-    /// Any program can send the dock this message with any number as lParam
-    /// (GHSA-grp4-h77j-fgxm), and a forged one looks the same as the real one.
-    /// The real one comes from Windows, which copies SHELLHOOKINFO onto this
-    /// thread's stack above the running code, so a pointer anywhere else is
-    /// refused before it is read or written. One that lands on the stack by
-    /// luck is still only written to when it names a window of the dock's.
-    pub(super) fn min_rect(&self, lp: isize) -> LRESULT {
-        let here = 0u8;
-        let (mut low, mut high) = (0usize, 0usize);
-        unsafe { GetCurrentThreadStackLimits(&mut low, &mut high) };
-        if !minrect_on_our_stack(lp as usize, &here as *const u8 as usize, high) {
-            return LRESULT(0);
-        }
-        let info = lp as *mut SHELLHOOKINFO;
-        // SAFETY: `info` is aligned and lies whole in the committed, live part
-        // of this thread's stack (where Windows puts the real SHELLHOOKINFO),
-        // so reading it cannot fault.
-        let hwnd = unsafe { (*info).hwnd };
-        if !unsafe { IsWindow(Some(hwnd)) }.as_bool() {
-            return LRESULT(0);
-        }
-        let hwnd = hwnd.0 as isize;
-        let Some(bar) = self.bars.first() else { return LRESULT(0) };
-        let Some(g) = self.tasks.group_of(hwnd) else { return LRESULT(0) };
-        let part = if g < bar.shown_tasks() { BarHit::Task(g) } else { BarHit::More };
-        let Some(r) = bar.part_on_screen(part) else { return LRESULT(0) };
-        unsafe {
-            (*info).rc = RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-        }
-        LRESULT(1)
-    }
-
     /// Whether `h` is one of our own windows (their activation isn't a
     /// window change for the dock).
     pub(super) fn is_ours(&self, h: isize) -> bool {
@@ -1244,30 +1208,8 @@ fn is_own_group(pin: Option<&PinKeys>, window: Option<&TaskWindow>, own_exe: &st
     window.is_some_and(|w| matches_pin(w, &own_pin))
 }
 
-/// True when a SHELLHOOKINFO at `p` is aligned and lies whole between this
-/// call's own stack frame (`here`) and the top of the thread's stack (`high`).
-fn minrect_on_our_stack(p: usize, here: usize, high: usize) -> bool {
-    p % std::mem::align_of::<SHELLHOOKINFO>() == 0 && p > here && p.checked_add(std::mem::size_of::<SHELLHOOKINFO>()).is_some_and(|end| end <= high)
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_minimise_rectangle_is_only_written_on_the_stack_windows_gave_it() {
-        use super::minrect_on_our_stack as ok;
-        let size = std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::SHELLHOOKINFO>();
-        let (here, high) = (0x1000_0000usize, 0x1010_0000usize);
-        assert!(ok(here + 0x400, here, high));
-        assert!(ok(high - size, here, high));
-        // Below the running code, past the top, cut off at the top, misaligned, and zero.
-        assert!(!ok(here - 0x400, here, high));
-        assert!(!ok(high, here, high));
-        assert!(!ok(high - size + 8, here, high));
-        assert!(!ok(here + 0x401, here, high));
-        assert!(!ok(0, here, high));
-        assert!(!ok(usize::MAX - 7, here, high));
-    }
-
     #[test]
     fn a_web_app_opens_as_itself_and_not_its_browser() {
         let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";

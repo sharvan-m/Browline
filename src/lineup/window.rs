@@ -501,6 +501,13 @@ impl Shown {
         if let Ok(mut p) = PLACES.lock() {
             *p = (places.clone(), rows);
         }
+        // The windows move on, and the light would stay behind where the
+        // pointer's was.
+        if self.pointed.is_some() && places != self.places {
+            self.pointed = None;
+            self.rested = true;
+            let _ = self.visual.set_highlight_now(None, 0.0, Rgba(0, 0, 0, 0));
+        }
         (self.places, self.shapes, self.beside, self.view) = (places, shapes, None, view);
         self.aim(still);
         if fresh && animations_on() {

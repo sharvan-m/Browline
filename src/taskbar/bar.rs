@@ -1492,7 +1492,7 @@ fn paint_frame(p: &mut Painter, parts: &DockParts, glass: &Glass, line: &[Vector
         p.icon(GLYPH_QUICK, cell, FRAME_ICON, theme.text);
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
-        battery_ring(p, cell, level, theme, vertical);
+        battery_ring(p, cell, level, theme);
     }
     if let (Some(cell), Some((time, _))) = (parts.clock, &scene.clock) {
         let st = TextStyle { size: if vertical { 11.0 } else { 13.0 }, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
@@ -1541,23 +1541,15 @@ fn frame_task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &L
 
 const FRAME_BADGE: f32 = 14.0;
 
-/// The battery as a ring, with its number only when that matters.
-fn battery_ring(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Theme, vertical: bool) {
-    const RING: f32 = 18.0;
-    let low = pct <= frame::LOW;
-    let label = (low && !vertical).then(|| format!("{pct}%"));
-    let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
-    let words = label.as_ref().map_or(0.0, |l| p.text_width(l, &st).ceil() + 5.0);
-    let r = RectF { x: cell.x + (cell.w - RING - words) / 2.0, y: cell.y + (cell.h - RING) / 2.0, w: RING, h: RING };
-    let c = if charging { battery_color(true, theme) } else if low { MUTED } else { theme.text };
-    p.ring(r, 1.0, 2.5, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x30));
-    p.ring(r, f32::from(pct) / 100.0, 2.5, c);
-    if charging {
-        p.icon('\u{E945}', r, 9.0, c);
-    }
-    if let Some(l) = label {
-        p.text(&l, RectF { x: r.x + RING + 5.0, w: words + 4.0, ..cell }, &st);
-    }
+/// The battery as a ring round its number: green while charging, red when
+/// nearly empty.
+fn battery_ring(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Theme) {
+    let r = centred(cell, 25.0);
+    let c = if charging { battery_color(true, theme) } else if pct <= frame::LOW { MUTED } else { theme.text };
+    p.ring(r, 1.0, 2.2, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x30));
+    p.ring(r, f32::from(pct) / 100.0, 2.2, c);
+    let size = if pct >= 100 { 8.5 } else { 10.5 };
+    p.text(&pct.to_string(), r, &TextStyle { size, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
 }
 
 /// The "Show desktop" strip's short line across the dock, like the divider.
@@ -2275,6 +2267,7 @@ mod tests {
         frame_picture("frame-a", Side::Bottom, 7, (84, false), blue, Lens::default(), None, 1500.0);
         frame_picture("frame-b-light", Side::Bottom, 7, (12, false), light, Lens::default(), Some(BarHit::Task(2)), 1500.0);
         frame_picture("frame-c-dark", Side::Bottom, 7, (58, true), dark, Lens::default(), Some(BarHit::Start), 1500.0);
+        frame_picture("frame-c-full", Side::Bottom, 7, (100, true), dark, Lens::default(), None, 1500.0);
         frame_picture("frame-d-zoom", Side::Bottom, 7, (84, false), blue, Lens::full(200.0), None, 1500.0);
         frame_picture("frame-e-many", Side::Bottom, 30, (84, false), blue, Lens::default(), None, 1100.0);
         frame_picture("frame-side", Side::Left, 5, (84, false), blue, Lens::default(), None, 1000.0);

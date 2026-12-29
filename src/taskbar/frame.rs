@@ -38,12 +38,11 @@ const CHEVRON: f32 = 28.0;
 /// The network and the sound stand close: they are one group.
 const GROUPED: f32 = 28.0;
 const BATTERY: f32 = 34.0;
-const BATTERY_LOW: f32 = 64.0;
 const LANG: f32 = 44.0;
 const SPEED: f32 = 50.0;
 const DESKTOP: f32 = 18.0;
 
-/// The battery's number shows only when it matters.
+/// From here down a battery is red.
 pub const LOW: u8 = 20;
 
 /// Where the glass is (DIP): the apps' lens, the other one, the bridge.
@@ -58,14 +57,13 @@ pub struct Glass {
 /// What the lengths depend on besides what there is.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Words {
-    pub low: bool,
     /// Letters of the time.
     pub clock: usize,
 }
 
 impl Words {
     pub fn of(s: &BarScene) -> Self {
-        Self { low: s.battery.is_some_and(|(pct, _)| pct <= LOW), clock: s.clock.as_ref().map_or(0, |(t, _)| t.chars().count()) }
+        Self { clock: s.clock.as_ref().map_or(0, |(t, _)| t.chars().count()) }
     }
 }
 
@@ -74,10 +72,6 @@ impl Words {
 pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, button: f32) -> (DockParts, Glass) {
     let cell = |at: f32, len: f32| if vertical { RectF { x: 0.0, y: at, w: thick, h: len } } else { RectF { x: at, y: 0.0, w: len, h: thick } };
     let clock = if vertical { 40.0 } else { (words.clock as f32 * 7.6 + 18.0).max(48.0) };
-    let battery = match (words.low, vertical) {
-        (true, false) => BATTERY_LOW,
-        _ => BATTERY,
-    };
     let net = match (c.net, c.net_speed) {
         (true, true) => GROUPED + SPEED,
         (false, true) => SPEED,
@@ -94,7 +88,7 @@ pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, b
         StatusItem::Devices => when(c.devices, GROUPED),
         StatusItem::Sound => when(c.sound, GROUPED),
         StatusItem::Quick => when(c.quick, GROUPED),
-        StatusItem::Battery => when(c.battery, battery),
+        StatusItem::Battery => when(c.battery, BATTERY),
         StatusItem::Clock => when(c.clock, clock),
     };
     let inside: f32 = c.status_order.iter().map(|&i| len_of(i)).sum::<f32>() + when(c.desktop, DESKTOP);
@@ -147,7 +141,7 @@ pub fn layout(thick: f32, max: f32, vertical: bool, c: Contents, words: Words, b
             StatusItem::Devices => parts.devices = c.devices.then(|| take(GROUPED)),
             StatusItem::Sound => parts.sound = c.sound.then(|| take(GROUPED)),
             StatusItem::Quick => parts.quick = c.quick.then(|| take(GROUPED)),
-            StatusItem::Battery => parts.battery = c.battery.then(|| take(battery)),
+            StatusItem::Battery => parts.battery = c.battery.then(|| take(BATTERY)),
             StatusItem::Clock => parts.clock = c.clock.then(|| take(clock)),
         }
     }
@@ -416,7 +410,7 @@ mod tests {
         Contents { tasks, tray: 2, chevron: true, net: true, sound: true, battery: true, clock: true, ..Default::default() }
     }
 
-    const W: Words = Words { low: false, clock: 5 };
+    const W: Words = Words { clock: 5 };
 
     fn lay(c: Contents, max: f32) -> (DockParts, Glass) {
         layout(48.0, max, false, c, W, BUTTON)

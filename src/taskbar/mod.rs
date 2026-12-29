@@ -1511,7 +1511,9 @@ impl Host {
         let i = self.bar_index(hwnd)?;
         if msg != 0 && msg == SHELL_MSG.get() {
             if wp.0 as u32 == HSHELL_GETMINRECT {
-                return Some(self.min_rect(lp.0));
+                // Where a window should shrink to. With an answer Windows
+                // drops its own animation of a swipe to the desktop.
+                return Some(LRESULT(0));
             }
             self.on_shell(wp.0, lp.0);
             return Some(LRESULT(0));

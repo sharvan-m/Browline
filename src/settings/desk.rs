@@ -127,7 +127,7 @@ fn taskbar(p: &mut Painter, screen: RectF, cfg: &Config, theme: &Theme, open: f3
     let time = crate::taskbar::clock::clock_text().0;
     let what = Contents { no_start: !bar.start, tasks: APPS.len(), net: bar.network, sound: bar.sound, battery: true, clock: bar.clock, ..Contents::EMPTY };
     let framed = bar.shape == BarShape::Frame && bar.width == BarWidth::Fit;
-    let (parts, whole) = frame::layout(thick, screen.w - 24.0, false, what, Words { low: false, clock: time.chars().count() }, frame::BUTTON);
+    let (parts, whole) = frame::layout(thick, screen.w - 24.0, false, what, Words { clock: time.chars().count() }, frame::BUTTON);
     let gap = if bar.shape == BarShape::Notch || (bar.width == BarWidth::Full && !framed) { 0.0 } else { bar.gap.max(6.0) };
     let (x, y) = ((screen.w - parts.len) / 2.0, screen.h - thick - gap);
     let fill = glass(theme);

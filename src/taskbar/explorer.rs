@@ -1,19 +1,21 @@
 //! Hiding and restoring Windows' own taskbar.
 //!
 //! While ours runs, Windows' bar is switched to auto-hide (so the screen
-//! space it reserves is freed) and its windows are hidden. Its original
+//! space it reserves is freed) and its windows are made invisible, but stay
+//! shown: with them hidden, Windows drops the animation of windows that come
+//! back from the desktop (three fingers up). Its original
 //! auto-hide setting is written to a marker file *before* anything changes,
 //! so every restore path (quit, the watchdog, the next start) can put it
 //! back exactly.
 
 use std::path::PathBuf;
 
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABM_GETTASKBARPOS, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_SHOW, FindWindowExW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, SW_HIDE, SW_SHOWNA, ShowWindow,
-    WINEVENT_OUTOFCONTEXT,
+    EVENT_OBJECT_SHOW, FindWindowExW, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, LWA_ALPHA, OBJID_WINDOW,
+    SW_HIDE, SW_SHOWNA, SetLayeredWindowAttributes, SetWindowLongW, ShowWindow, WINEVENT_OUTOFCONTEXT, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 use windows::core::{PCWSTR, w};
 
@@ -106,7 +108,7 @@ pub fn explorer_trays() -> Vec<HWND> {
 fn tray_rects(shown: bool) -> Vec<RectI> {
     explorer_trays()
         .into_iter()
-        .filter(|h| unsafe { IsWindowVisible(*h).as_bool() } == shown)
+        .filter(|h| (unsafe { IsWindowVisible(*h).as_bool() } && !is_veiled(*h)) == shown)
         .filter_map(|h| {
             let mut r = RECT::default();
             unsafe { GetWindowRect(h, &mut r) }.ok()?;
@@ -175,10 +177,44 @@ pub fn hide() -> Result<Marker, String> {
 
 /// Hides Windows' taskbar windows again (Explorer may re-show them).
 pub fn rehide() {
-    for h in explorer_trays() {
-        unsafe {
-            let _ = ShowWindow(h, SW_HIDE);
+    explorer_trays().into_iter().for_each(put_away);
+}
+
+/// What makes a taskbar let clicks through, and lets it be see-through.
+const VEIL: u32 = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+
+fn ex_style(h: HWND) -> u32 {
+    unsafe { GetWindowLongW(h, GWL_EXSTYLE) as u32 }
+}
+
+fn is_veiled(h: HWND) -> bool {
+    ex_style(h) & VEIL == VEIL
+}
+
+/// Makes a taskbar of Windows' invisible where it is, or hides it when
+/// Windows won't have that.
+fn put_away(h: HWND) {
+    unsafe {
+        if !is_veiled(h) {
+            SetWindowLongW(h, GWL_EXSTYLE, (ex_style(h) | VEIL) as i32);
         }
+        let clear = is_veiled(h) && SetLayeredWindowAttributes(h, COLORREF(0), 0, LWA_ALPHA).is_ok();
+        if !clear {
+            let _ = ShowWindow(h, SW_HIDE);
+        } else if !IsWindowVisible(h).as_bool() {
+            let _ = ShowWindow(h, SW_SHOWNA);
+        }
+    }
+}
+
+/// Takes back what `put_away` did.
+fn bring_back(h: HWND) {
+    unsafe {
+        if is_veiled(h) {
+            let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
+            SetWindowLongW(h, GWL_EXSTYLE, (ex_style(h) & !VEIL) as i32);
+        }
+        let _ = ShowWindow(h, SW_SHOWNA);
     }
 }
 
@@ -219,22 +255,16 @@ impl Drop for Keeper {
 
 unsafe extern "system" fn on_show(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
     if object == OBJID_WINDOW.0 && child == 0 && is_tray_class(&winwatch::class_of(hwnd)) {
-        // Not `ShowWindowAsync`: a hide still on its way could overtake
-        // `restore`.
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_HIDE);
-        }
+        // At once: a hide still on its way could overtake `restore`. Our own
+        // showing it ends here too, and finds nothing left to do.
+        put_away(hwnd);
     }
 }
 
 /// Shows Windows' taskbar again with its original auto-hide setting and
 /// removes the marker. `docks`: the strips our docks held.
 pub fn restore(m: &Marker, docks: &[RectI]) {
-    for h in explorer_trays() {
-        unsafe {
-            let _ = ShowWindow(h, SW_SHOWNA);
-        }
-    }
+    explorer_trays().into_iter().for_each(bring_back);
     match explorer_main_tray() {
         Some(main) => set_autohide(main, m.autohide_was),
         None => log::debug("restore: Windows' taskbar was not found"),
