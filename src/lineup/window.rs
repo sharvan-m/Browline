@@ -13,13 +13,14 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, PostMessageW, WINDOWPLACEMENT, WM_ENDSESSION, 
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WM_ENDSESSION, 
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WM_APP, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
+use super::finder::{Ask, Finder};
 use super::layout::{self, Stand};
 use super::worker::{self, Worker};
 use super::{Item, PLACES, SHOWN, VIEW, View, WINDOW, keys};
@@ -30,9 +31,9 @@ use crate::layout::RectF;
 use crate::log;
 use crate::monitors;
 use crate::render::device::RenderDevice;
+use crate::render::image::upload_pbgra;
 use crate::render::island::IslandVisual;
 use crate::taskbar::buttons;
-use crate::taskbar::icons::IconCache;
 use crate::taskbar::tasks::TaskWindow;
 use crate::taskbar::watchdog::{self, Watchdog};
 use crate::taskbar::peek::{Thumb, fitted};
@@ -45,9 +46,7 @@ use crate::window::keyhook::KeyHook;
 pub(super) const CLASS: PCWSTR = w!("BrowlineLineUp");
 /// The worker has something new (see `VIEW`).
 pub const NEWS: u32 = WM_APP + 1;
-/// The fingers slid on (see `TRAVEL`).
-pub const LEANS: u32 = WM_APP + 2;
-/// Time to find one more icon.
+/// An icon was found.
 const ICONS: u32 = WM_APP + 3;
 /// So long an icon is taken for the right one.
 const ICON_AGE: Duration = Duration::from_secs(120);
@@ -71,7 +70,9 @@ struct LineUp {
     text: TextCache,
     theme: Theme,
     pace: f32,
-    icons: IconCache,
+    icons: Finder,
+    /// Questions asked so far.
+    asked: u32,
     /// What was found out about the open windows' icons: that takes a while
     /// for each, so it is kept from one time to the next.
     known: HashMap<isize, Known>,
@@ -153,7 +154,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     if msg == WM_MOUSEACTIVATE {
         return LRESULT(MA_NOACTIVATE as isize);
     }
-    let ours = matches!(msg, NEWS | LEANS | ICONS | WM_APP_FRAME | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEWHEEL | WM_MOUSEMOVE);
+    let ours = matches!(msg, NEWS | ICONS | WM_APP_FRAME | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEWHEEL | WM_MOUSEMOVE);
     if ours {
         LINE_UP.with(|l| {
             if let Ok(mut l) = l.try_borrow_mut()
@@ -189,7 +190,8 @@ impl LineUp {
             text: TextCache::default(),
             theme: cfg.active_theme().clone(),
             pace: cfg.taskbar.speed.pace(),
-            icons: IconCache::default(),
+            icons: Finder::start(hwnd, ICONS),
+            asked: 0,
             known: HashMap::new(),
             shown: None,
             _hook: hook,
@@ -218,16 +220,9 @@ impl LineUp {
                 if let Some(s) = &mut self.shown {
                     s.frame(&self.known, &self.dev, &self.text, &self.theme, self.pace);
                 }
-                self.rest();
+                self.ask_icons();
             }
-            LEANS => {
-                super::NUDGED.store(false, Ordering::Release);
-                if let Some(s) = &mut self.shown {
-                    s.aim(false);
-                    s.start();
-                }
-            }
-            ICONS => self.learn_icon(),
+            ICONS => self.learn_icons(),
             WM_MOUSEWHEEL => {
                 worker::tell(worker::WHEEL, 0, isize::from((wp.0 >> 16) as u16 as i16));
             }
@@ -248,34 +243,38 @@ impl LineUp {
         }
     }
 
-    /// Nothing moves: a good moment to look for the next icon.
-    fn rest(&self) {
-        if self.shown.as_ref().is_none_or(|s| s.frames.is_none()) && self.known.values().any(Known::is_due) {
-            unsafe {
-                let _ = PostMessageW(Some(self.hwnd), ICONS, WPARAM(0), LPARAM(0));
+    /// Asks for the icons that are due: those never seen first.
+    fn ask_icons(&mut self) {
+        let mut due: Vec<_> = self.known.values_mut().filter(|k| k.asked.is_none() && k.is_due()).collect();
+        due.sort_by_key(|k| k.found);
+        for k in due {
+            self.asked = self.asked.wrapping_add(1);
+            let px = |size: f32| (size * k.scale).round() as i32;
+            let ask = Ask { number: self.asked, window: k.window.clone(), small: px(layout::ICON), large: k.bare.then(|| px(LARGE_ICON)) };
+            if !self.icons.ask(ask) {
+                return;
             }
+            k.asked = Some(self.asked);
         }
     }
 
-    /// Finds one icon: those never seen first. The others wait for their
-    /// turn, so that nothing is held up for long.
-    fn learn_icon(&mut self) {
-        if self.shown.as_ref().is_some_and(|s| s.frames.is_some()) {
-            return;
+    /// Takes the icons found meanwhile.
+    fn learn_icons(&mut self) {
+        let mut new = false;
+        while let Some(f) = self.icons.next() {
+            // Of a window that is gone, or was asked about again since.
+            let Some(k) = self.known.get_mut(&f.hwnd).filter(|k| k.asked == Some(f.number)) else { continue };
+            let up = |p: Option<(u32, u32, Vec<u8>)>| p.and_then(|(w, h, px)| upload_pbgra(&self.dev, w, h, &px).ok());
+            (k.small, k.large) = (up(f.small), up(f.large));
+            (k.found, k.asked) = (Some(Instant::now()), None);
+            new = true;
         }
-        let Some(k) = self.known.values_mut().filter(|k| k.is_due()).min_by_key(|k| k.found) else { return };
-        let from = buttons::window_icon_sources(&k.window);
-        let key = format!("{}#{}", crate::taskbar::tasks::window_key(&k.window), from.first().cloned().unwrap_or_default());
-        let mut get = |size: f32| self.icons.get(&self.dev, &key, &from, (size * k.scale).round() as i32);
-        k.small = get(layout::ICON);
-        k.large = if k.bare { get(LARGE_ICON) } else { None };
-        k.found = Some(Instant::now());
-        if let Some(s) = &self.shown
+        // What moves is drawn again anyway.
+        if let Some(s) = self.shown.as_ref().filter(|s| new && s.frames.is_none())
             && let Err(e) = s.draw(&self.known, &self.dev, &self.text, &self.theme)
         {
             log::debug(&format!("line-up draw failed: {e}"));
         }
-        self.rest();
     }
 
     /// The windows of a new view; those gone are forgotten.
@@ -288,7 +287,7 @@ impl LineUp {
         for w in &s.view.items {
             let Some(t) = &w.window else { continue };
             let bare = !matches!(s.pictures.get(&w.hwnd), Some(Some(_)));
-            let new = || Known { window: t.clone(), scale: s.scale, bare, small: None, large: None, found: None };
+            let new = || Known { window: t.clone(), scale: s.scale, bare, small: None, large: None, found: None, asked: None };
             let k = self.known.entry(w.hwnd).or_insert_with(new);
             // The number belongs to another window now, or it is on a screen
             // with another scale.
@@ -296,7 +295,7 @@ impl LineUp {
                 *k = new();
             }
             if bare && !k.bare {
-                (k.bare, k.found) = (true, None);
+                (k.bare, k.found, k.asked) = (true, None, None);
             }
         }
     }
@@ -307,7 +306,7 @@ impl LineUp {
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
-        self.rest();
+        self.ask_icons();
     }
 
     fn show(&mut self, view: View) -> Result<()> {
@@ -330,7 +329,7 @@ impl LineUp {
         }
         s.start();
         SHOWN.store(true, Ordering::Release);
-        self.rest();
+        self.ask_icons();
         Ok(())
     }
 }
@@ -356,25 +355,14 @@ struct Known {
     large: Option<ID2D1Bitmap1>,
     /// When it was looked for.
     found: Option<Instant>,
+    /// The question about it that is still out.
+    asked: Option<u32>,
 }
 
 impl Known {
     fn is_due(&self) -> bool {
         self.found.is_none_or(|f| f.elapsed() > ICON_AGE)
     }
-}
-
-/// How much of the next window's size and place goes to where the fingers
-/// lean, 0..=1: it holds on to a window a little, and is the same seen from
-/// either side.
-fn pull(lean: f32) -> f32 {
-    let t = lean.abs().min(1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn between(a: RectF, b: RectF, t: f32) -> RectF {
-    let m = |a: f32, b: f32| a + (b - a) * t;
-    RectF { x: m(a.x, b.x), y: m(a.y, b.y), w: m(a.w, b.w), h: m(a.h, b.h) }
 }
 
 /// A window's picture on its way to its place.
@@ -407,9 +395,6 @@ struct Shown {
     stand: Stand,
     view: View,
     places: Vec<RectF>,
-    /// The windows' shapes, and where all would be with this one chosen.
-    shapes: Vec<f32>,
-    beside: Option<(usize, Vec<RectF>)>,
     moving: HashMap<isize, Moving>,
     /// Their live pictures; None: Windows has none, or it is minimised.
     pictures: HashMap<isize, Option<Thumb>>,
@@ -459,8 +444,6 @@ impl Shown {
             stand,
             view: View::default(),
             places: Vec::new(),
-            shapes: Vec::new(),
-            beside: None,
             moving: HashMap::new(),
             pictures,
             brow: Default::default(),
@@ -508,7 +491,7 @@ impl Shown {
             self.rested = true;
             let _ = self.visual.set_highlight_now(None, 0.0, Rgba(0, 0, 0, 0));
         }
-        (self.places, self.shapes, self.beside, self.view) = (places, shapes, None, view);
+        (self.places, self.view) = (places, view);
         self.aim(still);
         if fresh && animations_on() {
             // They come out of the dark.
@@ -516,29 +499,16 @@ impl Shown {
         }
     }
 
-    /// Sends everything to where the choice and the fingers have it.
+    /// Sends everything to where the choice has it. Until the next one is
+    /// chosen it stays there: following the fingers, it trembled with them.
     fn aim(&mut self, still: bool) {
         let chosen = self.view.chosen;
-        let lean = match self.view.steps {
-            Some(n) if animations_on() => super::travelled() - n as f32,
-            _ => 0.0,
-        };
-        let next = if lean > 0.0 { chosen + 1 } else { chosen.wrapping_sub(1) };
-        let t = if lean != 0.0 && next < self.places.len() { pull(lean) } else { 0.0 };
-        if t > 0.0 && self.beside.as_ref().is_none_or(|b| b.0 != next) {
-            self.beside = Some((next, layout::places(&self.stand, &self.shapes, next).0));
-        }
-        let beside = self.beside.as_ref().filter(|_| t > 0.0).map(|b| &b.1);
         for (i, w) in self.view.items.iter().enumerate() {
             let (Some(m), Some(r)) = (self.moving.get_mut(&w.hwnd), self.places.get(i)) else { continue };
-            let r = beside.map_or(*r, |b| between(*r, b[i], t));
-            let near = if i == chosen { 1.0 - t } else if i == next { t } else { 0.0 };
-            m.send(r, 100.0 * (OTHERS + (1.0 - OTHERS) * near), still);
+            m.send(*r, 100.0 * if i == chosen { 1.0 } else { OTHERS }, still);
         }
         if let Some(r) = self.places.get(chosen) {
-            let (a, b) = (brow_over(*r), beside.map_or(brow_over(*r), |b| brow_over(b[next])));
-            for (i, s) in self.brow.iter_mut().enumerate() {
-                let to = a[i] + (b[i] - a[i]) * t;
+            for (s, to) in self.brow.iter_mut().zip(brow_over(*r)) {
                 if still { s.jump(to) } else { s.send(to) }
             }
         }
@@ -751,7 +721,7 @@ mod tests {
         let s = layout::stand(&shapes, room);
         let (places, _) = layout::places(&s, &shapes, chosen);
         let items = pick.iter().copied().map(|i| Item { hwnd: i as isize, app: APPS[i % 8].0.into(), title: APPS[i % 8].1.into(), minimised: away(i), window: None }).collect();
-        let view = View { items, chosen, typed: typed.into(), front: 0, from: None, steps: None };
+        let view = View { items, chosen, typed: typed.into(), front: 0, from: None };
         let m = 24.0;
         shot::clear(name, (s.size.0 + 2.0 * m) as u32, (s.size.1 + 2.0 * m) as u32, |p| {
             p.block(RectF { x: 0.0, y: 0.0, w: s.size.0 + 2.0 * m, h: s.size.1 + 2.0 * m }, Rgba(0x3C, 0x5A, 0x86, 0xFF));
@@ -769,16 +739,6 @@ mod tests {
                 paint(p, s.size, &tiles, brow, &view, &theme);
             });
         });
-    }
-
-    #[test]
-    fn leaning_is_the_same_from_either_window() {
-        for t in [0.0, 0.2, 0.4, 0.5, 0.6, 1.0] {
-            assert!((pull(t) + pull(t - 1.0) - 1.0).abs() < 1e-5, "{t}");
-        }
-        assert!(pull(0.2) < 0.2 && pull(3.0) == 1.0);
-        let (a, b) = (RectF { x: 0.0, y: 10.0, w: 100.0, h: 50.0 }, RectF { x: 40.0, y: 0.0, w: 130.0, h: 65.0 });
-        assert_eq!((between(a, b, 0.0), between(a, b, 1.0)), (a, b));
     }
 
     #[test]

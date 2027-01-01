@@ -42,10 +42,11 @@ const OPENS: f32 = 0.03;
 /// So much further to the side than up or down: a slanted one is Windows'.
 const SIDEWAYS: f32 = 1.3;
 /// From one window to the next.
-const STEP: f32 = 0.055;
-/// So much of a step, and the next one is chosen. More than half: resting
-/// between two, the choice doesn't flicker.
-const TURN: f32 = 0.6;
+const STEP: f32 = 0.05;
+/// So much of a step, and the next one is chosen. Much more than half: to go
+/// back takes half a step, so a hand that rests never changes the choice,
+/// however it trembles. Nothing on the screen moves before that, either.
+const TURN: f32 = 0.75;
 /// So long after it opened (ms) sliding on doesn't count: a quick swipe goes
 /// one window on, however far it is.
 const FLICK_MS: u64 = 150;
@@ -86,12 +87,6 @@ impl Track {
         {
             *at = x;
         }
-    }
-
-    /// How far on the way to the next window the fingers are (back: less
-    /// than 0).
-    fn lean(&self, x: f32) -> f32 {
-        if let Track::Open(at) = self { (x - at) / STEP } else { 0.0 }
     }
 
     /// `n` fingers are down, their middle at `x`, `y` (of the pad's width,
@@ -257,9 +252,8 @@ struct Ear {
     frame: Frame,
     track: Track,
     choice: Option<u32>,
-    /// When it opened, and the steps since.
+    /// When it opened.
     opened: u64,
-    steps: i32,
     /// (count said, touching in this report) -> how often; and frames.
     #[cfg(test)]
     heard: std::collections::BTreeMap<(&'static str, usize, usize), usize>,
@@ -293,7 +287,6 @@ impl Ear {
         }
         let bytes = unsafe { std::slice::from_raw_parts_mut(raw.as_mut_ptr().cast::<u8>().add(from), one * count) };
         let mut said = Vec::new();
-        let mut lean = 0.0;
         for report in bytes.chunks_exact_mut(one) {
             let n = pad.value(DIGITIZER, 0, CONTACTS, report).unwrap_or(0) as usize;
             let all: Vec<_> = pad.fingers.iter().filter_map(|l| pad.finger(*l, report)).collect();
@@ -311,18 +304,10 @@ impl Ear {
                 }
                 let early = now_ms().saturating_sub(self.opened) < FLICK_MS;
                 self.track.hold(n, x, |back| early || !super::ROOM[usize::from(!back)].load(Ordering::Acquire));
-                let o = self.track.feed(n, x, y);
-                said.extend(o);
-                if let Some(Out::Step { back }) = o {
-                    self.steps += if back { -1 } else { 1 };
-                }
-                lean = self.track.lean(x);
+                said.extend(self.track.feed(n, x, y));
             }
         }
         said.into_iter().for_each(|o| self.act(o));
-        if self.choice.is_some() {
-            super::travel(self.steps as f32 + lean);
-        }
     }
 
     fn act(&mut self, o: Out) {
@@ -338,8 +323,6 @@ impl Ear {
         }
         if let Out::Open { back } = o {
             self.opened = now_ms();
-            self.steps = 0;
-            super::TRAVEL.store(0, Ordering::Release);
             super::ROOM.iter().for_each(|r| r.store(true, Ordering::Release));
             self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe { back }, now_ms()) };
             return;
@@ -350,8 +333,6 @@ impl Ear {
             Out::Step { back } => LINE.tell(Say::Step { back, held: true }, n, now_ms()),
             Out::Commit => {
                 self.choice = None;
-                // It settles on the chosen one.
-                super::travel(self.steps as f32);
                 LINE.tell(Say::Commit, n, now_ms());
                 LINE.close(n);
             }
@@ -558,26 +539,27 @@ mod tests {
         assert_eq!(swipe(&left), [Out::Open { back: true }, Out::Step { back: true }, Out::Commit], "to the left it goes the other way");
     }
 
-    /// Where the fingers are never jumps, step or no step.
+    /// Wherever the hand rests, its trembling changes nothing.
     #[test]
-    fn the_choice_follows_the_fingers_without_a_jump() {
-        let (mut t, mut steps, mut was) = (Track::Open(0.3), 0, 0.0f32);
-        let there = (0..200).map(|i| 0.3 + 0.0015 * i as f32);
-        for x in there.clone().chain(there.rev()) {
-            if let Some(Out::Step { back }) = t.feed(3, x, 0.3) {
-                steps += if back { -1 } else { 1 };
-            }
-            let now = steps as f32 + t.lean(x);
-            assert!((now - was).abs() < 0.04 && (now - (x - 0.3) / STEP).abs() < 1e-2, "{was} {now}");
-            assert!(t.lean(x).abs() <= TURN + 1e-3);
-            was = now;
+    fn a_resting_hand_changes_nothing() {
+        for rest in 0..60 {
+            let mut t = Track::Open(0.3);
+            let at = 0.25 + 0.003 * rest as f32;
+            while t.feed(3, at, 0.3).is_some() {}
+            let steps = (0..500).filter(|i| t.feed(3, at + 0.012 * (*i as f32 * 1.7).sin(), 0.3).is_some()).count();
+            assert!(steps <= 1, "{at}: {steps}");
         }
-        assert_eq!(steps, 0, "and back again");
+        // A slow slide there and back chooses each window once.
+        let mut t = Track::Open(0.3);
+        let there = (0..200).map(|i| 0.3 + 0.0015 * i as f32);
+        let steps: Vec<_> = there.clone().chain(there.rev()).filter_map(|x| t.feed(3, x, 0.3)).collect();
+        let on = steps.iter().filter(|s| **s == Out::Step { back: false }).count();
+        assert_eq!((on, steps.len()), (6, 12), "and back again");
         // At the last window it waits; turning round counts at once.
         let mut t = Track::Open(0.3);
         for x in [0.35, 0.5, 0.8] {
             t.hold(3, x, |back| !back);
-            assert_eq!((t.feed(3, x, 0.3), t.lean(x)), (None, 0.0));
+            assert_eq!(t.feed(3, x, 0.3), None);
         }
         t.hold(3, 0.76, |back| !back);
         assert_eq!(t.feed(3, 0.76, 0.3), Some(Out::Step { back: true }));

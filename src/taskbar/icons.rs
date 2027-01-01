@@ -23,7 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, Interface, PCWSTR, Result};
 
 use crate::render::device::RenderDevice;
-use crate::render::image::{icon_bitmap, upload_pbgra};
+use crate::render::image::{icon_px, upload_pbgra};
 
 /// How a running window's own icon is named among an app's icon sources.
 const WINDOW_PREFIX: &str = "window:";
@@ -56,18 +56,18 @@ fn file_of(source: &str) -> Option<(i32, &str)> {
 }
 
 /// Icon `index` of `path`, `px` square.
-fn file_icon(dev: &RenderDevice, path: &str, index: i32, px: i32) -> Result<ID2D1Bitmap1> {
+fn file_icon(path: &str, index: i32, px: i32) -> Result<Pixels> {
     let mut icon = HICON::default();
     let side = px.max(1) as u32;
     unsafe { SHDefExtractIconW(&HSTRING::from(path), index, 0, Some(&mut icon), None, side) }.ok()?;
     if icon.is_invalid() {
         return Err(windows::core::Error::from_hresult(E_FAIL));
     }
-    let bmp = icon_bitmap(dev, icon, side);
+    let got = icon_px(icon, side);
     unsafe {
         let _ = DestroyIcon(icon);
     }
-    bmp
+    got
 }
 
 /// The icon source for icon `icon` that window `hwnd` set for itself: it
@@ -186,7 +186,7 @@ pub fn has_icon(exe: &str) -> bool {
 }
 
 /// The icon window `hwnd` shows in its title bar and Alt+Tab, at most `px`.
-fn window_icon(dev: &RenderDevice, hwnd: isize, px: i32) -> Result<ID2D1Bitmap1> {
+fn window_icon(hwnd: isize, px: i32) -> Result<Pixels> {
     let h = HWND(hwnd as *mut _);
     let ask = |size: usize| {
         let mut icon = 0usize;
@@ -196,7 +196,29 @@ fn window_icon(dev: &RenderDevice, hwnd: isize, px: i32) -> Result<ID2D1Bitmap1>
     let class = |which| Some(unsafe { GetClassLongPtrW(h, which) }).filter(|&i| i != 0);
     let icon = ICON_SIZES.into_iter().find_map(ask).or_else(|| class(GCLP_HICON)).or_else(|| class(GCLP_HICONSM)).ok_or_else(|| windows::core::Error::from_hresult(E_FAIL))?;
     // The icon stays the window's.
-    icon_bitmap(dev, HICON(icon as *mut _), px.max(1) as u32)
+    icon_px(HICON(icon as *mut _), px.max(1) as u32)
+}
+
+/// Width, height and premultiplied BGRA.
+pub type Pixels = (u32, u32, Vec<u8>);
+
+/// The icon from the first of `sources` that has one, and whether a window
+/// was asked in vain. It can take a while (the shell, another app), so the
+/// switcher asks on a thread of its own.
+pub fn first_pixels(sources: &[String], px: i32) -> (Option<Pixels>, bool) {
+    let mut no_window_icon = false;
+    let got = sources.iter().filter(|s| !s.is_empty()).find_map(|s| match window_of(s) {
+        Some(h) => {
+            let icon = window_icon(h, px).ok();
+            no_window_icon = icon.is_none();
+            icon
+        }
+        None => match file_of(s) {
+            Some((index, path)) => file_icon(path, index, px).ok(),
+            None => icon_pixels(s, px).ok(),
+        },
+    });
+    (got, no_window_icon)
 }
 
 /// Whether an app whose window had no icon is due to be asked again, after
@@ -724,18 +746,8 @@ impl IconCache {
                 return v.clone();
             }
         }
-        let mut no_window_icon = false;
-        let bmp = sources.iter().filter(|s| !s.is_empty()).find_map(|s| match window_of(s) {
-            Some(h) => {
-                let icon = window_icon(dev, h, px).ok();
-                no_window_icon = icon.is_none();
-                icon
-            }
-            None => match file_of(s) {
-                Some((index, path)) => file_icon(dev, path, index, px).ok(),
-                None => shell_icon(dev, s, px).ok(),
-            },
-        });
+        let (got, no_window_icon) = first_pixels(sources, px);
+        let bmp = got.and_then(|(w, h, px)| upload_pbgra(dev, w, h, &px).ok());
         if no_window_icon {
             let tries = self.waiting.get(&k).map_or(0, |&(_, t)| t + 1);
             self.waiting.insert(k.clone(), (Instant::now(), tries));
