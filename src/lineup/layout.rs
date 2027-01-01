@@ -145,6 +145,13 @@ pub fn at(places: &[RectF], x: f32, y: f32) -> Option<usize> {
     places.iter().position(|r| RectF { x: r.x - GAP / 2.0, w: r.w + GAP, h: r.h + UNDER, ..*r }.contains(x, y))
 }
 
+/// Whether there is a line over the chosen one's, and one under it.
+pub fn other_rows(rows: &[usize], chosen: usize) -> (bool, bool) {
+    let first = rows.first().copied().unwrap_or(0);
+    let last = rows.last().copied().unwrap_or(0);
+    (chosen >= first && !rows.is_empty(), chosen + last < rows.iter().sum())
+}
+
 /// The window over or under the chosen one, in the line before or after.
 pub fn beside(places: &[RectF], rows: &[usize], chosen: usize, down: bool) -> usize {
     let mut from = 0;
@@ -165,6 +172,13 @@ mod tests {
 
     fn shapes(n: usize) -> Vec<f32> {
         (0..n).map(|i| [1.78, 0.7, 1.3, 1.78, 2.2][i % 5]).collect()
+    }
+
+    #[test]
+    fn it_is_known_where_there_are_other_lines() {
+        assert_eq!([0, 3, 4, 6].map(|i| other_rows(&[4, 3], i)), [(false, true), (false, true), (true, false), (true, false)]);
+        assert_eq!(other_rows(&[2, 2, 2], 3), (true, true));
+        assert_eq!((other_rows(&[5], 2), other_rows(&[], 0)), ((false, false), (false, false)));
     }
 
     #[test]

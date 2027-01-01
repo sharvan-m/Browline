@@ -23,7 +23,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::finder::{Ask, Finder};
 use super::layout::{self, Stand};
 use super::worker::{self, Worker};
-use super::{Item, PLACES, SHOWN, VIEW, View, WINDOW, keys};
+use super::{Item, PLACES, ROWS, SHOWN, VIEW, View, WINDOW, keys};
 use crate::config::{Config, Rgba, Theme};
 use crate::events::WM_APP_FRAME;
 use crate::i18n::tr;
@@ -58,6 +58,8 @@ const LOW: f32 = 88.0;
 /// The brow over the chosen one: a share of its width, and its thickness.
 const BROW: (f32, f32) = (0.34, 4.0);
 const BROW_GAP: f32 = 7.0;
+/// It gets there ahead of the pictures, in this much of their time.
+const BROW_PACE: f32 = 0.55;
 /// The others step back a little.
 const OTHERS: f32 = 0.82;
 const APP_GLYPH: char = '\u{ECAA}';
@@ -400,6 +402,9 @@ struct Shown {
     pictures: HashMap<isize, Option<Thumb>>,
     /// The brow: its left end, its line and its length.
     brow: [Spring; 3],
+    /// The window chosen before, and how far the brow had to go from there:
+    /// its name stays until the brow is half way, so both change as one.
+    before: Option<(Item, f32)>,
     /// The glass's height (DIP).
     tall: Spring,
     pointed: Option<usize>,
@@ -447,6 +452,7 @@ impl Shown {
             moving: HashMap::new(),
             pictures,
             brow: Default::default(),
+            before: None,
             tall: Spring::still(stand.size.1),
             pointed: None,
             rested: true,
@@ -481,6 +487,9 @@ impl Shown {
             _ => self.tall.jump(self.stand.size.1),
         }
         self.line();
+        let (up, down) = layout::other_rows(&rows, view.chosen);
+        ROWS[0].store(up, Ordering::Release);
+        ROWS[1].store(down, Ordering::Release);
         if let Ok(mut p) = PLACES.lock() {
             *p = (places.clone(), rows);
         }
@@ -491,8 +500,18 @@ impl Shown {
             self.rested = true;
             let _ = self.visual.set_highlight_now(None, 0.0, Rgba(0, 0, 0, 0));
         }
+        let before = self.named().map(|n| n.0.clone());
         (self.places, self.view) = (places, view);
         self.aim(still);
+        let now = self.view.items.get(self.view.chosen).map(|w| w.hwnd);
+        if still || now.is_none() {
+            self.before = None;
+        } else if before.as_ref().map(|w| w.hwnd) != now {
+            self.before = before.map(|w| (w, self.brow_left()));
+        } else if self.before.as_ref().is_some_and(|b| Some(b.0.hwnd) == now) {
+            // Back again before its name was gone.
+            self.before = None;
+        }
         if fresh && animations_on() {
             // They come out of the dark.
             self.moving.values_mut().for_each(|m| m.light.at = 0.0);
@@ -511,6 +530,23 @@ impl Shown {
             for (s, to) in self.brow.iter_mut().zip(brow_over(*r)) {
                 if still { s.jump(to) } else { s.send(to) }
             }
+        }
+    }
+
+    /// How far the brow still has to go.
+    fn brow_left(&self) -> f32 {
+        self.brow[..2].iter().map(|s| (s.goal() - s.at).abs()).sum()
+    }
+
+    /// Whose name stands at the bottom, and how strongly.
+    fn named(&self) -> Option<(&Item, f32)> {
+        let now = self.view.items.get(self.view.chosen);
+        match &self.before {
+            Some((w, whole)) => match handover(self.brow_left(), *whole) {
+                (true, light) => Some((w, light)),
+                (false, light) => now.map(|n| (n, light)),
+            },
+            None => now.map(|n| (n, 1.0)),
         }
     }
 
@@ -538,7 +574,10 @@ impl Shown {
         let now = Instant::now();
         let dt = self.last.replace(now).map_or(1.0 / 60.0, |l| (now - l).as_secs_f32());
         let mut moves = false;
-        for s in self.brow.iter_mut().chain(self.moving.values_mut().flat_map(|m| m.r.iter_mut().chain([&mut m.light]))) {
+        for s in &mut self.brow {
+            moves |= s.step(dt, pace * BROW_PACE);
+        }
+        for s in self.moving.values_mut().flat_map(|m| m.r.iter_mut().chain([&mut m.light])) {
             moves |= s.step(dt, pace);
         }
         if self.tall.moving() {
@@ -574,7 +613,7 @@ impl Shown {
             tiles.push(Tile { r, live: live.is_some(), sought: k.is_none_or(|k| k.found.is_none()), icon: k.and_then(|k| k.small.as_ref()), large: k.and_then(|k| k.large.as_ref()), light });
         }
         let brow = self.brow.map(|b| b.at);
-        draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, self.stand.size, &tiles, brow, &self.view, theme))
+        draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, self.stand.size, &tiles, brow, &self.view, self.named(), theme))
     }
 
     /// A soft light behind the window under the pointer; the choice stays.
@@ -625,12 +664,19 @@ fn shapes(view: &View, pictures: &HashMap<isize, Option<Thumb>>) -> Vec<f32> {
     view.items.iter().map(|w| size(w).map_or(1.2, |(w, h)| layout::aspect(w, h))).collect()
 }
 
+/// With so much of the `whole` way `left`: whether the old name still stands
+/// there, and how strongly the one that does.
+fn handover(left: f32, whole: f32) -> (bool, f32) {
+    let left = if whole > 0.0 { (left / whole).min(1.0) } else { 0.0 };
+    (left > 0.5, (2.0 * left - 1.0).abs())
+}
+
 fn brow_over(r: RectF) -> [f32; 3] {
     let w = (r.w * BROW.0).clamp(28.0, 72.0);
     [r.x + (r.w - w) / 2.0, r.y - BROW_GAP - BROW.1 / 2.0, w]
 }
 
-fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view: &View, theme: &Theme) {
+fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view: &View, named: Option<(&Item, f32)>, theme: &Theme) {
     let tone = |a: f32| Rgba(theme.text.0, theme.text.1, theme.text.2, (a * 255.0) as u8);
     for t in tiles {
         if !t.live {
@@ -667,11 +713,16 @@ fn paint(p: &mut Painter, size: (f32, f32), tiles: &[Tile], brow: [f32; 3], view
         let side = 24.0 + w + 16.0;
         room = RectF { x: foot.x + side, w: foot.w - 2.0 * side, ..foot };
     }
-    let Some(w) = view.items.get(view.chosen) else {
+    let Some((w, light)) = named else {
         p.text(tr("No window by that name"), room, &TextStyle { align: Align::Center, ..small });
         return;
     };
     let name = if w.title.is_empty() { &w.app } else { &w.title };
+    let faded = |st: TextStyle| {
+        let c = st.color;
+        TextStyle { color: Rgba(c.0, c.1, c.2, (f32::from(c.3) * light) as u8), ..st }
+    };
+    let (title, small) = (faded(title), faded(small));
     // The app beside it, unless the title already says so.
     let app = if name.to_lowercase().contains(&w.app.to_lowercase()) { "" } else { &w.app };
     let app_w = if app.is_empty() { 0.0 } else { p.text_width(app, &small).ceil() + 14.0 };
@@ -736,9 +787,23 @@ mod tests {
                     p.moved(glass, (0.0, 0.0), t.light, |p| page(p, t.r, pick[i]));
                 }
                 let brow = places.get(chosen).map_or([0.0; 3], |r| brow_over(*r));
-                paint(p, s.size, &tiles, brow, &view, &theme);
+                paint(p, s.size, &tiles, brow, &view, view.items.get(chosen).map(|w| (w, 1.0)), &theme);
             });
         });
+    }
+
+    #[test]
+    fn the_name_changes_as_the_brow_is_half_way() {
+        assert_eq!((handover(100.0, 100.0), handover(0.0, 100.0), handover(0.0, 0.0)), ((true, 1.0), (false, 1.0), (false, 1.0)));
+        assert!(handover(51.0, 100.0).0 && !handover(49.0, 100.0).0);
+        assert!(handover(51.0, 100.0).1 < 0.03, "the one is gone before the other comes");
+        // The brow's time, next to the pictures'.
+        let time = |pace: f32| {
+            let mut s = Spring::still(0.0);
+            s.send(200.0);
+            (1..200).find(|_| !s.step(0.004, pace)).unwrap() * 4
+        };
+        assert!(time(BROW_PACE) * 3 < time(1.0) * 2, "{} {}", time(BROW_PACE), time(1.0));
     }
 
     #[test]

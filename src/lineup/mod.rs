@@ -59,6 +59,8 @@ pub struct View {
 
 /// Whether there is a window before the chosen one, and one after it.
 static ROOM: [AtomicBool; 2] = [const { AtomicBool::new(true) }; 2];
+/// Whether there is a row above the chosen one's, and one below it.
+static ROWS: [AtomicBool; 2] = [const { AtomicBool::new(false) }; 2];
 
 /// The newest view, from the worker for the window; None: go away.
 static VIEW: Mutex<Option<View>> = Mutex::new(None);

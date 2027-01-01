@@ -1,5 +1,5 @@
-//! Three fingers on the touchpad open the switcher: sliding on chooses,
-//! lifting them switches. Windows' own three-finger swipes rest meanwhile
+//! Three fingers on the touchpad open the switcher: sliding on chooses, up
+//! and down from row to row, and lifting them switches. Windows' own three-finger swipes rest meanwhile
 //! to the left and right (see `swipes`); up and down stay its own. Where they
 //! are on all the same, nothing is taken here, so there are never two
 //! switchers.
@@ -8,7 +8,7 @@
 //! swipe is ours: otherwise it sleeps until the settings change.
 
 use std::collections::HashMap;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -22,6 +22,7 @@ use windows::Win32::System::Registry::{
     RegOpenKeyExW,
 };
 use windows::Win32::System::Threading::{CreateEventW, GetCurrentThreadId, INFINITE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_UP};
 use windows::Win32::UI::Input::{
     GetRawInputData, GetRawInputDeviceInfoW, GetRawInputDeviceList, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICELIST, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
     RIDI_PREPARSEDDATA, RIM_TYPEHID, RegisterRawInputDevices,
@@ -43,6 +44,9 @@ const OPENS: f32 = 0.03;
 const SIDEWAYS: f32 = 1.3;
 /// From one window to the next.
 const STEP: f32 = 0.05;
+/// From one row to the next: more, as a hand sinks a little while it slides
+/// to the side.
+const ROW: f32 = 0.07;
 /// So much of a step, and the next one is chosen. Much more than half: to go
 /// back takes half a step, so a hand that rests never changes the choice,
 /// however it trembles. Nothing on the screen moves before that, either.
@@ -58,6 +62,8 @@ enum Out {
     /// `back`: to the left.
     Open { back: bool },
     Step { back: bool },
+    /// To the row above or below.
+    Row { up: bool },
     /// The fingers were lifted.
     Commit,
     Cancel,
@@ -70,9 +76,9 @@ enum Track {
     /// Three fingers lie there, since this place.
     Three(f32, f32),
     /// It is open; the last step was made here.
-    Open(f32),
+    Open(f32, f32),
     /// A finger is missing for so many moments: lifted, or only lost for one.
-    Fewer(f32, u8),
+    Fewer(f32, f32, u8),
     /// Something else, until every finger is lifted.
     Over,
 }
@@ -80,12 +86,13 @@ enum Track {
 impl Track {
     /// It is open, but sliding on that way leads nowhere: turning round
     /// counts from here.
-    fn hold(&mut self, n: usize, x: f32, held: impl Fn(bool) -> bool) {
-        if let Track::Open(at) = self
-            && n == 3
-            && held(x < *at)
-        {
+    fn hold(&mut self, n: usize, (x, y): (f32, f32), side: impl Fn(bool) -> bool, row: impl Fn(bool) -> bool) {
+        let Track::Open(at, high) = self else { return };
+        if n == 3 && side(x < *at) {
             *at = x;
+        }
+        if n == 3 && row(y < *high) {
+            *high = y;
         }
     }
 
@@ -93,40 +100,46 @@ impl Track {
     /// from the top left).
     fn feed(&mut self, n: usize, x: f32, y: f32) -> Option<Out> {
         match (*self, n) {
-            (Track::Open(_) | Track::Fewer(..), 0) => {
+            (Track::Open(..) | Track::Fewer(..), 0) => {
                 *self = Track::Idle;
                 return Some(Out::Commit);
             }
-            (Track::Open(at), 1 | 2) => *self = Track::Fewer(at, 1),
-            (Track::Fewer(at, n), 1 | 2) if n < LOST => *self = Track::Fewer(at, n + 1),
+            (Track::Open(at, high), 1 | 2) => *self = Track::Fewer(at, high, 1),
+            (Track::Fewer(at, high, n), 1 | 2) if n < LOST => *self = Track::Fewer(at, high, n + 1),
             (Track::Fewer(..), 1 | 2) => {
                 *self = Track::Over;
                 return Some(Out::Commit);
             }
-            (Track::Fewer(at, _), 3) => *self = Track::Open(at),
+            (Track::Fewer(at, high, _), 3) => *self = Track::Open(at, high),
             (_, 0) => *self = Track::Idle,
             (Track::Idle, 3) => *self = Track::Three(x, y),
             (Track::Idle, 1 | 2) | (Track::Over, _) => {}
             (Track::Three(sx, sy), 3) => {
                 let (dx, dy) = (x - sx, (y - sy).abs());
                 if dx.abs() >= OPENS && dx.abs() > dy * SIDEWAYS {
-                    *self = Track::Open(x);
+                    *self = Track::Open(x, y);
                     return Some(Out::Open { back: dx < 0.0 });
                 }
                 if dy >= OPENS {
                     *self = Track::Over;
                 }
             }
-            (Track::Open(at), 3) => {
-                let d = x - at;
+            (Track::Open(at, high), 3) => {
+                // Each step counts from there on: what a slanted slide has
+                // gathered the other way is dropped.
+                let (d, v) = (x - at, y - high);
                 if d.abs() >= STEP * TURN {
-                    *self = Track::Open(at + STEP.copysign(d));
+                    *self = Track::Open(at + STEP.copysign(d), y);
                     return Some(Out::Step { back: d < 0.0 });
+                }
+                if v.abs() >= ROW * TURN {
+                    *self = Track::Open(x, high + ROW.copysign(v));
+                    return Some(Out::Row { up: v < 0.0 });
                 }
             }
             (was, _) => {
                 *self = Track::Over;
-                return matches!(was, Track::Open(_) | Track::Fewer(..)).then_some(Out::Cancel);
+                return matches!(was, Track::Open(..) | Track::Fewer(..)).then_some(Out::Cancel);
             }
         }
         None
@@ -303,7 +316,8 @@ impl Ear {
                     crate::window::calm::keep();
                 }
                 let early = now_ms().saturating_sub(self.opened) < FLICK_MS;
-                self.track.hold(n, x, |back| early || !super::ROOM[usize::from(!back)].load(Ordering::Acquire));
+                let none = |way: &AtomicBool| early || !way.load(Ordering::Acquire);
+                self.track.hold(n, (x, y), |back| none(&super::ROOM[usize::from(!back)]), |up| none(&super::ROWS[usize::from(!up)]));
                 said.extend(self.track.feed(n, x, y));
             }
         }
@@ -316,6 +330,7 @@ impl Ear {
             let what = match o {
                 Out::Open { .. } => "open",
                 Out::Step { .. } => "step",
+                Out::Row { .. } => "row",
                 Out::Commit => "commit",
                 Out::Cancel => "cancel",
             };
@@ -324,6 +339,8 @@ impl Ear {
         if let Out::Open { back } = o {
             self.opened = now_ms();
             super::ROOM.iter().for_each(|r| r.store(true, Ordering::Release));
+            // Until the window says which rows there are.
+            super::ROWS.iter().for_each(|r| r.store(false, Ordering::Release));
             self.choice = if super::failed_lately() { None } else { LINE.begin(Say::Swipe { back }, now_ms()) };
             return;
         }
@@ -331,6 +348,7 @@ impl Ear {
         match o {
             Out::Open { .. } => {}
             Out::Step { back } => LINE.tell(Say::Step { back, held: true }, n, now_ms()),
+            Out::Row { up } => LINE.tell(Say::Key { vk: if up { VK_UP.0 } else { VK_DOWN.0 }, scan: 0, shift: false }, n, now_ms()),
             Out::Commit => {
                 self.choice = None;
                 LINE.tell(Say::Commit, n, now_ms());
@@ -543,26 +561,49 @@ mod tests {
     #[test]
     fn a_resting_hand_changes_nothing() {
         for rest in 0..60 {
-            let mut t = Track::Open(0.3);
+            let mut t = Track::Open(0.3, 0.3);
             let at = 0.25 + 0.003 * rest as f32;
             while t.feed(3, at, 0.3).is_some() {}
             let steps = (0..500).filter(|i| t.feed(3, at + 0.012 * (*i as f32 * 1.7).sin(), 0.3).is_some()).count();
             assert!(steps <= 1, "{at}: {steps}");
         }
         // A slow slide there and back chooses each window once.
-        let mut t = Track::Open(0.3);
+        let mut t = Track::Open(0.3, 0.3);
         let there = (0..200).map(|i| 0.3 + 0.0015 * i as f32);
         let steps: Vec<_> = there.clone().chain(there.rev()).filter_map(|x| t.feed(3, x, 0.3)).collect();
         let on = steps.iter().filter(|s| **s == Out::Step { back: false }).count();
         assert_eq!((on, steps.len()), (6, 12), "and back again");
         // At the last window it waits; turning round counts at once.
-        let mut t = Track::Open(0.3);
+        let mut t = Track::Open(0.3, 0.3);
         for x in [0.35, 0.5, 0.8] {
-            t.hold(3, x, |back| !back);
+            t.hold(3, (x, 0.3), |back| !back, |_| true);
             assert_eq!(t.feed(3, x, 0.3), None);
         }
-        t.hold(3, 0.76, |back| !back);
+        t.hold(3, (0.76, 0.3), |back| !back, |_| true);
         assert_eq!(t.feed(3, 0.76, 0.3), Some(Out::Step { back: true }));
+    }
+
+    #[test]
+    fn sliding_up_and_down_goes_from_row_to_row() {
+        let go = |path: &[(f32, f32)]| {
+            let mut t = Track::Open(0.5, 0.3);
+            path.iter().filter_map(|(x, y)| t.feed(3, *x, *y)).collect::<Vec<_>>()
+        };
+        let (down, up, on) = (Out::Row { up: false }, Out::Row { up: true }, Out::Step { back: false });
+        assert_eq!(go(&[(0.5, 0.33), (0.51, 0.36), (0.51, 0.37), (0.51, 0.3)]), [down, up], "one row down, and back");
+        assert_eq!(go(&[(0.52, 0.34), (0.53, 0.36)]), [down], "not quite straight");
+        assert_eq!(go(&[(0.54, 0.32), (0.59, 0.35), (0.64, 0.38)]), [on, on, on], "a hand that sinks as it slides stays in its row");
+        let mut trembling = (0..500).map(|i| (0.5 + 0.012 * (i as f32 * 1.7).sin(), 0.32 + 0.012 * (i as f32 * 2.3).cos()));
+        let mut t = Track::Open(0.5, 0.3);
+        assert!(trembling.all(|(x, y)| t.feed(3, x, y).is_none()));
+        // With one row there is nowhere to go, and it isn't saved up.
+        let mut t = Track::Open(0.5, 0.3);
+        for y in [0.35, 0.45, 0.6] {
+            t.hold(3, (0.5, y), |_| false, |_| true);
+            assert_eq!(t.feed(3, 0.5, y), None);
+        }
+        t.hold(3, (0.5, 0.54), |_| false, |_| false);
+        assert_eq!(t.feed(3, 0.5, 0.54), Some(up), "turning round counts at once");
     }
 
     #[test]
@@ -575,11 +616,11 @@ mod tests {
         let mut t = Track::default();
         assert!([(1, 0.1), (2, 0.2), (2, 0.8), (4, 0.2), (4, 0.7), (3, 0.1), (0, 0.0)].iter().all(|(n, x)| t.feed(*n, *x, 0.3).is_none()), "scrolling, four fingers");
         // A finger lost for a moment ends nothing; lifted, it does.
-        let mut t = Track::Open(0.5);
+        let mut t = Track::Open(0.5, 0.3);
         assert!([2, 1, 3, 2, 3].iter().all(|n| t.feed(*n, 0.5, 0.3).is_none()));
         assert_eq!([2, 2, 2, 2, 0].map(|n| t.feed(n, 0.5, 0.3)), [None, None, Some(Out::Commit), None, None]);
         // A fourth finger while it is open: never mind.
-        let mut t = Track::Open(0.5);
+        let mut t = Track::Open(0.5, 0.3);
         assert_eq!(t.feed(4, 0.5, 0.3), Some(Out::Cancel));
         assert_eq!(t.feed(0, 0.0, 0.0), None);
     }
